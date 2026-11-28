@@ -219,7 +219,9 @@ class DownloadService : Service() {
     private val pausedDownloads = ConcurrentHashMap<Long, DownloadEntity>()
     private val pendingExtractionIds = ConcurrentHashMap.newKeySet<Long>()
     private val pendingRestartIds = ConcurrentHashMap.newKeySet<Long>()
+    private val pendingCommandCount = java.util.concurrent.atomic.AtomicInteger(0)
     private var isFirstStart = true
+    @Volatile
     private var isForeground = false
     private var lastNotificationUpdateAtMs = 0L
     private var lastNotificationStateKey: String? = null
@@ -276,20 +278,27 @@ class DownloadService : Service() {
                 ACTION_RESTART -> pendingRestartIds.add(id)
             }
         }
+        pendingCommandCount.incrementAndGet()
 
         serviceScope.launch {
-            intentMutex.withLock {
-                when (action) {
-                    ACTION_PAUSE -> if (id != -1L) pauseDownload(id)
-                    ACTION_RESUME -> if (id != -1L) resumeDownload(id)
-                    ACTION_CANCEL -> if (id != -1L) cancelDownload(id)
-                    ACTION_DELETE -> if (id != -1L) deleteDownload(id, deleteFiles)
-                    ACTION_EXTRACT_AUDIO -> if (id != -1L) startAudioExtraction(id)
-                    ACTION_RESTART -> if (id != -1L) restartDownload(id)
-                    ACTION_PAUSE_ALL -> pauseAllDownloads()
-                    ACTION_RESUME_ALL -> resumeAllDownloads()
-                    ACTION_CANCEL_ALL -> cancelAllDownloads()
-                    else -> processQueue()
+            try {
+                intentMutex.withLock {
+                    when (action) {
+                        ACTION_PAUSE -> if (id != -1L) pauseDownload(id) else processQueue()
+                        ACTION_RESUME -> if (id != -1L) resumeDownload(id) else processQueue()
+                        ACTION_CANCEL -> if (id != -1L) cancelDownload(id) else processQueue()
+                        ACTION_DELETE -> if (id != -1L) deleteDownload(id, deleteFiles) else processQueue()
+                        ACTION_EXTRACT_AUDIO -> if (id != -1L) startAudioExtraction(id) else processQueue()
+                        ACTION_RESTART -> if (id != -1L) restartDownload(id) else processQueue()
+                        ACTION_PAUSE_ALL -> pauseAllDownloads()
+                        ACTION_RESUME_ALL -> resumeAllDownloads()
+                        ACTION_CANCEL_ALL -> cancelAllDownloads()
+                        else -> processQueue()
+                    }
+                }
+            } finally {
+                if (pendingCommandCount.decrementAndGet() == 0) {
+                    processQueue()
                 }
             }
         }
@@ -374,12 +383,12 @@ class DownloadService : Service() {
                 val slots = (maxConcurrent - activeJobs.size).coerceAtLeast(0)
                 android.util.Log.d("DownloadService", "Available slots: $slots")
 
-                if (queue.isEmpty() && activeJobs.isEmpty() && paused.isEmpty() && downloading.isEmpty() && pendingExtractionIds.isEmpty() && pendingRestartIds.isEmpty()) {
+                if (queue.isEmpty() && activeJobs.isEmpty() && downloading.isEmpty() && pendingExtractionIds.isEmpty() && pendingRestartIds.isEmpty() && pendingCommandCount.get() == 0) {
                     android.util.Log.d("DownloadService", "All queues and jobs empty. Stopping service.")
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     try {
                         NotificationManagerCompat.from(this@DownloadService).cancel(NOTIFICATION_ID)
                     } catch (_: SecurityException) { }
-                    stopForeground(STOP_FOREGROUND_REMOVE)
                     isForeground = false
                     stopSelf()
                     return@launch
@@ -407,6 +416,7 @@ class DownloadService : Service() {
             serviceScope.launch {
                 updateDownloadStatus(download.id, DownloadStatus.PAUSED, download.progress)
                 updateNotification(force = true)
+                processQueue()
             }
             return
         }
@@ -414,6 +424,7 @@ class DownloadService : Service() {
             serviceScope.launch {
                 updateDownloadStatus(download.id, DownloadStatus.CANCELED, download.progress)
                 updateNotification(force = true)
+                processQueue()
             }
             return
         }
@@ -1289,40 +1300,43 @@ class DownloadService : Service() {
           activeProgress[id]?.progress
   
       private suspend fun pauseDownload(id: Long) {
-          pauseFlags[id] = true
-          // Capture in-memory progress before job cancellation clears it
-          val progressAtPause = currentProgress(id)
-          val activeSnapshot = activeProgress[id]
-          val hasOtherActive = activeProgress.keys.any {
-              it != id && !isPaused(it) && !isCancelled(it) && !isPutToQueue(it)
-          }
-          if (activeSnapshot != null && !hasOtherActive) {
-              showPausedNotification(
-                  downloadId = id,
-                  title = activeSnapshot.title,
-                  progress = progressAtPause ?: 0f,
-                  totalBytes = activeSnapshot.totalBytes,
-                  thumbnailUrl = activeSnapshot.thumbnailUrl
-              )
-          }
-          val job = activeJobs[id]
-          activeCalls[id]?.cancel()
-          job?.cancelAndJoin()
+          try {
+              pauseFlags[id] = true
+              // Capture in-memory progress before job cancellation clears it
+              val progressAtPause = currentProgress(id)
+              val activeSnapshot = activeProgress[id]
+              val hasOtherActive = activeProgress.keys.any {
+                  it != id && !isPaused(it) && !isCancelled(it) && !isPutToQueue(it)
+              }
+              if (activeSnapshot != null && !hasOtherActive) {
+                  showPausedNotification(
+                      downloadId = id,
+                      title = activeSnapshot.title,
+                      progress = progressAtPause ?: 0f,
+                      totalBytes = activeSnapshot.totalBytes,
+                      thumbnailUrl = activeSnapshot.thumbnailUrl
+                  )
+              }
+              val job = activeJobs[id]
+              activeCalls[id]?.cancel()
+              job?.cancelAndJoin()
 
-          val download = repository.getDownloadById(id) ?: return
-          val effectiveProgress = progressAtPause ?: download.progress
-          if (!hasOtherActive && activeSnapshot == null) {
-              showPausedNotification(
-                  downloadId = id,
-                  title = download.title.ifEmpty { download.quality },
-                  progress = effectiveProgress,
-                  totalBytes = download.fileSizeBytes,
-                  thumbnailUrl = download.thumbnailUrl
-              )
+              val download = repository.getDownloadById(id) ?: return
+              val effectiveProgress = progressAtPause ?: download.progress
+              if (!hasOtherActive && activeSnapshot == null) {
+                  showPausedNotification(
+                      downloadId = id,
+                      title = download.title.ifEmpty { download.quality },
+                      progress = effectiveProgress,
+                      totalBytes = download.fileSizeBytes,
+                      thumbnailUrl = download.thumbnailUrl
+                  )
+              }
+              updateDownloadStatus(id, DownloadStatus.PAUSED, effectiveProgress)
+          } finally {
+              updateNotification(force = true)
+              processQueue()
           }
-          updateDownloadStatus(id, DownloadStatus.PAUSED, effectiveProgress)
-          updateNotification(force = true)
-          processQueue()
       }
 
       private suspend fun putDownloadingToQueue(id: Long) {
@@ -1340,46 +1354,64 @@ class DownloadService : Service() {
               }
           }
       }
- 
+
       private suspend fun resumeDownload(id: Long) {
-          pauseFlags.remove(id)
-          cancelFlags.remove(id)
-          pausedDownloads.remove(id)
-          val download = repository.getDownloadById(id) ?: return
-          if (download.status == DownloadStatus.PAUSED || download.status == DownloadStatus.QUEUED) {
-              if (download.status == DownloadStatus.PAUSED) {
-                  updateDownloadStatus(id, DownloadStatus.QUEUED, download.progress)
+          var startedExtraction = false
+          try {
+              pauseFlags.remove(id)
+              cancelFlags.remove(id)
+              pausedDownloads.remove(id)
+              val download = repository.getDownloadById(id) ?: return
+              if (download.status == DownloadStatus.PAUSED || download.status == DownloadStatus.QUEUED) {
+                  if (download.status == DownloadStatus.PAUSED) {
+                      updateDownloadStatus(id, DownloadStatus.QUEUED, download.progress)
+                  }
+                  if (download.format == "audio_extracted") {
+                      startedExtraction = true
+                      startAudioExtraction(id)
+                  }
               }
-              if (download.format == "audio_extracted") {
-                  startAudioExtraction(id)
-              } else {
+          } finally {
+              if (!startedExtraction) {
                   processQueue()
               }
           }
       }
- 
-        private suspend fun cancelDownload(id: Long) {
-           cancelFlags[id] = true
-           pauseFlags.remove(id)
-           val download = repository.getDownloadById(id) ?: return
-           if (download.format == "audio_extracted") {
-               // Source media remains available, so discard canceled extraction state and output.
-               deleteDownload(id, deleteFiles = true)
-               return
-           }
-           activeCalls[id]?.cancel()
-           activeJobs[id]?.cancelAndJoin()
-           if (download.filePath.isNotEmpty()) {
-               File(download.filePath).delete()
-           }
-           val outputDir = getOutputDir(download)
-           DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
 
-           updateDownloadStatus(id, DownloadStatus.CANCELED, download.progress)
-           pausedDownloads.remove(id)
-           updateNotification(force = true)
-           processQueue()
-       }
+        private suspend fun cancelDownload(id: Long) {
+            var delegatedToDelete = false
+            try {
+                cancelFlags[id] = true
+                pauseFlags.remove(id)
+                val download = repository.getDownloadById(id)
+                if (download == null) {
+                    pausedDownloads.remove(id)
+                    cancelFlags.remove(id)
+                    return
+                }
+                if (download.format == "audio_extracted") {
+                    // Source media remains available, so discard canceled extraction state and output.
+                    delegatedToDelete = true
+                    deleteDownload(id, deleteFiles = true)
+                    return
+                }
+                activeCalls[id]?.cancel()
+                activeJobs[id]?.cancelAndJoin()
+                if (download.filePath.isNotEmpty()) {
+                    File(download.filePath).delete()
+                }
+                val outputDir = getOutputDir(download)
+                DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
+
+                updateDownloadStatus(id, DownloadStatus.CANCELED, download.progress)
+                pausedDownloads.remove(id)
+            } finally {
+                if (!delegatedToDelete) {
+                    updateNotification(force = true)
+                    processQueue()
+                }
+            }
+        }
 
        private suspend fun restartDownload(id: Long) {
             pendingRestartIds.add(id)
@@ -1417,53 +1449,57 @@ class DownloadService : Service() {
         }
 
         private suspend fun deleteDownload(id: Long, deleteFiles: Boolean) {
-            cancelFlags[id] = true
-            pauseFlags.remove(id)
-            activeCalls[id]?.cancel()
-            activeJobs[id]?.cancel()
-            activeJobs[id]?.join()
+            try {
+                cancelFlags[id] = true
+                pauseFlags.remove(id)
+                activeCalls[id]?.cancel()
+                activeJobs[id]?.cancel()
+                activeJobs[id]?.join()
 
-            val download = repository.getDownloadById(id) ?: return
-            val outputDir = getOutputDir(download)
-            if (deleteFiles) {
-                if (download.filePath.isNotEmpty()) File(download.filePath).delete()
-                DownloadPathResolver.deleteOwnedFiles(
-                    download,
-                    outputDir,
-                    listOf("mp4", "webm", "m4a", "ogg", "mp3")
-                )
-            } else {
-                DownloadPathResolver.tempVideoFile(download, outputDir).delete()
-                DownloadPathResolver.tempAudioFile(download, outputDir).delete()
-            }
+                val download = repository.getDownloadById(id) ?: return
+                val outputDir = getOutputDir(download)
+                if (deleteFiles) {
+                    if (download.filePath.isNotEmpty()) File(download.filePath).delete()
+                    DownloadPathResolver.deleteOwnedFiles(
+                        download,
+                        outputDir,
+                        listOf("mp4", "webm", "m4a", "ogg", "mp3")
+                    )
+                } else {
+                    DownloadPathResolver.tempVideoFile(download, outputDir).delete()
+                    DownloadPathResolver.tempAudioFile(download, outputDir).delete()
+                }
 
-            repository.delete(download)
-            pausedDownloads.remove(id)
-            cancelFlags.remove(id)
-            activeCalls.remove(id)
-            activeProgress.remove(id)
-            activeStartedAt.remove(id)
+                repository.delete(download)
 
-            val video = videoDao.getVideoById(download.videoId)
-            if (video != null) {
-                val bestPath = repository.getLocalDownloadsForVideo(download.videoId)
-                    .filter { it.filePath.isNotEmpty() && File(it.filePath).exists() }
-                    .sortedBy {
-                        when (it.format) {
-                            "video" -> 0
-                            "video_only" -> 1
-                            "audio_extracted" -> 2
-                            else -> 3
+                val video = videoDao.getVideoById(download.videoId)
+                if (video != null) {
+                    val bestPath = repository.getLocalDownloadsForVideo(download.videoId)
+                        .filter { it.filePath.isNotEmpty() && File(it.filePath).exists() }
+                        .sortedBy {
+                            when (it.format) {
+                                "video" -> 0
+                                "video_only" -> 1
+                                "audio_extracted" -> 2
+                                else -> 3
+                            }
                         }
-                    }
-                    .firstOrNull()?.filePath ?: ""
-                videoDao.update(video.copy(localFilePath = bestPath))
+                        .firstOrNull()?.filePath ?: ""
+                    videoDao.update(video.copy(localFilePath = bestPath))
+                }
+            } finally {
+                pausedDownloads.remove(id)
+                cancelFlags.remove(id)
+                activeCalls.remove(id)
+                activeProgress.remove(id)
+                activeStartedAt.remove(id)
+                updateNotification(force = true)
+                processQueue()
             }
-            updateNotification(force = true)
-            processQueue()
         }
 
         private suspend fun startAudioExtraction(id: Long) {
+            var jobStarted = false
             try {
                 if (isPaused(id) || isCancelled(id)) return
                 val extraction = repository.getDownloadById(id) ?: return
@@ -1571,8 +1607,13 @@ class DownloadService : Service() {
                 }
                 activeJobs[id] = job
                 job.start()
+                jobStarted = true
             } finally {
                 pendingExtractionIds.remove(id)
+                if (!jobStarted) {
+                    updateNotification()
+                    processQueue()
+                }
             }
         }
 
@@ -1825,7 +1866,7 @@ class DownloadService : Service() {
 
       private suspend fun updateNotification(force: Boolean = false) {
          // 8. Zombie Notification: Check serviceScope.isActive in updateNotification()
-         if (!serviceScope.isActive) return
+         if (!serviceScope.isActive || !isForeground) return
 
          notificationMutex.withLock {
              if (!serviceScope.isActive) return@withLock
@@ -1848,11 +1889,17 @@ class DownloadService : Service() {
                  else -> null
              }
 
+             if (reallyActive.isEmpty() && paused.isEmpty() && !hasRealJobs) {
+                 try {
+                     NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+                 } catch (_: SecurityException) {}
+                 lastNotificationStateKey = "idle_cancelled"
+                 return@withLock
+             }
+
              val stateKey = when {
                  reallyActive.isEmpty() && paused.isEmpty() && hasRealJobs ->
                      "preparing:${singlePreparingId ?: "multi"}"
-                 reallyActive.isEmpty() && paused.isEmpty() ->
-                     "idle_paused"
                  reallyActive.isEmpty() && paused.size == 1 -> {
                      val d = paused.first()
                      val hasThumb = thumbnailCache.getCachedThumbnail(d.thumbnailUrl) != null
@@ -1878,49 +1925,34 @@ class DownloadService : Service() {
 
              val notification = if (reallyActive.isEmpty()) {
                  if (paused.isEmpty()) {
-                     val title = if (hasRealJobs) "Preparing download\u2026" else "Downloads paused"
-                     val builder = baseNotificationBuilder(title)
-                         .setProgress(0, 0, hasRealJobs)
-                     if (hasRealJobs) {
-                         if (singlePreparingId != null) {
-                             builder
-                                 .addAction(
-                                     android.R.drawable.ic_media_pause,
-                                     "Pause",
-                                     serviceActionPendingIntent(
-                                         ACTION_PAUSE,
-                                         perDownloadRequestCode(REQUEST_CODE_PAUSE_BASE, singlePreparingId),
-                                         singlePreparingId
-                                     )
+                     val builder = baseNotificationBuilder("Preparing download\u2026")
+                         .setProgress(0, 0, true)
+                     if (singlePreparingId != null) {
+                         builder
+                             .addAction(
+                                 android.R.drawable.ic_media_pause,
+                                 "Pause",
+                                 serviceActionPendingIntent(
+                                     ACTION_PAUSE,
+                                     perDownloadRequestCode(REQUEST_CODE_PAUSE_BASE, singlePreparingId),
+                                     singlePreparingId
                                  )
-                                 .addAction(
-                                     android.R.drawable.ic_menu_close_clear_cancel,
-                                     "Cancel",
-                                     serviceActionPendingIntent(
-                                         ACTION_CANCEL,
-                                         perDownloadRequestCode(REQUEST_CODE_CANCEL_BASE, singlePreparingId),
-                                         singlePreparingId
-                                     )
+                             )
+                             .addAction(
+                                 android.R.drawable.ic_menu_close_clear_cancel,
+                                 "Cancel",
+                                 serviceActionPendingIntent(
+                                     ACTION_CANCEL,
+                                     perDownloadRequestCode(REQUEST_CODE_CANCEL_BASE, singlePreparingId),
+                                     singlePreparingId
                                  )
-                         } else {
-                             builder
-                                 .addAction(
-                                     android.R.drawable.ic_media_pause,
-                                     "Pause All",
-                                     serviceActionPendingIntent(ACTION_PAUSE_ALL, REQUEST_CODE_PAUSE_ALL)
-                                 )
-                                 .addAction(
-                                     android.R.drawable.ic_menu_close_clear_cancel,
-                                     "Cancel All",
-                                     serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
-                                 )
-                         }
+                             )
                      } else {
                          builder
                              .addAction(
-                                 android.R.drawable.ic_media_play,
-                                 "Resume All",
-                                 serviceActionPendingIntent(ACTION_RESUME_ALL, REQUEST_CODE_RESUME_ALL)
+                                 android.R.drawable.ic_media_pause,
+                                 "Pause All",
+                                 serviceActionPendingIntent(ACTION_PAUSE_ALL, REQUEST_CODE_PAUSE_ALL)
                              )
                              .addAction(
                                  android.R.drawable.ic_menu_close_clear_cancel,
@@ -2053,6 +2085,7 @@ class DownloadService : Service() {
                      .build()
              }
 
+             if (!serviceScope.isActive || !isForeground) return@withLock
              lastNotificationUpdateAtMs = now
              lastNotificationStateKey = stateKey
              try {
@@ -2076,7 +2109,7 @@ class DownloadService : Service() {
          thumbnailUrl: String? = null
      ) {
          // 8. Zombie Notification: Check serviceScope.isActive in showPausedNotification()
-         if (!serviceScope.isActive) return
+         if (!serviceScope.isActive || !isForeground) return
 
          val boundedProgress = progress.coerceIn(0f, 1f)
          val pct = (boundedProgress * 100).toInt()
@@ -2225,9 +2258,25 @@ class DownloadService : Service() {
      }
  
       override fun onBind(intent: Intent?): IBinder? = null
- 
+
+      override fun onTaskRemoved(rootIntent: Intent?) {
+          if (activeJobs.isEmpty() && pendingExtractionIds.isEmpty() && pendingRestartIds.isEmpty() && pendingCommandCount.get() == 0) {
+              stopForeground(STOP_FOREGROUND_REMOVE)
+              try {
+                  NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+              } catch (_: SecurityException) {}
+              isForeground = false
+              stopSelf()
+          }
+          super.onTaskRemoved(rootIntent)
+      }
+
       override fun onDestroy() {
           serviceScope.cancel()
+          stopForeground(STOP_FOREGROUND_REMOVE)
+          try {
+              NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+          } catch (_: SecurityException) {}
           isForeground = false
           super.onDestroy()
       }

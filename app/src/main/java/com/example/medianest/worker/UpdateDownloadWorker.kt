@@ -19,7 +19,9 @@ import com.example.medianest.R
 import com.example.medianest.data.preferences.UpdatePreferences
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -39,6 +41,8 @@ class UpdateDownloadWorker @AssistedInject constructor(
         const val KEY_ERROR = "error"
         const val CHANNEL_ID = "app_updates"
         const val NOTIFICATION_ID = 2005
+        const val COMPLETE_NOTIFICATION_ID = 2007
+        const val ERROR_NOTIFICATION_ID = 2008
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -75,6 +79,7 @@ class UpdateDownloadWorker @AssistedInject constructor(
                         var lastProgressUpdate = 0L
                         var lastMarkerProgress = -1f
                         while (input.read(buffer).also { bytesRead = it } != -1) {
+                            coroutineContext.ensureActive()
                             output.write(buffer, 0, bytesRead)
                             totalBytesRead += bytesRead
                             if (totalBytes > 0) {
@@ -112,6 +117,8 @@ class UpdateDownloadWorker @AssistedInject constructor(
 
                 Result.success()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val errorMsg = e.message ?: "Unknown error"
             showErrorNotification(errorMsg)
@@ -176,7 +183,7 @@ class UpdateDownloadWorker @AssistedInject constructor(
                 .setAutoCancel(true)
                 .build()
 
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(COMPLETE_NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS may be denied
         }
@@ -191,7 +198,7 @@ class UpdateDownloadWorker @AssistedInject constructor(
                 .setAutoCancel(true)
                 .build()
 
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(ERROR_NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS may be denied
         }

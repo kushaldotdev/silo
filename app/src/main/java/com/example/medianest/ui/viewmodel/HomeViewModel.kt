@@ -33,6 +33,7 @@ import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.data.preferences.SubscriptionsPreferences
 import com.example.medianest.ui.viewmodel.ViewMode
 import com.example.medianest.data.preferences.DownloadPreferences
+import com.example.medianest.worker.BulkDownloadPreparationWorker
 import com.example.medianest.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -693,7 +694,9 @@ class HomeViewModel @Inject constructor(
                         _bulkFetchProgress.value = null
                         _bulkDownloadConfirmation.value = null
                         _suppressedBulkJobId.value = job.id
-                        if (job.status == BulkDownloadJobStatus.FAILED) {
+                        if (job.status == BulkDownloadJobStatus.CANCELLED) {
+                            BulkDownloadPreparationWorker.cancelNotifications(context)
+                        } else if (job.status == BulkDownloadJobStatus.FAILED) {
                             android.widget.Toast.makeText(
                                 context,
                                 job.errorMessage ?: "Bulk download preparation failed",
@@ -705,6 +708,9 @@ class HomeViewModel @Inject constructor(
                     null -> {
                         _bulkFetchProgress.value = null
                         _bulkDownloadConfirmation.value = null
+                        if (job?.status == BulkDownloadJobStatus.CONFIRMED) {
+                            BulkDownloadPreparationWorker.cancelNotifications(context)
+                        }
                     }
                 }
             }
@@ -718,6 +724,7 @@ class HomeViewModel @Inject constructor(
     fun dismissBulkConfirmation() {
         _bulkDownloadConfirmation.value?.let { _suppressedBulkJobId.value = it.jobId }
         _bulkDownloadConfirmation.value = null
+        BulkDownloadPreparationWorker.cancelNotifications(context)
     }
 
     fun startBulkFetch(videos: List<ExtractedVideoInfo>, targetQuality: String) {
@@ -746,6 +753,7 @@ class HomeViewModel @Inject constructor(
             else -> return
         }
 
+        BulkDownloadPreparationWorker.cancelStatusNotifications(context)
         _showBulkQualityDialog.value = false
         _bulkDownloadConfirmation.value = null
         _suppressedBulkJobId.value = null
@@ -794,12 +802,14 @@ class HomeViewModel @Inject constructor(
             }
             androidx.work.WorkManager.getInstance(context).cancelUniqueWork(WorkScheduler.BULK_DOWNLOAD_PREP_WORK_NAME)
         }
+        BulkDownloadPreparationWorker.cancelNotifications(context)
         _bulkFetchProgress.value = null
         _bulkDownloadConfirmation.value = null
     }
 
     fun confirmBulkDownload(jobId: Long) {
         _bulkDownloadConfirmation.value = null
+        BulkDownloadPreparationWorker.cancelNotifications(context)
         viewModelScope.launch(Dispatchers.IO) {
             val items = bulkDownloadDao.getItemsOnce(jobId)
             var enqueuedCount = 0

@@ -22,6 +22,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -41,6 +42,25 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
         const val NOTIFICATION_ID = 2002
         const val READY_NOTIFICATION_ID = 2003
         const val FAILED_NOTIFICATION_ID = 2004
+
+        fun cancelStatusNotifications(context: Context) {
+            try {
+                val nm = NotificationManagerCompat.from(context)
+                nm.cancel(READY_NOTIFICATION_ID)
+                nm.cancel(FAILED_NOTIFICATION_ID)
+            } catch (_: SecurityException) {
+            }
+        }
+
+        fun cancelNotifications(context: Context) {
+            try {
+                val nm = NotificationManagerCompat.from(context)
+                nm.cancel(NOTIFICATION_ID)
+                nm.cancel(READY_NOTIFICATION_ID)
+                nm.cancel(FAILED_NOTIFICATION_ID)
+            } catch (_: SecurityException) {
+            }
+        }
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -49,6 +69,7 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
 
         val job = bulkDownloadDao.getJobOnce(jobId) ?: return@withContext Result.failure()
         try {
+            cancelStatusNotifications(applicationContext)
             bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.RUNNING)
             setForeground(createForegroundInfo(job.sourceName, 0, job.totalVideos, "Starting"))
 
@@ -130,7 +151,10 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
 
             Result.success()
         } catch (e: CancellationException) {
-            bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.CANCELLED)
+            withContext(NonCancellable) {
+                bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.CANCELLED)
+            }
+            cancelNotifications(applicationContext)
             throw e
         } catch (e: Exception) {
             if (e is CancellationException) throw e
