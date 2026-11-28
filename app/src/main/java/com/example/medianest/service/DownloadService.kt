@@ -97,6 +97,18 @@ class DownloadService : Service() {
         const val EXTRA_DOWNLOAD_ID = "download_id"
         const val EXTRA_DELETE_FILES = "delete_files"
 
+        private const val MIN_NOTIFICATION_UPDATE_INTERVAL_MS = 500L
+        private const val REQUEST_CODE_CONTENT = 0
+        private const val REQUEST_CODE_PAUSE_BASE = 10_000
+        private const val REQUEST_CODE_RESTART_BASE = 20_000
+        private const val REQUEST_CODE_CANCEL_BASE = 30_000
+        private const val REQUEST_CODE_RESUME_BASE = 40_000
+        private const val REQUEST_CODE_PAUSED_CANCEL_BASE = 50_000
+        private const val REQUEST_CODE_PAUSED_RESTART_BASE = 60_000
+        private const val REQUEST_CODE_PAUSE_ALL = 70_000
+        private const val REQUEST_CODE_RESUME_ALL = 80_000
+        private const val REQUEST_CODE_CANCEL_ALL = 90_000
+
         fun pause(context: Context, downloadId: Long) {
             val intent = Intent(context, DownloadService::class.java).apply {
                 action = ACTION_PAUSE
@@ -200,13 +212,17 @@ class DownloadService : Service() {
     private val activeStartedAt = ConcurrentHashMap<Long, Long>()
     private val activeCalls = ConcurrentHashMap<Long, okhttp3.Call>()
     private val thumbnailCache = ConcurrentHashMap<String, Bitmap>()
+    private val attemptedThumbnails = ConcurrentHashMap.newKeySet<String>()
     private val queueMutex = kotlinx.coroutines.sync.Mutex()
     private val intentMutex = kotlinx.coroutines.sync.Mutex()
+    private val notificationMutex = kotlinx.coroutines.sync.Mutex()
     private val pausedDownloads = ConcurrentHashMap<Long, DownloadEntity>()
     private val pendingExtractionIds = ConcurrentHashMap.newKeySet<Long>()
     private val pendingRestartIds = ConcurrentHashMap.newKeySet<Long>()
     private var isFirstStart = true
     private var isForeground = false
+    private var lastNotificationUpdateAtMs = 0L
+    private var lastNotificationStateKey: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -231,9 +247,18 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        val id = intent?.getLongExtra(EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+        val deleteFiles = intent?.getBooleanExtra(EXTRA_DELETE_FILES, false) ?: false
         if (!isForeground) {
             try {
-                startForeground(NOTIFICATION_ID, buildNotification(0, 0))
+                val initialDownloadId = id.takeIf {
+                    it != -1L &&
+                        action != ACTION_PAUSE_ALL &&
+                        action != ACTION_RESUME_ALL &&
+                        action != ACTION_CANCEL_ALL
+                }
+                startForeground(NOTIFICATION_ID, buildNotification(0, 0, initialDownloadId))
                 isForeground = true
             } catch (e: Exception) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
@@ -244,9 +269,6 @@ class DownloadService : Service() {
                 throw e
             }
         }
-        val action = intent?.action
-        val id = intent?.getLongExtra(EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-        val deleteFiles = intent?.getBooleanExtra(EXTRA_DELETE_FILES, false) ?: false
         if (id != -1L) {
             // Keep service alive while commands wait for intentMutex.
             when (action) {
@@ -373,7 +395,7 @@ class DownloadService : Service() {
                         }
                     }
                 }
-                updateNotification()
+                updateNotification(force = true)
             }
         }
     }
@@ -384,14 +406,14 @@ class DownloadService : Service() {
         if (isPaused(download.id)) {
             serviceScope.launch {
                 updateDownloadStatus(download.id, DownloadStatus.PAUSED, download.progress)
-                updateNotification()
+                updateNotification(force = true)
             }
             return
         }
         if (isCancelled(download.id)) {
             serviceScope.launch {
                 updateDownloadStatus(download.id, DownloadStatus.CANCELED, download.progress)
-                updateNotification()
+                updateNotification(force = true)
             }
             return
         }
@@ -424,7 +446,7 @@ class DownloadService : Service() {
                     activeCalls.remove(download.id)
                     activeProgress.remove(download.id)
                     activeStartedAt.remove(download.id)
-                    updateNotification()
+                    updateNotification(force = true)
                     processQueue()
                 }
             }
@@ -833,13 +855,18 @@ class DownloadService : Service() {
     ): Boolean {
         return DownloadPathResolver.ffmpegMutex.withLock {
         val mergeStartedAt = SystemClock.elapsedRealtime()
+        var lastStatsUpdateAt = 0L
         if (durationSeconds > 0) com.arthenica.ffmpegkit.FFmpegKitConfig.enableStatisticsCallback { stats ->
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastStatsUpdateAt < 250L) return@enableStatisticsCallback
+            lastStatsUpdateAt = now
+
             val timeInMs = stats.time
             val ffmpegProgress = (timeInMs / 1000f) / durationSeconds
             val boundedProgress = ffmpegProgress.coerceIn(0.0, 1.0).toFloat()
             val overallProgress = startProgress + boundedProgress * (endProgress - startProgress)
             val pct = (overallProgress * 100).toInt()
-            val elapsedMs = SystemClock.elapsedRealtime() - mergeStartedAt
+            val elapsedMs = now - mergeStartedAt
             val remainingMs = if (boundedProgress > 0f) {
                 (elapsedMs * (1f - boundedProgress) / boundedProgress).toLong()
             } else {
@@ -893,21 +920,16 @@ class DownloadService : Service() {
 
     private suspend fun downloadFile(download: DownloadEntity) {
         // Pre-warm thumbnail cache asynchronously so the notification hot-path gets a cache hit
-        if (!download.thumbnailUrl.isNullOrBlank()) {
-            serviceScope.launch {
-                loadThumbnail(download.thumbnailUrl)
-                updateNotification()
-            }
-        }
+        prewarmThumbnail(download.thumbnailUrl)
         if (isPaused(download.id)) {
             updateDownloadStatus(download.id, DownloadStatus.PAUSED, download.progress)
-            updateNotification()
+            updateNotification(force = true)
             return
         }
         updateDownloadStatus(download.id, DownloadStatus.DOWNLOADING, download.progress)
         if (isPaused(download.id)) {
             updateDownloadStatus(download.id, DownloadStatus.PAUSED, download.progress)
-            updateNotification()
+            updateNotification(force = true)
             return
         }
         
@@ -952,6 +974,8 @@ class DownloadService : Service() {
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("DownloadService", "Failed to pre-resolve audio size", e)
             }
@@ -988,6 +1012,8 @@ class DownloadService : Service() {
                     downloadUrl = matchingStream.url
                     repository.updateUrl(download.id, downloadUrl)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.w("DownloadService", "Proactive URL refresh failed, will retry on 403", e)
             }
@@ -1090,7 +1116,7 @@ class DownloadService : Service() {
                         totalBytes = tmpFile.length() + audioSize,
                         thumbnailUrl = download.thumbnailUrl
                     )
-                    updateNotification()
+                    updateNotification(force = true)
 
                     val downloadAudioSuccess = downloadUrlToFile(
                         download = download,
@@ -1140,7 +1166,7 @@ class DownloadService : Service() {
                         totalBytes = tmpFile.length() + audioFile.length(),
                         thumbnailUrl = download.thumbnailUrl
                     )
-                    updateNotification()
+                    updateNotification(force = true)
 
                     android.util.Log.d("DownloadService", "Bypassing native MediaMuxer merge. Trying fast FFmpeg stream copy...")
                     val ffmpegCommandCopy = "-y -i \"${tmpFile.absolutePath}\" -i \"${audioFile.absolutePath}\" -c:v copy -c:a copy \"${outputFile.absolutePath}\""
@@ -1215,7 +1241,7 @@ class DownloadService : Service() {
 
         markDownloadCompleted(download.id, outputFile.length(), outputFile.absolutePath)
         activeProgress.remove(download.id)
-        updateNotification()
+        updateNotification(force = true)
 
         // RECOMPUTE localFilePath policy: prefer video/video_only over audio_extracted
         val completedDownloads = repository.getLocalDownloadsForVideo(download.videoId)
@@ -1266,27 +1292,26 @@ class DownloadService : Service() {
           pauseFlags[id] = true
           // Capture in-memory progress before job cancellation clears it
           val progressAtPause = currentProgress(id)
-          activeProgress[id]?.let { progress ->
+          val activeSnapshot = activeProgress[id]
+          val hasOtherActive = activeProgress.keys.any {
+              it != id && !isPaused(it) && !isCancelled(it) && !isPutToQueue(it)
+          }
+          if (activeSnapshot != null && !hasOtherActive) {
               showPausedNotification(
                   downloadId = id,
-                  title = progress.title,
+                  title = activeSnapshot.title,
                   progress = progressAtPause ?: 0f,
-                  totalBytes = progress.totalBytes,
-                  thumbnailUrl = progress.thumbnailUrl
+                  totalBytes = activeSnapshot.totalBytes,
+                  thumbnailUrl = activeSnapshot.thumbnailUrl
               )
           }
           val job = activeJobs[id]
           activeCalls[id]?.cancel()
-          job?.cancel()
-          
-           val download = repository.getDownloadById(id) ?: return
+          job?.cancelAndJoin()
+
+          val download = repository.getDownloadById(id) ?: return
           val effectiveProgress = progressAtPause ?: download.progress
-          if (download.format == "audio_extracted") {
-              updateDownloadStatus(id, DownloadStatus.PAUSED, effectiveProgress)
-              updateNotification()
-              return
-          }
-          if (!activeProgress.containsKey(id)) {
+          if (!hasOtherActive && activeSnapshot == null) {
               showPausedNotification(
                   downloadId = id,
                   title = download.title.ifEmpty { download.quality },
@@ -1296,7 +1321,7 @@ class DownloadService : Service() {
               )
           }
           updateDownloadStatus(id, DownloadStatus.PAUSED, effectiveProgress)
-          updateNotification()
+          updateNotification(force = true)
           processQueue()
       }
 
@@ -1318,6 +1343,8 @@ class DownloadService : Service() {
  
       private suspend fun resumeDownload(id: Long) {
           pauseFlags.remove(id)
+          cancelFlags.remove(id)
+          pausedDownloads.remove(id)
           val download = repository.getDownloadById(id) ?: return
           if (download.status == DownloadStatus.PAUSED || download.status == DownloadStatus.QUEUED) {
               if (download.status == DownloadStatus.PAUSED) {
@@ -1340,19 +1367,17 @@ class DownloadService : Service() {
                deleteDownload(id, deleteFiles = true)
                return
            }
-           val job = activeJobs[id]
-            if (job != null) {
-                activeCalls[id]?.cancel()
-                job.cancel()
-            }
-            if (download.filePath.isNotEmpty()) {
-                File(download.filePath).delete()
-            }
-             val outputDir = getOutputDir(download)
-             DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
+           activeCalls[id]?.cancel()
+           activeJobs[id]?.cancelAndJoin()
+           if (download.filePath.isNotEmpty()) {
+               File(download.filePath).delete()
+           }
+           val outputDir = getOutputDir(download)
+           DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
 
-            updateDownloadStatus(id, DownloadStatus.CANCELED, download.progress)
-           updateNotification()
+           updateDownloadStatus(id, DownloadStatus.CANCELED, download.progress)
+           pausedDownloads.remove(id)
+           updateNotification(force = true)
            processQueue()
        }
 
@@ -1434,15 +1459,30 @@ class DownloadService : Service() {
                     .firstOrNull()?.filePath ?: ""
                 videoDao.update(video.copy(localFilePath = bestPath))
             }
-            updateNotification()
+            updateNotification(force = true)
             processQueue()
         }
 
         private suspend fun startAudioExtraction(id: Long) {
             try {
+                if (isPaused(id) || isCancelled(id)) return
                 val extraction = repository.getDownloadById(id) ?: return
                 if (extraction.format != "audio_extracted" || extraction.status != DownloadStatus.QUEUED) return
                 if (activeJobs.containsKey(id)) return
+
+                cancelFlags.remove(id)
+                putToQueueFlags.remove(id)
+                val extractionStartedAt = SystemClock.elapsedRealtime()
+                activeStartedAt[id] = extractionStartedAt
+                activeProgress[id] = ActiveProgress(
+                    title = "Extracting audio...",
+                    progress = extraction.progress,
+                    bytesDownloaded = (extraction.progress * extraction.fileSizeBytes).toLong(),
+                    totalBytes = extraction.fileSizeBytes,
+                    thumbnailUrl = extraction.thumbnailUrl
+                )
+                prewarmThumbnail(extraction.thumbnailUrl)
+                updateNotification(force = true)
 
                 val source = repository.getLocalDownloadsForVideo(extraction.videoId)
                     .firstOrNull {
@@ -1451,39 +1491,49 @@ class DownloadService : Service() {
                             File(it.filePath).exists()
                     }
                 if (source == null) {
+                    activeProgress.remove(id)
+                    activeStartedAt.remove(id)
                     markDownloadFailed(id, "Source media file is missing", 0)
+                    updateNotification(force = true)
+                    return
+                }
+                if (isPaused(id) || isCancelled(id)) {
+                    activeProgress.remove(id)
+                    activeStartedAt.remove(id)
                     return
                 }
 
                 val sourceSize = source.fileSizeBytes.takeIf { it > 0L } ?: File(source.filePath).length()
-                val extractionStartedAt = SystemClock.elapsedRealtime()
-                activeStartedAt[id] = extractionStartedAt
-                 activeProgress[id] = ActiveProgress(
-                     title = "Extracting audio...",
-                     progress = extraction.progress,
-                     bytesDownloaded = (extraction.progress * sourceSize).toLong(),
-                     totalBytes = sourceSize,
-                     thumbnailUrl = source.thumbnailUrl
-                 )
+                activeProgress[id] = ActiveProgress(
+                    title = "Extracting audio...",
+                    progress = extraction.progress,
+                    bytesDownloaded = (extraction.progress * sourceSize).toLong(),
+                    totalBytes = sourceSize,
+                    thumbnailUrl = source.thumbnailUrl ?: extraction.thumbnailUrl
+                )
+                prewarmThumbnail(source.thumbnailUrl)
                 updateDownloadStatus(id, DownloadStatus.DOWNLOADING, extraction.progress)
-                updateNotification()
+                updateNotification(force = true)
                 // Register lazy job before it can complete, so restart cannot retain a stale job entry.
                 val job = serviceScope.launch(start = CoroutineStart.LAZY) {
                     try {
                         val result = audioExtractor.extractAudio(extraction, source.filePath) { progress ->
+                            if (isPaused(id) || isCancelled(id) || isPutToQueue(id)) {
+                                return@extractAudio
+                            }
                             val elapsedMs = SystemClock.elapsedRealtime() - extractionStartedAt
                             val remainingMs = if (progress > 0f) {
                                 (elapsedMs * (1f - progress) / progress).toLong()
                             } else {
                                 0L
                             }
-                             activeProgress[id] = ActiveProgress(
-                                 title = "Extracting audio...",
-                                 progress = progress,
-                                 bytesDownloaded = (progress * sourceSize).toLong(),
-                                 totalBytes = sourceSize,
-                                 thumbnailUrl = source.thumbnailUrl
-                             )
+                            activeProgress[id] = ActiveProgress(
+                                title = "Extracting audio...",
+                                progress = progress,
+                                bytesDownloaded = (progress * sourceSize).toLong(),
+                                totalBytes = sourceSize,
+                                thumbnailUrl = source.thumbnailUrl ?: extraction.thumbnailUrl
+                            )
                             repository.updateProgressAndMessage(
                                 id,
                                 progress,
@@ -1497,22 +1547,26 @@ class DownloadService : Service() {
                             markDownloadFailed(id, result.errorMessage ?: "Extraction failed", 0)
                         }
                     } catch (e: CancellationException) {
-                        val progress = currentProgress(id) ?: extraction.progress
-                        when {
-                            isPaused(id) -> updateDownloadStatus(id, DownloadStatus.PAUSED, progress)
-                            isPutToQueue(id) -> updateDownloadStatus(id, DownloadStatus.QUEUED, progress)
-                            else -> updateDownloadStatus(id, DownloadStatus.CANCELED, progress)
+                        withContext(NonCancellable) {
+                            val progress = currentProgress(id) ?: extraction.progress
+                            when {
+                                isPaused(id) -> updateDownloadStatus(id, DownloadStatus.PAUSED, progress)
+                                isPutToQueue(id) -> updateDownloadStatus(id, DownloadStatus.QUEUED, progress)
+                                else -> updateDownloadStatus(id, DownloadStatus.CANCELED, progress)
+                            }
                         }
                         throw e
                     } catch (e: Throwable) {
                         markDownloadFailed(id, e.message ?: "Extraction failed", 0)
                     } finally {
-                        activeJobs.remove(id)
-                        activeProgress.remove(id)
-                        activeStartedAt.remove(id)
-                        activeCalls.remove(id)
-                        updateNotification()
-                        processQueue()
+                        withContext(NonCancellable) {
+                            activeJobs.remove(id)
+                            activeProgress.remove(id)
+                            activeStartedAt.remove(id)
+                            activeCalls.remove(id)
+                            updateNotification(force = true)
+                            processQueue()
+                        }
                     }
                 }
                 activeJobs[id] = job
@@ -1533,14 +1587,13 @@ class DownloadService : Service() {
            
            downloading.forEach {
                activeCalls[it.id]?.cancel()
-               activeJobs[it.id]?.cancel()
-               activeJobs[it.id]?.join()
+               activeJobs[it.id]?.cancelAndJoin()
            }
            
            downloading.forEach { updateDownloadStatus(it.id, DownloadStatus.PAUSED, currentProgress(it.id) ?: it.progress) }
            queued.forEach { updateDownloadStatus(it.id, DownloadStatus.PAUSED, it.progress) }
            
-           updateNotification()
+           updateNotification(force = true)
            processQueue()
        }
 
@@ -1568,8 +1621,7 @@ class DownloadService : Service() {
            
            all.forEach {
                activeCalls[it.id]?.cancel()
-               activeJobs[it.id]?.cancel()
-               activeJobs[it.id]?.join()
+               activeJobs[it.id]?.cancelAndJoin()
            }
            
            all.forEach { download ->
@@ -1581,6 +1633,7 @@ class DownloadService : Service() {
 
                 updateDownloadStatus(download.id, DownloadStatus.CANCELED, download.progress)
            }
+           updateNotification(force = true)
            processQueue()
        }
  
@@ -1591,24 +1644,126 @@ class DownloadService : Service() {
           NotificationManagerCompat.from(this).createNotificationChannel(channel)
       }
  
-     private fun buildNotification(progress: Int, max: Int): Notification {
-         val title = if (max > 0) "Downloading $progress of $max" else "Preparing download…"
-         return NotificationCompat.Builder(this, CHANNEL_ID)
+     private fun perDownloadRequestCode(base: Int, downloadId: Long): Int =
+         base + (downloadId.coerceAtLeast(0L) % 10_000L).toInt()
+
+     private fun downloadsContentIntent(): PendingIntent = PendingIntent.getActivity(
+         this,
+         REQUEST_CODE_CONTENT,
+         Intent(this, MainActivity::class.java).apply {
+             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+             action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
+         },
+         PendingIntent.FLAG_IMMUTABLE
+     )
+
+     private fun serviceActionPendingIntent(
+         action: String,
+         requestCode: Int,
+         downloadId: Long? = null
+     ): PendingIntent {
+         val intent = Intent(this, DownloadService::class.java).apply {
+             this.action = action
+             if (downloadId != null) {
+                 putExtra(EXTRA_DOWNLOAD_ID, downloadId)
+             }
+         }
+         return servicePendingIntent(
+             this,
+             requestCode,
+             intent,
+             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         )
+     }
+
+     private fun restartConfirmPendingIntent(requestCode: Int, downloadId: Long): PendingIntent {
+         val intent = Intent(this, MainActivity::class.java).apply {
+             action = "com.example.medianest.ACTION_CONFIRM_RESTART"
+             putExtra("download_id", downloadId)
+             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+         }
+         return PendingIntent.getActivity(
+             this,
+             requestCode,
+             intent,
+             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         )
+     }
+
+     private fun baseNotificationBuilder(title: String): NotificationCompat.Builder =
+         NotificationCompat.Builder(this, CHANNEL_ID)
              .setContentTitle(title)
              .setSmallIcon(android.R.drawable.stat_sys_download)
              .setOngoing(true)
+             .setOnlyAlertOnce(true)
+             .setContentIntent(downloadsContentIntent())
+
+     private fun NotificationCompat.Builder.applyContentAndStyle(
+         contentText: String?,
+         thumbnail: Bitmap? = null
+     ): NotificationCompat.Builder {
+         if (!contentText.isNullOrBlank()) {
+             setContentText(contentText)
+             if (contentText.contains('\n')) {
+                 setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+             }
+         }
+         if (thumbnail != null) {
+             setLargeIcon(thumbnail)
+         }
+         return this
+     }
+
+     private fun prewarmThumbnail(url: String?) {
+         val key = url?.takeIf { it.isNotBlank() } ?: return
+         if (thumbnailCache.getCachedThumbnail(key) != null) return
+         if (!attemptedThumbnails.add(key)) return
+         serviceScope.launch {
+             val bitmap = loadThumbnail(key)
+             if (bitmap != null) {
+                 updateNotification(force = true)
+             }
+         }
+     }
+
+     private fun buildNotification(progress: Int, max: Int, downloadId: Long? = null): Notification {
+         val title = if (max > 0) "Downloading $progress of $max" else "Preparing download…"
+         val builder = baseNotificationBuilder(title)
              .setProgress(max, progress, max == 0)
-             .setContentIntent(
-                 PendingIntent.getActivity(
-                     this, 0,
-                     Intent(this, MainActivity::class.java).apply {
-                         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                         action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                     },
-                     PendingIntent.FLAG_IMMUTABLE
+         if (downloadId != null && downloadId != -1L) {
+             builder
+                 .addAction(
+                     android.R.drawable.ic_media_pause,
+                     "Pause",
+                     serviceActionPendingIntent(
+                         ACTION_PAUSE,
+                         perDownloadRequestCode(REQUEST_CODE_PAUSE_BASE, downloadId),
+                         downloadId
+                     )
                  )
-             )
-             .build()
+                 .addAction(
+                     android.R.drawable.ic_menu_close_clear_cancel,
+                     "Cancel",
+                     serviceActionPendingIntent(
+                         ACTION_CANCEL,
+                         perDownloadRequestCode(REQUEST_CODE_CANCEL_BASE, downloadId),
+                         downloadId
+                     )
+                 )
+         } else {
+             builder
+                 .addAction(
+                     android.R.drawable.ic_media_pause,
+                     "Pause All",
+                     serviceActionPendingIntent(ACTION_PAUSE_ALL, REQUEST_CODE_PAUSE_ALL)
+                 )
+                 .addAction(
+                     android.R.drawable.ic_menu_close_clear_cancel,
+                     "Cancel All",
+                     serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
+                 )
+         }
+         return builder.build()
      }
 
       private fun formatTransferDuration(durationMs: Long): String {
@@ -1668,280 +1823,242 @@ class DownloadService : Service() {
           }
       }
 
-      private suspend fun updateNotification() {
+      private suspend fun updateNotification(force: Boolean = false) {
          // 8. Zombie Notification: Check serviceScope.isActive in updateNotification()
          if (!serviceScope.isActive) return
 
-         val paused = pausedDownloads.values.toList() // 9. SQLite Hammering: Cache the paused count in memory
+         notificationMutex.withLock {
+             if (!serviceScope.isActive) return@withLock
 
-         // Filter out downloads flagged for pause/cancel/queue but not yet cleaned up
-         val reallyActive = activeProgress.filterKeys { id ->
-             !isPaused(id) && !isCancelled(id) && !isPutToQueue(id)
-         }
+             val paused = pausedDownloads.values.toList() // 9. SQLite Hammering: Cache the paused count in memory
 
-         if (reallyActive.isEmpty()) {
-             if (paused.isEmpty()) {
-                 val hasRealJobs = activeJobs.keys.any { id -> !isPaused(id) && !isCancelled(id) && !isPutToQueue(id) }
-                 val title = if (hasRealJobs) "Preparing download\u2026" else "Downloads paused"
-                 val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                     .setContentTitle(title)
-                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                     .setOngoing(true)
-                     .setProgress(0, 0, hasRealJobs)
-                     .setContentIntent(
-                         PendingIntent.getActivity(
-                             this, 0,
-                             Intent(this, MainActivity::class.java).apply {
-                                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                 action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                             },
-                             PendingIntent.FLAG_IMMUTABLE
-                         )
-                     )
-                     .build()
-                 try {
-                     NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
-                 } catch (_: SecurityException) {}
-                 return
+             // Filter out downloads flagged for pause/cancel/queue but not yet cleaned up
+             val reallyActive = activeProgress.filterKeys { id ->
+                 !isPaused(id) && !isCancelled(id) && !isPutToQueue(id)
              }
 
-             // Single/multiple paused downloads
-             val notification = if (paused.size == 1) {
-                 val download = paused.first()
-                 val pct = (download.progress * 100).toInt()
-                 val downloadedMb = "%.1f".format((download.progress * download.fileSizeBytes) / (1024f * 1024f))
-                 val totalMb = "%.1f".format(download.fileSizeBytes / (1024f * 1024f))
-                 val contentText = if (download.fileSizeBytes > 0) {
-                     "Paused \u00b7 $pct% (${downloadedMb}/${totalMb} MB)"
+             val realJobIds = activeJobs.keys.filter { id ->
+                 !isPaused(id) && !isCancelled(id) && !isPutToQueue(id)
+             }
+             val hasRealJobs = realJobIds.isNotEmpty() || pendingExtractionIds.isNotEmpty() || pendingRestartIds.isNotEmpty()
+             val singlePreparingId = when {
+                 realJobIds.size == 1 -> realJobIds.first()
+                 realJobIds.isEmpty() && pendingExtractionIds.size == 1 && pendingRestartIds.isEmpty() ->
+                     pendingExtractionIds.first()
+                 else -> null
+             }
+
+             val stateKey = when {
+                 reallyActive.isEmpty() && paused.isEmpty() && hasRealJobs ->
+                     "preparing:${singlePreparingId ?: "multi"}"
+                 reallyActive.isEmpty() && paused.isEmpty() ->
+                     "idle_paused"
+                 reallyActive.isEmpty() && paused.size == 1 -> {
+                     val d = paused.first()
+                     val hasThumb = thumbnailCache.getCachedThumbnail(d.thumbnailUrl) != null
+                     "paused_single:${d.id}:$hasThumb"
+                 }
+                 reallyActive.isEmpty() ->
+                     "paused_multi:${paused.map { it.id }.sorted()}"
+                 reallyActive.size == 1 -> {
+                     val id = reallyActive.keys.first()
+                     val active = reallyActive.values.first()
+                     val hasThumb = thumbnailCache.getCachedThumbnail(active.thumbnailUrl) != null
+                     "active_single:$id:${active.title}:$hasThumb"
+                 }
+                 else ->
+                     "active_multi:${reallyActive.keys.sorted()}"
+             }
+
+             val now = SystemClock.elapsedRealtime()
+             val stateChanged = stateKey != lastNotificationStateKey
+             if (!force && !stateChanged && (now - lastNotificationUpdateAtMs) < MIN_NOTIFICATION_UPDATE_INTERVAL_MS) {
+                 return@withLock
+             }
+
+             val notification = if (reallyActive.isEmpty()) {
+                 if (paused.isEmpty()) {
+                     val title = if (hasRealJobs) "Preparing download\u2026" else "Downloads paused"
+                     val builder = baseNotificationBuilder(title)
+                         .setProgress(0, 0, hasRealJobs)
+                     if (hasRealJobs) {
+                         if (singlePreparingId != null) {
+                             builder
+                                 .addAction(
+                                     android.R.drawable.ic_media_pause,
+                                     "Pause",
+                                     serviceActionPendingIntent(
+                                         ACTION_PAUSE,
+                                         perDownloadRequestCode(REQUEST_CODE_PAUSE_BASE, singlePreparingId),
+                                         singlePreparingId
+                                     )
+                                 )
+                                 .addAction(
+                                     android.R.drawable.ic_menu_close_clear_cancel,
+                                     "Cancel",
+                                     serviceActionPendingIntent(
+                                         ACTION_CANCEL,
+                                         perDownloadRequestCode(REQUEST_CODE_CANCEL_BASE, singlePreparingId),
+                                         singlePreparingId
+                                     )
+                                 )
+                         } else {
+                             builder
+                                 .addAction(
+                                     android.R.drawable.ic_media_pause,
+                                     "Pause All",
+                                     serviceActionPendingIntent(ACTION_PAUSE_ALL, REQUEST_CODE_PAUSE_ALL)
+                                 )
+                                 .addAction(
+                                     android.R.drawable.ic_menu_close_clear_cancel,
+                                     "Cancel All",
+                                     serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
+                                 )
+                         }
+                     } else {
+                         builder
+                             .addAction(
+                                 android.R.drawable.ic_media_play,
+                                 "Resume All",
+                                 serviceActionPendingIntent(ACTION_RESUME_ALL, REQUEST_CODE_RESUME_ALL)
+                             )
+                             .addAction(
+                                 android.R.drawable.ic_menu_close_clear_cancel,
+                                 "Cancel All",
+                                 serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
+                             )
+                     }
+                     builder.build()
+                 } else if (paused.size == 1) {
+                     val download = paused.first()
+                     val pct = (download.progress * 100).toInt()
+                     val downloadedMb = "%.1f".format((download.progress * download.fileSizeBytes) / (1024f * 1024f))
+                     val totalMb = "%.1f".format(download.fileSizeBytes / (1024f * 1024f))
+                     val contentText = if (download.fileSizeBytes > 0) {
+                         "Paused \u00b7 $pct% (${downloadedMb}/${totalMb} MB)"
+                     } else {
+                         "Paused"
+                     }
+
+                     val pendingResume = serviceActionPendingIntent(
+                         ACTION_RESUME,
+                         perDownloadRequestCode(REQUEST_CODE_RESUME_BASE, download.id),
+                         download.id
+                     )
+                     val pendingCancel = serviceActionPendingIntent(
+                         ACTION_CANCEL,
+                         perDownloadRequestCode(REQUEST_CODE_PAUSED_CANCEL_BASE, download.id),
+                         download.id
+                     )
+                     val pendingRestart = restartConfirmPendingIntent(
+                         perDownloadRequestCode(REQUEST_CODE_PAUSED_RESTART_BASE, download.id),
+                         download.id
+                     )
+
+                     val thumbBitmap = thumbnailCache.getCachedThumbnail(download.thumbnailUrl)
+                     if (thumbBitmap == null) {
+                         prewarmThumbnail(download.thumbnailUrl)
+                     }
+
+                     baseNotificationBuilder(download.title.ifEmpty { download.quality })
+                         .setProgress(100, pct, download.fileSizeBytes <= 0)
+                         .applyContentAndStyle(contentText, thumbBitmap)
+                         .addAction(android.R.drawable.ic_media_play, "Resume", pendingResume)
+                         .addAction(android.R.drawable.ic_menu_revert, "Restart", pendingRestart)
+                         .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", pendingCancel)
+                         .build()
                  } else {
-                     "Paused"
-                 }
+                     val pendingResumeAll = serviceActionPendingIntent(ACTION_RESUME_ALL, REQUEST_CODE_RESUME_ALL)
+                     val pendingCancelAll = serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
 
-                 val resumeIntent = Intent(this, DownloadService::class.java).apply {
-                     action = ACTION_RESUME
-                     putExtra(EXTRA_DOWNLOAD_ID, download.id)
+                     baseNotificationBuilder("Downloads paused")
+                         .applyContentAndStyle("${paused.size} downloads paused")
+                         .addAction(android.R.drawable.ic_media_play, "Resume All", pendingResumeAll)
+                         .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel All", pendingCancelAll)
+                         .build()
                  }
-                 val pendingResume = servicePendingIntent(
-                     this, download.id.toInt() + 4000,
-                     resumeIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+             } else if (reallyActive.size == 1) {
+                 val downloadId = reallyActive.keys.first()
+                 val active = reallyActive.values.first()
+                 val pct = (active.progress.coerceIn(0f, 1f) * 100).toInt()
+                 val downloadedMb = "%.1f".format(active.bytesDownloaded / (1024f * 1024f))
+                 val totalMb = "%.1f".format(active.totalBytes / (1024f * 1024f))
+                 val timing = transferTiming(activeStartedAt[downloadId], pct)
+
+                 val pendingPause = serviceActionPendingIntent(
+                     ACTION_PAUSE,
+                     perDownloadRequestCode(REQUEST_CODE_PAUSE_BASE, downloadId),
+                     downloadId
+                 )
+                 val pendingRestart = restartConfirmPendingIntent(
+                     perDownloadRequestCode(REQUEST_CODE_RESTART_BASE, downloadId),
+                     downloadId
+                 )
+                 val pendingCancel = serviceActionPendingIntent(
+                     ACTION_CANCEL,
+                     perDownloadRequestCode(REQUEST_CODE_CANCEL_BASE, downloadId),
+                     downloadId
                  )
 
-                 val cancelIntent = Intent(this, DownloadService::class.java).apply {
-                     action = ACTION_CANCEL
-                     putExtra(EXTRA_DOWNLOAD_ID, download.id)
-                 }
-                 val pendingCancel = servicePendingIntent(
-                     this, download.id.toInt() + 5000,
-                     cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                 )
+                 val speedText = formatSpeed(active.speedBytesPerSec)
+                 val line1 = "$pct% \u2014 ${downloadedMb}/${totalMb} MB"
+                 val line2 = (if (speedText.isNotEmpty()) speedText else "") +
+                     (if (timing.isNotEmpty() && speedText.isNotEmpty()) " \u00b7 " else "") +
+                     timing.trim()
+                 val contentTextSingle = if (line2.isBlank()) line1 else "$line1\n$line2"
 
-                 val restartIntent = Intent(this, MainActivity::class.java).apply {
-                     action = "com.example.medianest.ACTION_CONFIRM_RESTART"
-                     putExtra("download_id", download.id)
-                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                 val thumbBitmap = thumbnailCache.getCachedThumbnail(active.thumbnailUrl)
+                 if (thumbBitmap == null) {
+                     prewarmThumbnail(active.thumbnailUrl)
                  }
-                 val pendingRestart = PendingIntent.getActivity(
-                     this, download.id.toInt() + 6000,
-                     restartIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                 )
 
-                 val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-                     .setContentTitle(download.title.ifEmpty { download.quality })
-                     .setContentText(contentText)
-                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                     .setOngoing(true)
-                     .setProgress(100, pct, download.fileSizeBytes <= 0)
-                     .addAction(android.R.drawable.ic_media_play, "Resume", pendingResume)
+                 baseNotificationBuilder(active.title)
+                     .setProgress(100, pct, active.totalBytes <= 0)
+                     .applyContentAndStyle(contentTextSingle, thumbBitmap)
+                     .addAction(android.R.drawable.ic_media_pause, "Pause", pendingPause)
                      .addAction(android.R.drawable.ic_menu_revert, "Restart", pendingRestart)
                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", pendingCancel)
-
-                 loadThumbnail(download.thumbnailUrl)?.let { bitmap ->
-                     builder.setLargeIcon(bitmap)
-                     builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(bitmap).setBigContentTitle(download.title.ifEmpty { download.quality }))
-                 }
-                 builder
-                     .setContentIntent(
-                         PendingIntent.getActivity(
-                             this, 0,
-                             Intent(this, MainActivity::class.java).apply {
-                                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                 action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                             },
-                             PendingIntent.FLAG_IMMUTABLE
-                         )
-                     )
                      .build()
              } else {
-                 val resumeAllIntent = Intent(this, DownloadService::class.java).apply {
-                     action = ACTION_RESUME_ALL
+                 var totalBytes: Long = 0
+                 var downloadedBytes: Long = 0
+                 var indeterminate = false
+                 reallyActive.values.forEach {
+                     if (it.totalBytes <= 0) {
+                         indeterminate = true
+                     }
+                     totalBytes += it.totalBytes
+                     downloadedBytes += it.bytesDownloaded
                  }
-                 val pendingResumeAll = servicePendingIntent(
-                     this, 7000,
-                     resumeAllIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                 )
+                 val pct = (reallyActive.values.map { it.progress }.average() * 100).toInt()
+                 val downloadedMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
+                 val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))
+                 val timing = transferTiming(reallyActive.keys.mapNotNull { activeStartedAt[it] }.minOrNull(), pct)
+                 val totalSpeed = reallyActive.values.sumOf { it.speedBytesPerSec }
+                 val speedText = formatSpeed(totalSpeed)
+                 val line1Multi = "$pct% \u2014 ${downloadedMb}/${totalMb} MB"
+                 val line2Multi = (if (speedText.isNotEmpty()) "$speedText total" else "") +
+                     (if (timing.isNotEmpty() && speedText.isNotEmpty()) " \u00b7 " else "") +
+                     timing.trim()
+                 val contentTextMulti = if (line2Multi.isBlank()) line1Multi else "$line1Multi\n$line2Multi"
 
-                 val cancelAllIntent = Intent(this, DownloadService::class.java).apply {
-                     action = ACTION_CANCEL_ALL
-                 }
-                 val pendingCancelAll = servicePendingIntent(
-                     this, 8000,
-                     cancelAllIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                 )
+                 val pendingPauseAll = serviceActionPendingIntent(ACTION_PAUSE_ALL, REQUEST_CODE_PAUSE_ALL)
+                 val pendingCancelAll = serviceActionPendingIntent(ACTION_CANCEL_ALL, REQUEST_CODE_CANCEL_ALL)
 
-                 NotificationCompat.Builder(this, CHANNEL_ID)
-                     .setContentTitle("Downloads paused")
-                     .setContentText("${paused.size} downloads paused")
-                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                     .setOngoing(true)
-                     .addAction(android.R.drawable.ic_media_play, "Resume All", pendingResumeAll)
+                 baseNotificationBuilder("Downloading ${reallyActive.size} files")
+                     .setProgress(100, pct, indeterminate || totalBytes <= 0)
+                     .applyContentAndStyle(contentTextMulti)
+                     .addAction(android.R.drawable.ic_media_pause, "Pause All", pendingPauseAll)
                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel All", pendingCancelAll)
-                     .setContentIntent(
-                         PendingIntent.getActivity(
-                             this, 0,
-                             Intent(this, MainActivity::class.java).apply {
-                                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                 action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                             },
-                             PendingIntent.FLAG_IMMUTABLE
-                         )
-                     )
                      .build()
              }
 
+             lastNotificationUpdateAtMs = now
+             lastNotificationStateKey = stateKey
              try {
                  NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
              } catch (_: SecurityException) {}
-             return
          }
-
-         val notification = if (reallyActive.size == 1) {
-             val downloadId = reallyActive.keys.first()
-             val active = reallyActive.values.first()
-               val pct = (active.progress.coerceIn(0f, 1f) * 100).toInt()
-              val downloadedMb = "%.1f".format(active.bytesDownloaded / (1024f * 1024f))
-              val totalMb = "%.1f".format(active.totalBytes / (1024f * 1024f))
-              val timing = transferTiming(activeStartedAt[downloadId], pct)
-             
-             val pauseIntent = Intent(this, DownloadService::class.java).apply {
-                 action = ACTION_PAUSE
-                 putExtra(EXTRA_DOWNLOAD_ID, downloadId)
-             }
-             val pendingPause = servicePendingIntent(
-                 this, downloadId.toInt() + 1000,
-                 pauseIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-             )
-
-             val cancelIntent = Intent(this, DownloadService::class.java).apply {
-                 action = ACTION_CANCEL
-                 putExtra(EXTRA_DOWNLOAD_ID, downloadId)
-             }
-             val pendingCancel = servicePendingIntent(
-                 this, downloadId.toInt() + 3000,
-                 cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-             )
-
-             val restartIntent = Intent(this, MainActivity::class.java).apply {
-                 action = "com.example.medianest.ACTION_CONFIRM_RESTART"
-                 putExtra("download_id", downloadId)
-                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-             }
-             val pendingRestart = PendingIntent.getActivity(
-                 this, downloadId.toInt() + 2000,
-                 restartIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-             )
-
-             val speedText = formatSpeed(active.speedBytesPerSec)
-             val line1 = "$pct% \u2014 ${downloadedMb}/${totalMb} MB"
-             val line2 = (if (speedText.isNotEmpty()) speedText else "") + (if (timing.isNotEmpty() && speedText.isNotEmpty()) " \u00b7 " else "") + timing.trim()
-             val contentTextSingle = if (line2.isBlank()) line1 else "$line1\n$line2"
-
-             val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-                 .setContentTitle(active.title)
-                 .setContentText(contentTextSingle)
-                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                 .setOngoing(true)
-                 .setProgress(100, pct, active.totalBytes <= 0)
-                 .addAction(android.R.drawable.ic_media_pause, "Pause", pendingPause)
-                 .addAction(android.R.drawable.ic_menu_revert, "Restart", pendingRestart)
-                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", pendingCancel)
-
-             loadThumbnail(active.thumbnailUrl)?.let { bitmap ->
-                 builder.setLargeIcon(bitmap)
-                 builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(bitmap).setBigContentTitle(active.title))
-             }
-             builder
-                 .setContentIntent(
-                     PendingIntent.getActivity(
-                         this, 0,
-                         Intent(this, MainActivity::class.java).apply {
-                             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                             action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                         },
-                         PendingIntent.FLAG_IMMUTABLE
-                     )
-                 )
-                 .build()
-         } else {
-             var totalBytes: Long = 0
-             var downloadedBytes: Long = 0
-             var indeterminate = false
-             reallyActive.values.forEach {
-                 if (it.totalBytes <= 0) {
-                     indeterminate = true
-                 }
-                 totalBytes += it.totalBytes
-                 downloadedBytes += it.bytesDownloaded
-             }
-              val pct = (reallyActive.values.map { it.progress }.average() * 100).toInt()
-             val downloadedMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
-             val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))
-             val timing = transferTiming(reallyActive.keys.mapNotNull { activeStartedAt[it] }.minOrNull(), pct)
-             val totalSpeed = reallyActive.values.sumOf { it.speedBytesPerSec }
-             val speedText = formatSpeed(totalSpeed)
-             val line1Multi = "$pct% \u2014 ${downloadedMb}/${totalMb} MB"
-             val line2Multi = (if (speedText.isNotEmpty()) "$speedText total" else "") + (if (timing.isNotEmpty() && speedText.isNotEmpty()) " \u00b7 " else "") + timing.trim()
-             val contentTextMulti = if (line2Multi.isBlank()) line1Multi else "$line1Multi\n$line2Multi"
-             
-             val pauseAllIntent = Intent(this, DownloadService::class.java).apply {
-                 action = ACTION_PAUSE_ALL
-             }
-             val pendingPauseAll = servicePendingIntent(
-                 this, 3000,
-                 pauseAllIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-             )
-
-             val cancelAllIntent = Intent(this, DownloadService::class.java).apply {
-                 action = ACTION_CANCEL_ALL
-             }
-             val pendingCancelAll = servicePendingIntent(
-                 this, 8000,
-                 cancelAllIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-             )
-
-             NotificationCompat.Builder(this, CHANNEL_ID)
-                 .setContentTitle("Downloading ${reallyActive.size} files")
-                  .setContentText(contentTextMulti)
-                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                 .setOngoing(true)
-                 .setProgress(100, pct, indeterminate || totalBytes <= 0)
-                 .addAction(android.R.drawable.ic_media_pause, "Pause All", pendingPauseAll)
-                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel All", pendingCancelAll)
-                 .setContentIntent(
-                     PendingIntent.getActivity(
-                         this, 0,
-                         Intent(this, MainActivity::class.java).apply {
-                             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                             action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                         },
-                         PendingIntent.FLAG_IMMUTABLE
-                     )
-                 )
-                 .build()
-         }
-
-         try {
-             NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
-         } catch (_: SecurityException) {}
      }
 
      private fun servicePendingIntent(
@@ -1971,68 +2088,31 @@ class DownloadService : Service() {
              "Paused"
          }
 
-         val resumeIntent = Intent(this, DownloadService::class.java).apply {
-             action = ACTION_RESUME
-             putExtra(EXTRA_DOWNLOAD_ID, downloadId)
-         }
-         val pendingResume = servicePendingIntent(
-             this,
-             downloadId.toInt() + 4000,
-             resumeIntent,
-             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         val pendingResume = serviceActionPendingIntent(
+             ACTION_RESUME,
+             perDownloadRequestCode(REQUEST_CODE_RESUME_BASE, downloadId),
+             downloadId
          )
-
-         val cancelIntent = Intent(this, DownloadService::class.java).apply {
-             action = ACTION_CANCEL
-             putExtra(EXTRA_DOWNLOAD_ID, downloadId)
-         }
-         val pendingCancel = servicePendingIntent(
-             this,
-             downloadId.toInt() + 5000,
-             cancelIntent,
-             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         val pendingCancel = serviceActionPendingIntent(
+             ACTION_CANCEL,
+             perDownloadRequestCode(REQUEST_CODE_PAUSED_CANCEL_BASE, downloadId),
+             downloadId
          )
-
-         val restartIntent = Intent(this, MainActivity::class.java).apply {
-             action = "com.example.medianest.ACTION_CONFIRM_RESTART"
-             putExtra("download_id", downloadId)
-             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-         }
-         val pendingRestart = PendingIntent.getActivity(
-             this,
-             downloadId.toInt() + 6000,
-             restartIntent,
-             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         val pendingRestart = restartConfirmPendingIntent(
+             perDownloadRequestCode(REQUEST_CODE_PAUSED_RESTART_BASE, downloadId),
+             downloadId
          )
-
-         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-             .setContentTitle(title)
-             .setContentText(contentText)
-             .setSmallIcon(android.R.drawable.stat_sys_download)
-             .setOngoing(true)
-             .setProgress(100, pct, totalBytes <= 0)
-             .addAction(android.R.drawable.ic_media_play, "Resume", pendingResume)
-             .addAction(android.R.drawable.ic_menu_revert, "Restart", pendingRestart)
-             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", pendingCancel)
 
          // Non-suspend cache read: showPausedNotification is not a suspend fun,
          // so we cannot call suspend loadThumbnail() here. The cache is pre-warmed
          // when the download starts and populated by the suspend updateNotification() path.
-         thumbnailCache.getCachedThumbnail(thumbnailUrl)?.let { bitmap ->
-             builder.setLargeIcon(bitmap)
-             builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(bitmap).setBigContentTitle(title))
-         }
-         val notification = builder
-             .setContentIntent(
-                 PendingIntent.getActivity(
-                     this, 0,
-                     Intent(this, MainActivity::class.java).apply {
-                         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                         action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
-                     },
-                     PendingIntent.FLAG_IMMUTABLE
-                 )
-             )
+         val thumbBitmap = thumbnailCache.getCachedThumbnail(thumbnailUrl)
+         val notification = baseNotificationBuilder(title)
+             .setProgress(100, pct, totalBytes <= 0)
+             .applyContentAndStyle(contentText, thumbBitmap)
+             .addAction(android.R.drawable.ic_media_play, "Resume", pendingResume)
+             .addAction(android.R.drawable.ic_menu_revert, "Restart", pendingRestart)
+             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", pendingCancel)
              .build()
 
          try {
