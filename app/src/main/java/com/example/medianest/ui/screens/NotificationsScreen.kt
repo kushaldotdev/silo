@@ -35,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -283,6 +285,8 @@ fun NotificationsScreen(
     }
 }
 
+internal fun notificationCardAlpha(isRead: Boolean): Float = if (isRead) 0.5f else 1f
+
 @Composable
 private fun NotificationCard(
     notification: AppNotificationEntity,
@@ -306,7 +310,10 @@ private fun NotificationCard(
     }
 
     GlassCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("notification_card_${notification.id}")
+            .alpha(notificationCardAlpha(notification.isRead)),
         onClick = onItemClick,
         shape = RoundedCornerShape(14.dp)
     ) {
