@@ -1352,8 +1352,20 @@ fun PlayerScreen(
                                         onDismissRequest = { showSpeedMenu = false }
                                     ) {
                                         speeds.forEach { speed ->
+                                            val isSelected = isSpeedSelected(state.currentSpeed, speed)
                                             DropdownMenuItem(
-                                                text = { Text("${speed}x") },
+                                                modifier = if (isSelected) {
+                                                    Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                                                } else {
+                                                    Modifier
+                                                },
+                                                text = {
+                                                    Text(
+                                                        text = "${speed}x",
+                                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                },
                                                 onClick = {
                                                     viewModel.setSpeed(speed)
                                                     showSpeedMenu = false
@@ -2206,3 +2218,7 @@ fun PlayerQueueItemRow(
         }
     }
 }
+
+/** Returns whether [optionSpeed] matches [currentSpeed] within floating-point tolerance. */
+internal fun isSpeedSelected(currentSpeed: Float, optionSpeed: Float): Boolean =
+    kotlin.math.abs(currentSpeed - optionSpeed) < 0.01f
