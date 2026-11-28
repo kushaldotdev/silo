@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,6 +53,14 @@ internal fun isWatchThresholdReached(positionMs: Long, durationMs: Long): Boolea
     val thresholdMs = maxOf(durationMs - WATCH_REMAINING_THRESHOLD_MS, (durationMs * 4L) / 5L)
     return positionMs >= thresholdMs
 }
+
+/**
+ * Returns true when loading [newVideoId] should reset playback speed to default (1.0x):
+ * on a fresh track ([previousVideoId] == null) or when switching to a different video.
+ * Returns false when reloading the same video (e.g., retry or quality change).
+ */
+internal fun shouldResetSpeedForTrack(previousVideoId: String?, newVideoId: String): Boolean =
+    previousVideoId != newVideoId
 
 data class PlayerUiState(
     val isPlaying: Boolean = false,
@@ -336,20 +343,34 @@ class PlayerViewModel @Inject constructor(
 
     fun initialize(videoId: String, streamIndex: Int, downloadId: Long? = null) {
         if (currentVideoId == videoId && currentStreamIndex == streamIndex && currentDownloadId == downloadId) return
+        val previousVideoId = currentVideoId
+        val resetSpeed = shouldResetSpeedForTrack(previousVideoId, videoId)
         currentVideoId = videoId
         currentStreamIndex = streamIndex
         currentDownloadId = downloadId
         enrichmentJob?.cancel()
         enrichmentJob = null
 
+        if (resetSpeed) {
+            _player.value?.setPlaybackSpeed(PlaybackPreferences.DEFAULT_SPEED)
+            viewModelScope.launch {
+                playbackPreferences.setPlaybackSpeed(PlaybackPreferences.DEFAULT_SPEED)
+            }
+        }
+
         // Immediately update UI so the clicked queue item highlights without forcing a spinner
         // before Room/local download status is checked.
-        _uiState.value = _uiState.value.copy(videoId = videoId, error = null, isBuffering = false)
+        _uiState.value = _uiState.value.copy(
+            videoId = videoId,
+            error = null,
+            isBuffering = false,
+            currentSpeed = if (resetSpeed) PlaybackPreferences.DEFAULT_SPEED else _uiState.value.currentSpeed
+        )
 
         val action: () -> Unit = {
             loadMediaJob?.cancel()
             loadMediaJob = viewModelScope.launch {
-                loadMedia(videoId, streamIndex, downloadId)
+                loadMedia(videoId, streamIndex, downloadId, resetSpeed)
             }
         }
 
@@ -410,7 +431,7 @@ class PlayerViewModel @Inject constructor(
         return info
     }
 
-    private suspend fun loadMedia(videoId: String, streamIndex: Int, downloadId: Long?) {
+    private suspend fun loadMedia(videoId: String, streamIndex: Int, downloadId: Long?, resetSpeed: Boolean) {
         val controller = _player.value ?: return
 
         // Room and the file system first: a downloaded file must start without the network.
@@ -480,7 +501,11 @@ class PlayerViewModel @Inject constructor(
             return
         }
 
-        val speed = playbackPreferences.playbackSpeed.first()
+        val speed = if (resetSpeed) {
+            PlaybackPreferences.DEFAULT_SPEED
+        } else {
+            _uiState.value.currentSpeed
+        }
         controller.setPlaybackSpeed(speed)
         _uiState.value = _uiState.value.copy(currentSpeed = speed)
 
@@ -808,7 +833,6 @@ class PlayerViewModel @Inject constructor(
         val videoId = currentVideoId ?: return
         val streamIndex = currentStreamIndex
         val downloadId = currentDownloadId
-        currentVideoId = null
         currentStreamIndex = -1
         currentDownloadId = null
         _uiState.value = _uiState.value.copy(error = null)
@@ -1004,8 +1028,7 @@ class PlayerViewModel @Inject constructor(
             controller.setMediaItem(mediaItem)
             controller.seekTo(currentPos)
             controller.prepare()
-            val speed = playbackPreferences.playbackSpeed.first()
-            controller.setPlaybackSpeed(speed)
+            controller.setPlaybackSpeed(_uiState.value.currentSpeed)
             if (isPlaying) {
                 controller.play()
             }
