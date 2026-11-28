@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import coil.compose.SubcomposeAsyncImage
 import com.example.medianest.data.model.ChannelInfo
 import com.example.medianest.data.model.ExtractedPlaylistInfo
 import com.example.medianest.data.model.ExtractedVideoInfo
@@ -77,6 +75,7 @@ import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.ui.components.GlassCard
 import com.example.medianest.ui.components.FullTitlesToggle
+import com.example.medianest.ui.components.FullWidthBanner
 import com.example.medianest.ui.components.LocalFullTitles
 import com.example.medianest.ui.components.MediaNestChip
 import com.example.medianest.ui.components.MediaNestSnackbarHost
@@ -1175,33 +1174,10 @@ fun PlaylistHeader(
         Column(modifier = Modifier.padding(12.dp)) {
             val coverUrl = UiUtils.upgradePlaylistThumbnail(playlist.thumbnailUrl, playlist.videos.firstOrNull()?.thumbnailUrl)
             if (!coverUrl.isNullOrBlank()) {
-                SubcomposeAsyncImage(
+                FullWidthBanner(
                     model = coverUrl,
                     contentDescription = playlist.name,
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = MediaNestColors.Accent,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MediaNestColors.ThumbnailPlaceholder)
-                        )
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp))
+                    cornerRadius = 8.dp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -1325,33 +1301,10 @@ fun ChannelHeader(
         Column(modifier = Modifier.padding(12.dp)) {
             val bannerUrl = channel.bannerUrl?.takeIf { it.isNotBlank() && it != channel.avatarUrl }
             if (!bannerUrl.isNullOrBlank()) {
-                SubcomposeAsyncImage(
+                FullWidthBanner(
                     model = UiUtils.upgradeBannerUrl(bannerUrl),
                     contentDescription = "Channel Banner",
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = MediaNestColors.Accent,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MediaNestColors.ThumbnailPlaceholder)
-                        )
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp))
+                    cornerRadius = 8.dp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }

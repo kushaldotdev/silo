@@ -51,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import com.example.medianest.ui.components.FullWidthBanner
 import com.example.medianest.ui.components.MediaNestSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -2145,34 +2146,10 @@ fun PlaylistResultHeader(
             // Cover Image
             val coverUrl = UiUtils.upgradePlaylistThumbnail(playlist.thumbnailUrl, playlist.videos.firstOrNull()?.thumbnailUrl)
             if (!coverUrl.isNullOrBlank()) {
-                SubcomposeAsyncImage(
+                FullWidthBanner(
                     model = coverUrl,
                     contentDescription = playlist.name,
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = MediaNestColors.Accent,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MediaNestColors.ThumbnailPlaceholder)
-                        )
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MediaNestColors.PlayerSurface)
+                    cornerRadius = 12.dp
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -2303,34 +2280,10 @@ fun ChannelResultHeader(
             // Channel Banner (only if real banner exists)
             val bannerUrl = channel.bannerUrl?.takeIf { it.isNotBlank() && it != channel.avatarUrl }
             if (!bannerUrl.isNullOrBlank()) {
-                SubcomposeAsyncImage(
+                FullWidthBanner(
                     model = UiUtils.upgradeBannerUrl(bannerUrl),
                     contentDescription = "Channel Banner",
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = MediaNestColors.Accent,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MediaNestColors.ThumbnailPlaceholder)
-                        )
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MediaNestColors.PlayerSurface)
+                    cornerRadius = 12.dp
                 )
                 Spacer(Modifier.height(12.dp))
             }
