@@ -5,7 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
@@ -322,24 +325,37 @@ fun MiniPlayer(
     val canPrev = idx > 0
     val canNext = idx != -1 && idx + 1 < q.size
 
+    val cardShape = RoundedCornerShape(14.dp)
+
     Card(
         modifier = modifier
             .widthIn(max = 500.dp)
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MediaNestColors.Card,
+            containerColor = MediaNestColors.Raised,
             contentColor = MediaNestColors.TextPrimary
         ),
-        border = BorderStroke(1.dp, MediaNestColors.Accent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+        border = null,
+        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MediaNestColors.Raised,
+                            MediaNestColors.Card
+                        )
+                    )
+                )
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp),
+                    .padding(start = 10.dp, top = 10.dp, end = 6.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AsyncImage(
@@ -348,15 +364,16 @@ fun MiniPlayer(
                     placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                     error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                     modifier = Modifier
-                        .size(60.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(58.dp)
+                        .shadow(4.dp, RoundedCornerShape(10.dp), clip = false)
+                        .clip(RoundedCornerShape(10.dp)),
                     contentScale = ContentScale.Crop
                 )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 10.dp, end = 2.dp),
+                        .padding(start = 12.dp, end = 2.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
                     // Row 1: Video Title (Full width across the card)
@@ -389,14 +406,16 @@ fun MiniPlayer(
                                 color = MediaNestColors.TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 6.dp)
                             )
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.End,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -428,7 +447,7 @@ fun MiniPlayer(
                                             if (p != null) playerViewModel.initialize(p.id, p.streamIndex, p.downloadId)
                                         },
                                         enabled = canPrev,
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(30.dp)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_prev),
@@ -444,7 +463,7 @@ fun MiniPlayer(
                                             if (n != null) playerViewModel.initialize(n.id, n.streamIndex, n.downloadId)
                                         },
                                         enabled = canNext,
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(30.dp)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_next),
@@ -457,7 +476,7 @@ fun MiniPlayer(
 
                                 IconButton(
                                     onClick = onClose,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(30.dp)
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_close),
@@ -485,13 +504,19 @@ fun MiniPlayer(
                     progress = { bufferProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxSize(),
                     color = MediaNestColors.ProgressTrack,
-                    trackColor = Color.Transparent
+                    trackColor = MediaNestColors.ProgressTrack.copy(alpha = 0.5f),
+                    strokeCap = StrokeCap.Butt,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxSize(),
                     color = MediaNestColors.YouTubeRed,
-                    trackColor = Color.Transparent
+                    trackColor = Color.Transparent,
+                    strokeCap = StrokeCap.Butt,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
             }
         }
