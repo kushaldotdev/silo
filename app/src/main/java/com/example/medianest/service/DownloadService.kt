@@ -13,6 +13,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.medianest.MainActivity
+import com.example.medianest.data.cache.OfflineArtworkStore
 import com.example.medianest.data.local.dao.BulkDownloadDao
 import com.example.medianest.data.local.dao.VideoDao
 import com.example.medianest.data.local.entity.AppNotificationEntity
@@ -195,6 +196,7 @@ class DownloadService : Service() {
     @Inject lateinit var audioExtractor: AudioExtractor
     @Inject lateinit var notificationRepository: NotificationRepository
     @Inject lateinit var bulkDownloadDao: BulkDownloadDao
+    @Inject lateinit var offlineArtworkStore: OfflineArtworkStore
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -328,6 +330,9 @@ class DownloadService : Service() {
         pausedDownloads.remove(id)
         val download = repository.getDownloadById(id)
         if (download != null) {
+            serviceScope.launch {
+                offlineArtworkStore.prewarmUrl(download.thumbnailUrl, download.videoId)
+            }
             notificationRepository.insert(
                 AppNotificationEntity(
                     type = AppNotificationEntity.TYPE_DOWNLOAD,
@@ -1029,7 +1034,7 @@ class DownloadService : Service() {
 
     private suspend fun downloadFile(download: DownloadEntity) {
         // Pre-warm thumbnail cache asynchronously so the notification hot-path gets a cache hit
-        prewarmThumbnail(download.thumbnailUrl)
+        prewarmThumbnail(download.thumbnailUrl, download.videoId)
         if (isPaused(download.id)) {
             updateDownloadStatus(download.id, DownloadStatus.PAUSED, download.progress)
             updateNotification(force = true)
@@ -1903,12 +1908,13 @@ class DownloadService : Service() {
          return this
      }
 
-     private fun prewarmThumbnail(url: String?) {
-         val key = url?.takeIf { it.isNotBlank() } ?: return
-         if (thumbnailCache.getCachedThumbnail(key) != null) return
-         if (!attemptedThumbnails.add(key)) return
+     private fun prewarmThumbnail(url: String?, videoId: String? = null) {
+         val key = url?.takeIf { it.isNotBlank() }
+         if (key != null && thumbnailCache.getCachedThumbnail(key) != null) return
+         val dedupeKey = key ?: videoId?.takeIf { it.isNotBlank() } ?: return
+         if (!attemptedThumbnails.add(dedupeKey)) return
          serviceScope.launch {
-             val bitmap = loadThumbnail(key)
+             val bitmap = loadThumbnail(key, videoId)
              if (bitmap != null) {
                  updateNotification(force = true)
              }
@@ -1980,21 +1986,32 @@ class DownloadService : Service() {
           }
       }
 
-      private suspend fun loadThumbnail(thumbnailUrl: String?): Bitmap? {
-          val key = thumbnailUrl?.takeIf { it.isNotBlank() } ?: return null
+      private suspend fun loadThumbnail(thumbnailUrl: String?, videoId: String? = null): Bitmap? {
+          val key = thumbnailUrl?.takeIf { it.isNotBlank() }
           // Cache hit: return synchronously - never blocks the caller
-          thumbnailCache.getCachedThumbnail(key)?.let { return it }
+          if (key != null) {
+              thumbnailCache.getCachedThumbnail(key)?.let { return it }
+          }
           return withContext(Dispatchers.IO) {
               try {
+                  val persistedFile = offlineArtworkStore.resolveOfflineFile(key, videoId)
+                  if (persistedFile != null) {
+                      val bitmap = offlineArtworkStore.decodeBitmap(persistedFile)
+                      if (bitmap != null) {
+                          if (key != null) thumbnailCache.putCachedThumbnail(key, bitmap)
+                          return@withContext bitmap
+                      }
+                  }
+                  if (key == null) return@withContext null
                   val request = Request.Builder().url(key).build()
                   val response = okHttpClient.newCall(request).execute()
                   response.use {
                       if (!it.isSuccessful || it.body == null) return@withContext null
-                      it.body!!.byteStream().use { stream ->
-                          val bitmap = BitmapFactory.decodeStream(stream)
-                          thumbnailCache.putCachedThumbnail(key, bitmap)
-                          bitmap
-                      }
+                      val bytes = it.body!!.bytes()
+                      offlineArtworkStore.saveBytes(bytes, key, videoId)
+                      val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                      thumbnailCache.putCachedThumbnail(key, bitmap)
+                      bitmap
                   }
               } catch (e: Exception) {
                   null

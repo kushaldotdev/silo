@@ -100,6 +100,7 @@ import com.example.medianest.data.model.ExtractedVideoInfo
 import com.example.medianest.data.model.StreamSource
 import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.ui.viewmodel.ViewMode
+import com.example.medianest.ui.components.ChannelOrPlaylistAvatar
 import com.example.medianest.ui.components.EndOfListIndicator
 import com.example.medianest.ui.components.FullTitlesToggle
 import com.example.medianest.ui.components.LoadingState
@@ -2223,16 +2224,11 @@ fun ChannelResultHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                AsyncImage(
+                ChannelOrPlaylistAvatar(
                     model = UiUtils.upgradeAvatarUrl(channel.avatarUrl),
-                    contentDescription = channel.name,
-                    placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(MediaNestColors.PlayerSurface)
+                    name = channel.name,
+                    isPlaylist = false,
+                    size = 52.dp
                 )
 
                 Column(modifier = Modifier.weight(1f)) {

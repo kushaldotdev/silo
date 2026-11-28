@@ -21,6 +21,8 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import okhttp3.OkHttpClient
+import com.example.medianest.data.cache.OfflineArtworkStore
+import com.example.medianest.data.cache.OfflineImageInterceptor
 import com.example.medianest.data.local.dao.VideoDao
 import kotlinx.coroutines.Dispatchers
 
@@ -30,6 +32,7 @@ class MediaNestApp : Application(), Configuration.Provider, ImageLoaderFactory {
     @Inject lateinit var okHttpClient: OkHttpClient
     @Inject lateinit var videoDao: VideoDao
     @Inject lateinit var updatePreferences: UpdatePreferences
+    @Inject lateinit var offlineArtworkStore: OfflineArtworkStore
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -37,19 +40,27 @@ class MediaNestApp : Application(), Configuration.Provider, ImageLoaderFactory {
             .build()
 
     override fun newImageLoader(): ImageLoader {
+        val diskCache = DiskCache.Builder()
+            .directory(cacheDir.resolve("image_cache"))
+            .maxSizeBytes(250 * 1024 * 1024)
+            .build()
         return ImageLoader.Builder(this)
             .okHttpClient(okHttpClient)
             .respectCacheHeaders(false)
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(250 * 1024 * 1024)
-                    .build()
-            }
+            .diskCache { diskCache }
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.25)
                     .build()
+            }
+            .components {
+                add(
+                    OfflineImageInterceptor(
+                        context = this@MediaNestApp,
+                        offlineArtworkStore = offlineArtworkStore,
+                        diskCacheProvider = { diskCache }
+                    )
+                )
             }
             .crossfade(true)
             .build()

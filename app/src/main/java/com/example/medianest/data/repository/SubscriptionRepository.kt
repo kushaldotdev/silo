@@ -1,5 +1,6 @@
 package com.example.medianest.data.repository
 
+import com.example.medianest.data.cache.OfflineArtworkStore
 import com.example.medianest.data.local.dao.PlaylistDao
 import com.example.medianest.data.local.dao.SubscriptionDao
 import com.example.medianest.data.local.dao.VideoDao
@@ -8,6 +9,8 @@ import com.example.medianest.data.local.entity.SubscriptionEntity
 import com.example.medianest.data.local.entity.VideoEntity
 import com.example.medianest.data.mapper.toVideoEntity
 import com.example.medianest.extraction.YouTubeExtractor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -20,8 +23,10 @@ class SubscriptionRepository @Inject constructor(
     private val subscriptionDao: SubscriptionDao,
     private val playlistDao: PlaylistDao,
     private val videoDao: VideoDao,
-    private val youTubeExtractor: YouTubeExtractor
+    private val youTubeExtractor: YouTubeExtractor,
+    private val offlineArtworkStore: OfflineArtworkStore
 ) {
+    private val artworkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private fun cleanSourceId(sourceType: String, sourceId: String): String {
         return if (sourceType == "channel" && sourceId.startsWith("http")) {
             youTubeExtractor.extractChannelIdFromUrl(sourceId) ?: sourceId
@@ -102,8 +107,14 @@ class SubscriptionRepository @Inject constructor(
     ): Long {
         val clean = cleanSourceId(sourceType, sourceId)
         val existing = subscriptionDao.getBySource(sourceType, clean)
-        if (existing != null) return existing.id
-        return subscriptionDao.insert(
+        if (existing != null) {
+            val targetUrl = thumbnailUrl?.takeIf { it.isNotBlank() } ?: existing.thumbnailUrl
+            if (!targetUrl.isNullOrBlank()) {
+                artworkScope.launch { offlineArtworkStore.prewarmUrl(targetUrl) }
+            }
+            return existing.id
+        }
+        val insertedId = subscriptionDao.insert(
             SubscriptionEntity(
                 sourceType = sourceType,
                 sourceId = clean,
@@ -112,6 +123,10 @@ class SubscriptionRepository @Inject constructor(
                 uploaderName = uploaderName
             )
         )
+        if (!thumbnailUrl.isNullOrBlank()) {
+            artworkScope.launch { offlineArtworkStore.prewarmUrl(thumbnailUrl) }
+        }
+        return insertedId
     }
 
     suspend fun unsubscribe(id: Long) {
@@ -143,6 +158,15 @@ class SubscriptionRepository @Inject constructor(
 
     private suspend fun checkChannel(subscription: SubscriptionEntity): List<VideoEntity> {
         val channel = youTubeExtractor.extractChannel(subscription.sourceId)
+        if (!channel.avatarUrl.isNullOrBlank()) {
+            artworkScope.launch { offlineArtworkStore.prewarmUrl(channel.avatarUrl) }
+            if (subscription.thumbnailUrl.isNullOrBlank()) {
+                subscriptionDao.update(subscription.copy(thumbnailUrl = channel.avatarUrl))
+            }
+        }
+        if (!channel.bannerUrl.isNullOrBlank()) {
+            artworkScope.launch { offlineArtworkStore.prewarmUrl(channel.bannerUrl) }
+        }
         val newVideos = mutableListOf<VideoEntity>()
         for (video in channel.uploads) {
             val existing = videoDao.getVideoById(video.videoId)
@@ -158,6 +182,14 @@ class SubscriptionRepository @Inject constructor(
 
     private suspend fun checkPlaylist(subscription: SubscriptionEntity): List<VideoEntity> {
         val playlist = youTubeExtractor.extractPlaylist(subscription.sourceId)
+        val coverUrl = playlist.thumbnailUrl?.takeIf { it.isNotBlank() }
+            ?: playlist.videos.firstOrNull()?.thumbnailUrl
+        if (!coverUrl.isNullOrBlank()) {
+            artworkScope.launch { offlineArtworkStore.prewarmUrl(coverUrl) }
+            if (subscription.thumbnailUrl.isNullOrBlank()) {
+                subscriptionDao.update(subscription.copy(thumbnailUrl = coverUrl))
+            }
+        }
         val newVideos = mutableListOf<VideoEntity>()
 
         val existingPlaylist = playlistDao.getByYoutubePlaylistId(playlist.playlistId)

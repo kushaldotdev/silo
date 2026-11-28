@@ -72,6 +72,7 @@ import com.example.medianest.data.model.ExtractedPlaylistInfo
 import com.example.medianest.data.model.ExtractedVideoInfo
 import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.preferences.CollectionsPreferences
+import com.example.medianest.ui.components.ChannelOrPlaylistAvatar
 import com.example.medianest.ui.components.GlassCard
 import com.example.medianest.ui.components.FullTitlesToggle
 import com.example.medianest.ui.components.FullWidthBanner
@@ -1251,15 +1252,11 @@ fun ChannelHeader(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
+                ChannelOrPlaylistAvatar(
                     model = UiUtils.upgradeAvatarUrl(channel.avatarUrl),
-                    contentDescription = channel.name,
-                    placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
+                    name = channel.name,
+                    isPlaylist = false,
+                    size = 52.dp
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

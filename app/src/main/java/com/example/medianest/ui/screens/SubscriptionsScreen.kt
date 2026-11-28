@@ -62,6 +62,7 @@ import coil.compose.AsyncImage
 import com.example.medianest.data.local.entity.SubscriptionEntity
 import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.data.preferences.SubscriptionsPreferences
+import com.example.medianest.ui.components.ChannelOrPlaylistAvatar
 import com.example.medianest.ui.components.GlassCard
 import com.example.medianest.ui.components.EndOfListIndicator
 import com.example.medianest.ui.components.FullTitlesToggle
@@ -395,15 +396,15 @@ private fun SubscriptionCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
-                    model = subscription.thumbnailUrl,
-                    contentDescription = subscription.name,
-                    placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(if (subscription.sourceType == "playlist") RoundedCornerShape(8.dp) else CircleShape)
+                ChannelOrPlaylistAvatar(
+                    model = if (subscription.sourceType == "playlist") {
+                        UiUtils.upgradePlaylistThumbnail(subscription.thumbnailUrl)
+                    } else {
+                        UiUtils.upgradeAvatarUrl(subscription.thumbnailUrl)
+                    },
+                    name = subscription.name,
+                    isPlaylist = subscription.sourceType == "playlist",
+                    size = 52.dp
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {

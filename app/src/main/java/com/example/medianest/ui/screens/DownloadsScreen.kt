@@ -1816,7 +1816,9 @@ private fun ActiveDownloadCard(
                             .background(MediaNestColors.Raised)
                     ) {
                         AsyncImage(
-                            model = download.thumbnailUrl,
+                            model = download.thumbnailUrl.orEmpty().ifBlank {
+                                "https://i.ytimg.com/vi/${download.videoId}/hqdefault.jpg"
+                            },
                             contentDescription = null,
                             placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                             error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
@@ -2255,7 +2257,9 @@ private fun CompletedDownloadCard(
                             .background(MediaNestColors.Raised)
                     ) {
                         AsyncImage(
-                            model = download.thumbnailUrl,
+                            model = download.thumbnailUrl.orEmpty().ifBlank {
+                                "https://i.ytimg.com/vi/${download.videoId}/hqdefault.jpg"
+                            },
                             contentDescription = null,
                             placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                             error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
