@@ -28,6 +28,12 @@ interface BulkDownloadDao {
     @Query("SELECT * FROM bulk_download_jobs WHERE status IN ('PENDING', 'RUNNING', 'READY', 'FAILED', 'CANCELLED') ORDER BY createdAt DESC LIMIT 1")
     fun observeLatestActiveJob(): Flow<BulkDownloadJobEntity?>
 
+    @Query("SELECT * FROM bulk_download_jobs WHERE status IN ('PENDING', 'RUNNING') ORDER BY createdAt ASC, id ASC")
+    fun observeActivePreparationJobs(): Flow<List<BulkDownloadJobEntity>>
+
+    @Query("SELECT * FROM bulk_download_jobs WHERE status IN ('PENDING', 'RUNNING') ORDER BY createdAt ASC, id ASC")
+    suspend fun getPendingOrRunningJobsOnce(): List<BulkDownloadJobEntity>
+
     @Query("SELECT * FROM bulk_download_jobs WHERE id = :jobId LIMIT 1")
     suspend fun getJobOnce(jobId: Long): BulkDownloadJobEntity?
 
@@ -54,6 +60,9 @@ interface BulkDownloadDao {
 
     @Query("UPDATE bulk_download_jobs SET status = 'CANCELLED', updatedAt = :updatedAt WHERE status IN ('PENDING', 'RUNNING', 'READY')")
     suspend fun cancelActiveJobs(updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE bulk_download_jobs SET status = 'CANCELLED', errorMessage = :errorMessage, updatedAt = :updatedAt WHERE id = :jobId AND status IN ('PENDING', 'RUNNING', 'READY')")
+    suspend fun cancelJobIfActive(jobId: Long, errorMessage: String, updatedAt: Long = System.currentTimeMillis()): Int
 
     @Query("UPDATE bulk_download_jobs SET status = 'CONFIRMED', updatedAt = :updatedAt WHERE id = :jobId")
     suspend fun markJobConfirmed(jobId: Long, updatedAt: Long = System.currentTimeMillis())

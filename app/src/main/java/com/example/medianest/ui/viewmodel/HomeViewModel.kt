@@ -24,16 +24,13 @@ import com.example.medianest.data.local.entity.HistoryEntity
 import com.example.medianest.data.local.entity.DownloadEntity
 import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.local.entity.BulkDownloadItemEntity
-import com.example.medianest.data.local.entity.BulkDownloadItemStatus
 import com.example.medianest.data.local.entity.BulkDownloadJobEntity
-import com.example.medianest.data.local.entity.BulkDownloadJobStatus
 import com.example.medianest.data.repository.DownloadRepository
 import com.example.medianest.service.AudioExtractor
 import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.data.preferences.SubscriptionsPreferences
 import com.example.medianest.ui.viewmodel.ViewMode
 import com.example.medianest.data.preferences.DownloadPreferences
-import com.example.medianest.worker.BulkDownloadPreparationWorker
 import com.example.medianest.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +45,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 sealed class HomeUiState {
@@ -629,102 +625,11 @@ class HomeViewModel @Inject constructor(
         resetState()
     }
 
-    data class BulkFetchProgress(
-        val jobId: Long,
-        val current: Int,
-        val total: Int,
-        val currentTitle: String
-    )
-
-    data class BulkDownloadConfirmation(
-        val jobId: Long,
-        val quality: String,
-        val totalVideoCount: Int,
-        val videoCount: Int,
-        val unavailableVideoCount: Int,
-        val failedVideoCount: Int,
-        val totalSize: Long,
-        val usableSpace: Long
-    )
-
     private val _showBulkQualityDialog = MutableStateFlow(false)
     val showBulkQualityDialog: StateFlow<Boolean> = _showBulkQualityDialog
 
-    private val _bulkFetchProgress = MutableStateFlow<BulkFetchProgress?>(null)
-    val bulkFetchProgress: StateFlow<BulkFetchProgress?> = _bulkFetchProgress
-
-    private val _bulkDownloadConfirmation = MutableStateFlow<BulkDownloadConfirmation?>(null)
-    val bulkDownloadConfirmation: StateFlow<BulkDownloadConfirmation?> = _bulkDownloadConfirmation
-
-    private val _suppressedBulkJobId = MutableStateFlow<Long?>(null)
-    private var bulkFetchStartJob: Job? = null
-
-    init {
-        viewModelScope.launch {
-            bulkDownloadDao.observeLatestActiveJob().collect { job ->
-                when (job?.status) {
-                    BulkDownloadJobStatus.PENDING,
-                    BulkDownloadJobStatus.RUNNING -> {
-                        _bulkFetchProgress.value = BulkFetchProgress(
-                            jobId = job.id,
-                            current = job.processedVideos,
-                            total = job.totalVideos,
-                            currentTitle = job.currentTitle.ifBlank { "Preparing downloads" }
-                        )
-                        _bulkDownloadConfirmation.value = null
-                        _suppressedBulkJobId.value = null
-                    }
-                    BulkDownloadJobStatus.READY -> {
-                        _bulkFetchProgress.value = null
-                        if (_suppressedBulkJobId.value != job.id) {
-                            _bulkDownloadConfirmation.value = BulkDownloadConfirmation(
-                                jobId = job.id,
-                                quality = job.quality,
-                                totalVideoCount = job.totalVideos,
-                                videoCount = job.downloadableVideos,
-                                unavailableVideoCount = job.unavailableVideos,
-                                failedVideoCount = job.failedVideos,
-                                totalSize = job.totalSizeBytes,
-                                usableSpace = job.usableSpaceBytes
-                            )
-                        }
-                    }
-                    BulkDownloadJobStatus.FAILED,
-                    BulkDownloadJobStatus.CANCELLED -> {
-                        _bulkFetchProgress.value = null
-                        _bulkDownloadConfirmation.value = null
-                        _suppressedBulkJobId.value = job.id
-                        if (job.status == BulkDownloadJobStatus.CANCELLED) {
-                            BulkDownloadPreparationWorker.cancelNotifications(context)
-                        } else if (job.status == BulkDownloadJobStatus.FAILED) {
-                            android.widget.Toast.makeText(
-                                context,
-                                job.errorMessage ?: "Bulk download preparation failed",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                    BulkDownloadJobStatus.CONFIRMED,
-                    null -> {
-                        _bulkFetchProgress.value = null
-                        _bulkDownloadConfirmation.value = null
-                        if (job?.status == BulkDownloadJobStatus.CONFIRMED) {
-                            BulkDownloadPreparationWorker.cancelNotifications(context)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     fun setBulkQualityDialogVisible(visible: Boolean) {
         _showBulkQualityDialog.value = visible
-    }
-
-    fun dismissBulkConfirmation() {
-        _bulkDownloadConfirmation.value?.let { _suppressedBulkJobId.value = it.jobId }
-        _bulkDownloadConfirmation.value = null
-        BulkDownloadPreparationWorker.cancelNotifications(context)
     }
 
     fun startBulkFetch(videos: List<ExtractedVideoInfo>, targetQuality: String) {
@@ -734,6 +639,7 @@ class HomeViewModel @Inject constructor(
             is HomeUiState.ChannelResult -> "channel"
             else -> return
         }
+        _showBulkQualityDialog.value = false
         if (videos.isEmpty()) {
             android.widget.Toast.makeText(context, "No videos selected for bulk download", android.widget.Toast.LENGTH_SHORT).show()
             return
@@ -753,15 +659,14 @@ class HomeViewModel @Inject constructor(
             else -> return
         }
 
-        BulkDownloadPreparationWorker.cancelStatusNotifications(context)
-        _showBulkQualityDialog.value = false
-        _bulkDownloadConfirmation.value = null
-        _suppressedBulkJobId.value = null
-        _bulkFetchProgress.value = BulkFetchProgress(0, 0, videos.size, "Preparing downloads")
+        android.widget.Toast.makeText(
+            context,
+            "Bulk download queued in background: $sourceName",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
 
-        bulkFetchStartJob?.cancel()
-        bulkFetchStartJob = viewModelScope.launch(Dispatchers.IO) {
-            val jobId = bulkDownloadDao.replaceActiveJobWithItems(
+        viewModelScope.launch(Dispatchers.IO) {
+            val jobId = bulkDownloadDao.createJobWithItems(
                 BulkDownloadJobEntity(
                     sourceType = sourceType,
                     sourceId = sourceId,
@@ -783,78 +688,7 @@ class HomeViewModel @Inject constructor(
                     )
                 }
             )
-
-            _bulkFetchProgress.value = BulkFetchProgress(jobId, 0, videos.size, "Preparing downloads")
             WorkScheduler.enqueueBulkDownloadPreparation(context, jobId)
-        }
-    }
-
-    fun cancelBulkFetch() {
-        bulkFetchStartJob?.cancel()
-        bulkFetchStartJob = null
-        val jobId = (_bulkFetchProgress.value?.jobId ?: _bulkDownloadConfirmation.value?.jobId)
-            ?.takeIf { it > 0L }
-        viewModelScope.launch(Dispatchers.IO) {
-            if (jobId != null) {
-                bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.CANCELLED)
-            } else {
-                bulkDownloadDao.cancelActiveJobs()
-            }
-            androidx.work.WorkManager.getInstance(context).cancelUniqueWork(WorkScheduler.BULK_DOWNLOAD_PREP_WORK_NAME)
-        }
-        BulkDownloadPreparationWorker.cancelNotifications(context)
-        _bulkFetchProgress.value = null
-        _bulkDownloadConfirmation.value = null
-    }
-
-    fun confirmBulkDownload(jobId: Long) {
-        _bulkDownloadConfirmation.value = null
-        BulkDownloadPreparationWorker.cancelNotifications(context)
-        viewModelScope.launch(Dispatchers.IO) {
-            val items = bulkDownloadDao.getItemsOnce(jobId)
-            var enqueuedCount = 0
-
-            for (item in items.filter { it.status == BulkDownloadItemStatus.READY }) {
-                val dbQuality = if (item.format == "audio") item.quality else "${item.quality} (${item.codec})"
-                val existing = downloadRepository.getDownload(item.videoId, item.format, dbQuality)
-                if (existing != null) continue
-
-                val downloadFolder = downloadPreferences.downloadFolder.first()
-                val entity = DownloadEntity(
-                    videoId = item.videoId,
-                    url = item.url,
-                    videoUrl = "https://www.youtube.com/watch?v=${item.videoId}",
-                    format = item.format,
-                    quality = dbQuality,
-                    status = DownloadStatus.QUEUED,
-                    title = item.title,
-                    thumbnailUrl = item.thumbnailUrl,
-                    downloadUuid = java.util.UUID.randomUUID().toString(),
-                    outputRoot = downloadFolder
-                )
-                downloadRepository.insert(entity)
-                enqueuedCount++
-            }
-
-            bulkDownloadDao.markJobConfirmed(jobId)
-            bulkDownloadDao.pruneFinishedJobs()
-
-            if (enqueuedCount > 0) {
-                try {
-                    context.startForegroundService(android.content.Intent(context, com.example.medianest.service.DownloadService::class.java))
-                    withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(context, "Enqueued $enqueuedCount downloads", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(context, "Failed to start downloader: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }
-            } else {
-                withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(context, "All selected videos are already in the queue or downloaded", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
         }
     }
 

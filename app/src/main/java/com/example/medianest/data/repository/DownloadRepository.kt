@@ -40,6 +40,9 @@ class DownloadRepository @Inject constructor(
     suspend fun markFailed(id: Long, errorMessage: String, retryCount: Int) =
         downloadDao.markFailed(id, DownloadStatus.FAILED, errorMessage, retryCount, System.currentTimeMillis())
 
+    suspend fun markCanceled(id: Long, errorMessage: String) =
+        downloadDao.markCanceled(id, errorMessage, System.currentTimeMillis())
+
     suspend fun markCompleted(id: Long, fileSize: Long, filePath: String) =
         downloadDao.markCompleted(id, fileSize, filePath, System.currentTimeMillis(), System.currentTimeMillis())
 

@@ -88,8 +88,11 @@ object WorkScheduler {
         }
     }
 
+    fun bulkPrepTag(jobId: Long): String = "bulk_prep_$jobId"
+
     fun enqueueBulkDownloadPreparation(context: Context, jobId: Long) {
         val request = OneTimeWorkRequestBuilder<BulkDownloadPreparationWorker>()
+            .addTag(bulkPrepTag(jobId))
             .setInputData(
                 Data.Builder()
                     .putLong(BulkDownloadPreparationWorker.INPUT_JOB_ID, jobId)
@@ -104,9 +107,25 @@ object WorkScheduler {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             BULK_DOWNLOAD_PREP_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             request
         )
+    }
+
+    suspend fun cancelBulkDownloadPreparation(
+        context: Context,
+        jobId: Long,
+        bulkDownloadDao: com.example.medianest.data.local.dao.BulkDownloadDao
+    ) {
+        val workManager = WorkManager.getInstance(context)
+        runCatching {
+            workManager.cancelAllWorkByTag(bulkPrepTag(jobId)).result.get()
+        }
+        val remainingJobs = bulkDownloadDao.getPendingOrRunningJobsOnce()
+            .filter { it.id != jobId }
+        remainingJobs.forEach { remaining ->
+            enqueueBulkDownloadPreparation(context, remaining.id)
+        }
     }
 
     fun enqueueUpdateDownload(context: Context, downloadUrl: String) {

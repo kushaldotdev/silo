@@ -11,17 +11,23 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.example.medianest.data.local.dao.BulkDownloadDao
+import com.example.medianest.data.local.dao.HistoryDao
+import com.example.medianest.data.local.dao.VideoDao
+import com.example.medianest.data.local.entity.BulkDownloadJobEntity
 import com.example.medianest.data.local.entity.DownloadEntity
 import com.example.medianest.data.local.entity.DownloadStatus
+import com.example.medianest.data.local.entity.HistoryEntity
 import com.example.medianest.data.local.entity.VideoEntity
 import com.example.medianest.data.preferences.DownloadPreferences
 import com.example.medianest.data.repository.DownloadRepository
+import com.example.medianest.data.repository.NotificationRepository
 import com.example.medianest.data.repository.VideoRepository
-import com.example.medianest.data.local.dao.VideoDao
-import com.example.medianest.data.local.dao.HistoryDao
-import com.example.medianest.data.local.entity.HistoryEntity
 import com.example.medianest.data.sync.SyncManager
 import com.example.medianest.service.AudioExtractor
+import com.example.medianest.worker.BulkDownloadNotifier
+import com.example.medianest.worker.BulkDownloadPreparationWorker
+import com.example.medianest.worker.WorkScheduler
 import kotlinx.coroutines.flow.map
 import com.example.medianest.service.DownloadPathResolver
 import com.example.medianest.service.DownloadService
@@ -55,7 +61,9 @@ class DownloadsViewModel @Inject constructor(
     private val videoRepository: VideoRepository,
     private val videoDao: VideoDao,
     private val historyDao: HistoryDao,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val bulkDownloadDao: BulkDownloadDao,
+    private val notificationRepository: NotificationRepository
 ) : ViewModel() {
 
     private var mediaController: MediaController? = null
@@ -71,6 +79,32 @@ class DownloadsViewModel @Inject constructor(
 
     private val _queueOrder = MutableStateFlow<List<Long>>(emptyList())
     val queueOrder: StateFlow<List<Long>> = _queueOrder.asStateFlow()
+
+    val bulkPrepJobs: StateFlow<List<BulkDownloadJobEntity>> = bulkDownloadDao.observeActivePreparationJobs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun cancelBulkJob(jobId: Long) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val job = bulkDownloadDao.getJobOnce(jobId)
+            val cause = "Cancelled by user"
+            val updated = bulkDownloadDao.cancelJobIfActive(jobId, cause)
+            if (updated > 0) {
+                BulkDownloadNotifier.notifyCancelled(
+                    context = context,
+                    notificationRepository = notificationRepository,
+                    jobId = jobId,
+                    sourceName = job?.sourceName ?: "Bulk download",
+                    cause = cause
+                )
+            }
+            try {
+                androidx.core.app.NotificationManagerCompat.from(context)
+                    .cancel(BulkDownloadPreparationWorker.NOTIFICATION_ID)
+            } catch (_: SecurityException) {
+            }
+            WorkScheduler.cancelBulkDownloadPreparation(context, jobId, bulkDownloadDao)
+        }
+    }
 
     fun reorderDownloads(fromIndex: Int, toIndex: Int, currentList: List<DownloadEntity>) {
         if (fromIndex !in currentList.indices || toIndex !in currentList.indices || fromIndex == toIndex) return

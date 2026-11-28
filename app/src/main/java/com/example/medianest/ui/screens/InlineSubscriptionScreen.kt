@@ -1,6 +1,5 @@
 package com.example.medianest.ui.screens
 
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,8 +122,6 @@ fun InlineSubscriptionScreen(
     val watchCounts by viewModel.watchCounts.collectAsStateWithLifecycle()
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val showBulkQualityDialog by viewModel.showBulkQualityDialog.collectAsStateWithLifecycle()
-    val bulkFetchProgress by viewModel.bulkFetchProgress.collectAsStateWithLifecycle()
-    val bulkDownloadConfirmation by viewModel.bulkDownloadConfirmation.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -736,113 +733,14 @@ fun InlineSubscriptionScreen(
                         is HomeUiState.ChannelResult -> if (showShorts) state.channel.uploads else state.channel.uploads.filter { !it.isShort }
                         else -> emptyList()
                     }
+                    viewModel.setBulkQualityDialogVisible(false)
                     viewModel.startBulkFetch(videos, selectedQuality)
                 }) {
-                    Text("Next")
+                    Text("Done")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setBulkQualityDialogVisible(false) }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    bulkFetchProgress?.let { progress ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Fetching Video Metadata") },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Retrieving stream details to calculate total size and check disk space.")
-                    Spacer(Modifier.height(16.dp))
-                    Text("Progress: ${progress.current} of ${progress.total} videos")
-                    Spacer(Modifier.height(8.dp))
-                    if (progress.total > 0) {
-                        LinearProgressIndicator(
-                            progress = { progress.current.toFloat() / progress.total.toFloat() },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        CircularProgressIndicator()
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = progress.currentTitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelBulkFetch() }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    bulkDownloadConfirmation?.let { confirmation ->
-        val hasSpace = confirmation.usableSpace > confirmation.totalSize
-        val formattedSize = Formatter.formatShortFileSize(context, confirmation.totalSize)
-        val formattedSpace = Formatter.formatShortFileSize(context, confirmation.usableSpace)
-
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissBulkConfirmation() },
-            title = { Text("Confirm Bulk Download") },
-            text = {
-                Column {
-                    Text("Quality: ${confirmation.quality}")
-                    Spacer(Modifier.height(4.dp))
-                    Text("Total Videos: ${confirmation.totalVideoCount}")
-                    Spacer(Modifier.height(4.dp))
-                    Text("Downloadable Videos: ${confirmation.videoCount}")
-                    if (confirmation.unavailableVideoCount > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        Text("No ${confirmation.quality} stream: ${confirmation.unavailableVideoCount}")
-                    }
-                    if (confirmation.failedVideoCount > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Failed to fetch metadata: ${confirmation.failedVideoCount}",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text("Total Download Size: $formattedSize")
-                    Spacer(Modifier.height(4.dp))
-                    Text("Available Disk Space: $formattedSpace")
-                    Spacer(Modifier.height(12.dp))
-
-                    if (hasSpace) {
-                        Text(
-                            text = "Storage check: Sufficient space available.",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    } else {
-                        val neededBytes = confirmation.totalSize - confirmation.usableSpace
-                        val formattedNeeded = Formatter.formatShortFileSize(context, neededBytes)
-                        Text(
-                            text = "WARNING: Insufficient storage space!\nYou need an additional $formattedNeeded to complete downloads.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.confirmBulkDownload(confirmation.jobId)
-                }) {
-                    Text(if (hasSpace) "Download" else "Download Anyway")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissBulkConfirmation() }) {
                     Text("Cancel")
                 }
             }

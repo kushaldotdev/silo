@@ -57,6 +57,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = :status, errorMessage = :errorMessage, retryCount = :retryCount, updatedAt = :updatedAt WHERE id = :id")
     suspend fun markFailed(id: Long, status: DownloadStatus, errorMessage: String, retryCount: Int, updatedAt: Long)
 
+    @Query("UPDATE downloads SET status = 'CANCELED', errorMessage = :errorMessage, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun markCanceled(id: Long, errorMessage: String, updatedAt: Long)
+
     @Query("UPDATE downloads SET status = 'COMPLETED', progress = 1.0, errorMessage = NULL, fileSizeBytes = :fileSize, filePath = :filePath, downloadedAt = :downloadedAt, updatedAt = :updatedAt WHERE id = :id")
     suspend fun markCompleted(id: Long, fileSize: Long, filePath: String, downloadedAt: Long, updatedAt: Long)
 

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.medianest.MainActivity
+import com.example.medianest.data.local.dao.BulkDownloadDao
 import com.example.medianest.data.local.dao.VideoDao
 import com.example.medianest.data.local.entity.AppNotificationEntity
 import com.example.medianest.data.local.entity.DownloadEntity
@@ -23,6 +24,9 @@ import com.example.medianest.data.repository.DownloadRepository
 import com.example.medianest.data.repository.NotificationRepository
 import com.example.medianest.extraction.YouTubeExtractor
 import com.example.medianest.service.DownloadPathResolver
+import com.example.medianest.worker.BulkDownloadNotifier
+import com.example.medianest.worker.BulkDownloadPolicy
+import com.example.medianest.worker.WorkScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -190,6 +194,7 @@ class DownloadService : Service() {
     @Inject lateinit var videoDao: VideoDao
     @Inject lateinit var audioExtractor: AudioExtractor
     @Inject lateinit var notificationRepository: NotificationRepository
+    @Inject lateinit var bulkDownloadDao: BulkDownloadDao
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -220,6 +225,7 @@ class DownloadService : Service() {
     private val pendingExtractionIds = ConcurrentHashMap.newKeySet<Long>()
     private val pendingRestartIds = ConcurrentHashMap.newKeySet<Long>()
     private val pendingCommandCount = java.util.concurrent.atomic.AtomicInteger(0)
+    private val diskFullFailedIds = ConcurrentHashMap.newKeySet<Long>()
     private var isFirstStart = true
     @Volatile
     private var isForeground = false
@@ -348,6 +354,86 @@ class DownloadService : Service() {
                     targetDownloadId = id
                 )
             )
+        }
+    }
+
+    private suspend fun handleInsufficientStorage(
+        download: DownloadEntity,
+        outputDir: File,
+        cause: String,
+        retries: Int = download.retryCount,
+        diskIsFull: Boolean = outputDir.usableSpace < BulkDownloadPolicy.MIN_UNKNOWN_FILE_SPACE_BYTES
+    ) {
+        diskFullFailedIds.add(download.id)
+        val tmpFile = DownloadPathResolver.tempVideoFile(download, outputDir)
+        val audioFile = DownloadPathResolver.tempAudioFile(download, outputDir)
+        if (tmpFile.exists()) tmpFile.delete()
+        if (audioFile.exists()) audioFile.delete()
+
+        val cleanCause = cause.ifBlank { "Insufficient storage space" }
+        repository.markFailed(download.id, cleanCause, retries)
+        pausedDownloads.remove(download.id)
+
+        val title = download.title.ifBlank { download.quality.ifBlank { "Download" } }
+        val message = "$title: $cleanCause"
+
+        val tapIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
+        }
+        val pendingTap = PendingIntent.getActivity(
+            this,
+            download.id.toInt() + 7000,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val sysNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("Download failed: Insufficient storage space")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(pendingTap)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(2200 + (download.id % 1000).toInt(), sysNotification)
+        } catch (_: SecurityException) {
+        }
+
+        notificationRepository.insert(
+            AppNotificationEntity(
+                type = AppNotificationEntity.TYPE_DOWNLOAD,
+                title = "Download failed: Insufficient storage space",
+                message = message,
+                targetVideoId = download.videoId,
+                targetDownloadId = download.id
+            )
+        )
+
+        if (diskIsFull) {
+            // Cancel remaining queued downloads so the queue stops cleanly instead of failing one-by-one.
+            val queuedDownloads = repository.getDownloadsByStatus(DownloadStatus.QUEUED).first()
+                .filter { it.id != download.id && it.format != "audio_extracted" }
+            queuedDownloads.forEach { queued ->
+                repository.markCanceled(queued.id, cleanCause)
+                pausedDownloads.remove(queued.id)
+            }
+
+            // Cancel any pending/running bulk download preparation jobs and notify with the same cause.
+            val pendingBulkJobs = bulkDownloadDao.getPendingOrRunningJobsOnce()
+            pendingBulkJobs.forEach { bulkJob ->
+                if (bulkDownloadDao.cancelJobIfActive(bulkJob.id, cleanCause) > 0) {
+                    BulkDownloadNotifier.notifyCancelled(
+                        context = this,
+                        notificationRepository = notificationRepository,
+                        jobId = bulkJob.id,
+                        sourceName = bulkJob.sourceName,
+                        cause = cleanCause
+                    )
+                }
+                WorkScheduler.cancelBulkDownloadPreparation(this, bulkJob.id, bulkDownloadDao)
+            }
         }
     }
 
@@ -644,6 +730,16 @@ class DownloadService : Service() {
                         break
                     }
 
+                    if (totalSize > 0L) {
+                        val remainingBytes = (totalSize - offset).coerceAtLeast(0L)
+                        val usable = tmpFile.parentFile?.usableSpace ?: 0L
+                        val midSpaceCheck = BulkDownloadPolicy.checkFileStorage(remainingBytes, usable)
+                        if (!midSpaceCheck.isSufficient) {
+                            response.body?.close()
+                            throw IOException(midSpaceCheck.cause ?: "ENOSPC: Insufficient storage space")
+                        }
+                    }
+
                     // Stream this chunk's bytes to file (always append)
                     response.body?.byteStream()?.use { input ->
                         FileOutputStream(tmpFile, true).use { output ->
@@ -798,18 +894,20 @@ class DownloadService : Service() {
                     return false
                 }
                 // 6. Disk Full: Fail immediately if disk full exception caught
-                val isDiskFull = e.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                if (BulkDownloadPolicy.isDiskFullError(e)) {
+                    val outputDir = tmpFile.parentFile ?: getOutputDir(download)
+                    val cause = e.message?.takeIf { it.isNotBlank() } ?: "Insufficient storage space"
+                    val isActualEnospc = e.message?.contains("ENOSPC", ignoreCase = true) == true ||
                         e.message?.contains("No space left", ignoreCase = true) == true ||
                         e.cause?.message?.contains("ENOSPC", ignoreCase = true) == true ||
                         e.cause?.message?.contains("No space left", ignoreCase = true) == true
-
-                if (isDiskFull) {
-                    if (tmpFile.exists()) tmpFile.delete()
-                    val outputDir = tmpFile.parentFile ?: return false
-                    val audioFile = DownloadPathResolver.tempAudioFile(download, outputDir)
-                    if (audioFile.exists()) audioFile.delete()
-
-                    markDownloadFailed(download.id, "Disk Full: ${e.message ?: "No space left on device"}", retries)
+                    handleInsufficientStorage(
+                        download = download,
+                        outputDir = outputDir,
+                        cause = cause,
+                        retries = retries,
+                        diskIsFull = isActualEnospc || outputDir.usableSpace < BulkDownloadPolicy.MIN_UNKNOWN_FILE_SPACE_BYTES
+                    )
                     return false
                 }
 
@@ -947,6 +1045,16 @@ class DownloadService : Service() {
         val outputDir = getOutputDir(download)
         outputDir.mkdirs()
 
+        val preSpaceCheck = BulkDownloadPolicy.checkFileStorage(download.fileSizeBytes, outputDir.usableSpace)
+        if (!preSpaceCheck.isSufficient) {
+            handleInsufficientStorage(
+                download = download,
+                outputDir = outputDir,
+                cause = preSpaceCheck.cause ?: "Insufficient storage space"
+            )
+            return
+        }
+
         val tmpFile = DownloadPathResolver.tempVideoFile(download, outputDir)
         val audioFile = DownloadPathResolver.tempAudioFile(download, outputDir)
         
@@ -1053,6 +1161,9 @@ class DownloadService : Service() {
 
         // 11. Stuck Downloading: Call repository.markFailed(...) when downloadFile returns early on videoSuccess failures.
         if (!videoSuccess) {
+            if (diskFullFailedIds.remove(download.id)) {
+                return
+            }
             if (!isPaused(download.id) && !isCancelled(download.id) && !isPutToQueue(download.id)) {
                 if (tmpFile.exists()) tmpFile.delete()
                 if (audioFile.exists()) audioFile.delete()
@@ -1114,6 +1225,16 @@ class DownloadService : Service() {
                         }
                     }
 
+                    val audioSpaceCheck = BulkDownloadPolicy.checkFileStorage(audioSize, outputDir.usableSpace)
+                    if (!audioSpaceCheck.isSufficient) {
+                        handleInsufficientStorage(
+                            download = download,
+                            outputDir = outputDir,
+                            cause = audioSpaceCheck.cause ?: "Insufficient storage space"
+                        )
+                        return
+                    }
+
                     val transferStart = if (audioSize > 0L) {
                         tmpFile.length().toFloat() / (tmpFile.length() + audioSize)
                     } else {
@@ -1160,11 +1281,27 @@ class DownloadService : Service() {
 
                     // 11. Stuck Downloading: Call repository.markFailed(...) when downloadFile returns early on downloadAudioSuccess failures.
                     if (!downloadAudioSuccess) {
+                        if (diskFullFailedIds.remove(download.id)) {
+                            return
+                        }
                         if (!isPaused(download.id) && !isCancelled(download.id) && !isPutToQueue(download.id)) {
                             if (tmpFile.exists()) tmpFile.delete()
                             if (audioFile.exists()) audioFile.delete()
                             markDownloadFailed(download.id, "Audio download failed", audioRetries)
                         }
+                        return
+                    }
+
+                    val mergeSpaceCheck = BulkDownloadPolicy.checkFileStorage(
+                        tmpFile.length() + audioFile.length(),
+                        outputDir.usableSpace
+                    )
+                    if (!mergeSpaceCheck.isSufficient) {
+                        handleInsufficientStorage(
+                            download = download,
+                            outputDir = outputDir,
+                            cause = mergeSpaceCheck.cause ?: "Insufficient storage space"
+                        )
                         return
                     }
 
@@ -1221,6 +1358,17 @@ class DownloadService : Service() {
                 } catch (e: CancellationException) {
                     return
                 } catch (e: Throwable) {
+                    if (BulkDownloadPolicy.isDiskFullError(e)) {
+                        val cause = e.message?.takeIf { it.isNotBlank() } ?: "Insufficient storage space"
+                        handleInsufficientStorage(
+                            download = download,
+                            outputDir = outputDir,
+                            cause = cause,
+                            retries = audioRetries,
+                            diskIsFull = true
+                        )
+                        return
+                    }
                     android.util.Log.e("DownloadService", "Audio download/merge attempt $audioRetries failed", e)
                     audioRetries++
                     if (audioRetries > maxAudioRetries) {

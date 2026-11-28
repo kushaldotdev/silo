@@ -70,6 +70,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.medianest.R
+import com.example.medianest.data.local.entity.BulkDownloadJobEntity
+import com.example.medianest.data.local.entity.BulkDownloadJobStatus
 import com.example.medianest.data.local.entity.DownloadEntity
 import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.local.entity.VideoEntity
@@ -400,7 +402,7 @@ fun parseDownloadProgress(download: DownloadEntity): ParsedProgressInfo {
                 audioProgress = null,
                 speedText = null,
                 etaText = null,
-                statusText = "Canceled",
+                statusText = if (msg.isNotBlank()) msg else "Canceled",
                 percentage = pct,
                 elapsedText = null
             )
@@ -600,6 +602,7 @@ fun DownloadsScreen(
     var fullTitles by remember(globalFullTitles) { mutableStateOf(globalFullTitles) }
 
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+    val bulkPrepJobs by viewModel.bulkPrepJobs.collectAsStateWithLifecycle()
     val queueOrder by viewModel.queueOrder.collectAsStateWithLifecycle()
     val sortedDownloads = remember(downloads, sortMode, queueOrder) {
         applyQueueOrder(downloads ?: emptyList(), queueOrder, sortMode)
@@ -819,11 +822,11 @@ fun DownloadsScreen(
                     }
                 }
 
-            if (currentDlList == null) {
+            if (currentDlList == null && bulkPrepJobs.isEmpty()) {
                 item {
                     LoadingState()
                 }
-            } else if (currentDlList.isEmpty()) {
+            } else if (currentDlList.isNullOrEmpty() && bulkPrepJobs.isEmpty()) {
                 item {
                     EmptyState(
                         title = "No downloads yet",
@@ -839,12 +842,24 @@ fun DownloadsScreen(
                         modifier = Modifier.padding(top = 40.dp)
                     )
                 }
-            } else {
+            } else if (!currentDlList.isNullOrEmpty()) {
                 // -----------------------------------------------------------------
                 // Download Storage & Status Overview Card
                 // -----------------------------------------------------------------
                 item {
                     DownloadStatsCard(downloads = currentDlList)
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // Bulk Download Preparation Progress Cards (Non-blocking)
+            // -----------------------------------------------------------------
+            if (bulkPrepJobs.isNotEmpty()) {
+                items(bulkPrepJobs, key = { "bulk_prep_${it.id}" }) { job ->
+                    BulkPrepProgressCard(
+                        job = job,
+                        onCancel = { viewModel.cancelBulkJob(job.id) }
+                    )
                 }
             }
 
@@ -1453,6 +1468,100 @@ fun DownloadsScreen(
                 )
             }
         )
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Component: Bulk Download Preparation Progress Card
+// -----------------------------------------------------------------------------
+
+@Composable
+private fun BulkPrepProgressCard(
+    job: BulkDownloadJobEntity,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isPending = job.status == BulkDownloadJobStatus.PENDING
+    val total = job.totalVideos.coerceAtLeast(0)
+    val processed = job.processedVideos.coerceIn(0, total.coerceAtLeast(job.processedVideos))
+    val progress = if (total > 0) (processed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val statusLabel = if (isPending) {
+        "Queued · ${job.quality}"
+    } else {
+        "Preparing · ${job.quality}"
+    }
+    val currentTitleText = job.currentTitle.ifBlank {
+        if (isPending) "Waiting for previous batch…" else "Fetching video metadata…"
+    }
+
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = MediaNestShapes.Card
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(MediaNestColors.Raised),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_download),
+                            contentDescription = null,
+                            tint = MediaNestColors.Accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = job.sourceName.ifBlank { "Bulk Download" },
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediaNestColors.TextPrimary
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$statusLabel · $processed / $total",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediaNestColors.TextSecondary
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                MediaNestButton(
+                    text = "Cancel",
+                    onClick = onCancel,
+                    variant = MediaNestButtonVariant.Danger,
+                    size = MediaNestButtonSize.ExtraSmall
+                )
+            }
+
+            DownloadProgressBar(
+                progress = progress,
+                stage = if (isPending) DownloadProgressStage.QUEUED else DownloadProgressStage.VIDEO,
+                statusText = currentTitleText,
+                isIndeterminate = isPending || total <= 0,
+                percentage = if (total > 0) (progress * 100).toInt() else null
+            )
+        }
     }
 }
 

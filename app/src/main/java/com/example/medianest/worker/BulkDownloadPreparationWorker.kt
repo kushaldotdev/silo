@@ -1,10 +1,10 @@
 package com.example.medianest.worker
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
@@ -16,8 +16,13 @@ import com.example.medianest.R
 import com.example.medianest.data.local.dao.BulkDownloadDao
 import com.example.medianest.data.local.entity.BulkDownloadItemStatus
 import com.example.medianest.data.local.entity.BulkDownloadJobStatus
+import com.example.medianest.data.local.entity.DownloadEntity
+import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.preferences.DownloadPreferences
+import com.example.medianest.data.repository.DownloadRepository
+import com.example.medianest.data.repository.NotificationRepository
 import com.example.medianest.data.repository.VideoRepository
+import com.example.medianest.service.DownloadService
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -26,6 +31,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 
 @HiltWorker
 class BulkDownloadPreparationWorker @AssistedInject constructor(
@@ -33,6 +40,8 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val bulkDownloadDao: BulkDownloadDao,
     private val videoRepository: VideoRepository,
+    private val downloadRepository: DownloadRepository,
+    private val notificationRepository: NotificationRepository,
     private val downloadPreferences: DownloadPreferences
 ) : CoroutineWorker(context, params) {
 
@@ -42,6 +51,13 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
         const val NOTIFICATION_ID = 2002
         const val READY_NOTIFICATION_ID = 2003
         const val FAILED_NOTIFICATION_ID = 2004
+
+        fun cancelPrepNotification(context: Context) {
+            try {
+                NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            } catch (_: SecurityException) {
+            }
+        }
 
         fun cancelStatusNotifications(context: Context) {
             try {
@@ -68,20 +84,32 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
         if (jobId <= 0L) return@withContext Result.failure()
 
         val job = bulkDownloadDao.getJobOnce(jobId) ?: return@withContext Result.failure()
+        if (job.status == BulkDownloadJobStatus.CANCELLED ||
+            job.status == BulkDownloadJobStatus.CONFIRMED ||
+            job.status == BulkDownloadJobStatus.FAILED
+        ) {
+            return@withContext Result.success()
+        }
+
         try {
             cancelStatusNotifications(applicationContext)
             bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.RUNNING)
-            setForeground(createForegroundInfo(job.sourceName, 0, job.totalVideos, "Starting"))
+            setForeground(createForegroundInfo(jobId, job.sourceName, 0, job.totalVideos, "Starting"))
 
             val sourceItems = bulkDownloadDao.getItemsOnce(jobId)
 
             var processed = 0
             var downloadable = 0
+            var alreadyPresent = 0
             var unavailable = 0
             var failed = 0
             var totalSize = 0L
 
             for ((index, item) in sourceItems.withIndex()) {
+                if (bulkDownloadDao.getJobOnce(jobId)?.status == BulkDownloadJobStatus.CANCELLED) {
+                    return@withContext Result.success()
+                }
+
                 val currentTitle = item.title.ifBlank { "Unknown" }
                 bulkDownloadDao.updateJobState(
                     jobId = jobId,
@@ -95,7 +123,7 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
                     usableSpaceBytes = 0L,
                     errorMessage = null
                 )
-                setForeground(createForegroundInfo(job.sourceName, processed, sourceItems.size, currentTitle))
+                setForeground(createForegroundInfo(jobId, job.sourceName, processed, sourceItems.size, currentTitle))
 
                 val info = try {
                     fetchVideoInfo(item.videoId)
@@ -119,6 +147,21 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
                     continue
                 }
 
+                val dbQuality = if (selected.format == "audio") {
+                    selected.quality
+                } else {
+                    "${selected.quality} (${selected.codec})"
+                }
+                if (downloadRepository.getDownload(item.videoId, selected.format, dbQuality) != null) {
+                    alreadyPresent++
+                    bulkDownloadDao.updateItemStatus(
+                        item.id,
+                        BulkDownloadItemStatus.UNAVAILABLE,
+                        "Already downloaded or queued"
+                    )
+                    continue
+                }
+
                 val estimatedSize = estimateSize(info, selected)
                 totalSize += estimatedSize
                 downloadable++
@@ -134,33 +177,176 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
                 )
             }
 
+            if (bulkDownloadDao.getJobOnce(jobId)?.status == BulkDownloadJobStatus.CANCELLED) {
+                return@withContext Result.success()
+            }
+
+            if (downloadable == 0) {
+                val cause = BulkDownloadPolicy.noDownloadableCause(
+                    totalVideos = sourceItems.size,
+                    alreadyPresentCount = alreadyPresent,
+                    unavailableCount = unavailable,
+                    failedCount = failed
+                )
+                cancelJobWithCause(
+                    jobId = jobId,
+                    sourceName = job.sourceName,
+                    cause = cause,
+                    processed = sourceItems.size,
+                    downloadable = downloadable,
+                    unavailable = unavailable + alreadyPresent,
+                    failed = failed,
+                    totalSize = totalSize,
+                    usableSpace = 0L
+                )
+                return@withContext Result.success()
+            }
+
             val usableSpace = resolveUsableSpace()
+            val storageCheck = BulkDownloadPolicy.checkBulkStorage(totalSize, usableSpace)
+            if (!storageCheck.isSufficient) {
+                val cause = storageCheck.cause ?: "Insufficient storage space"
+                cancelJobWithCause(
+                    jobId = jobId,
+                    sourceName = job.sourceName,
+                    cause = cause,
+                    processed = sourceItems.size,
+                    downloadable = downloadable,
+                    unavailable = unavailable + alreadyPresent,
+                    failed = failed,
+                    totalSize = totalSize,
+                    usableSpace = usableSpace
+                )
+                return@withContext Result.success()
+            }
+
+            val readyItems = bulkDownloadDao.getItemsOnce(jobId)
+                .filter { it.status == BulkDownloadItemStatus.READY }
+            val downloadFolder = downloadPreferences.downloadFolder.first()
+            var enqueuedCount = 0
+
+            for (item in readyItems) {
+                val dbQuality = if (item.format == "audio") item.quality else "${item.quality} (${item.codec})"
+                if (downloadRepository.getDownload(item.videoId, item.format, dbQuality) != null) {
+                    continue
+                }
+
+                val entity = DownloadEntity(
+                    videoId = item.videoId,
+                    url = item.url,
+                    videoUrl = "https://www.youtube.com/watch?v=${item.videoId}",
+                    format = item.format,
+                    quality = dbQuality,
+                    status = DownloadStatus.QUEUED,
+                    title = item.title,
+                    thumbnailUrl = item.thumbnailUrl,
+                    downloadUuid = UUID.randomUUID().toString(),
+                    outputRoot = downloadFolder
+                )
+                if (downloadRepository.insert(entity) > 0L) {
+                    enqueuedCount++
+                }
+            }
+
+            bulkDownloadDao.markJobConfirmed(jobId)
+            bulkDownloadDao.pruneFinishedJobs()
+
+            if (enqueuedCount > 0) {
+                startDownloadServiceSafely()
+            } else {
+                val cause = "All selected videos are already downloaded or queued"
+                BulkDownloadNotifier.notifyCancelled(
+                    context = applicationContext,
+                    notificationRepository = notificationRepository,
+                    jobId = jobId,
+                    sourceName = job.sourceName,
+                    cause = cause
+                )
+            }
+
+            Result.success()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                val cause = "Cancelled by user"
+                if (bulkDownloadDao.cancelJobIfActive(jobId, cause) > 0) {
+                    BulkDownloadNotifier.notifyCancelled(
+                        context = applicationContext,
+                        notificationRepository = notificationRepository,
+                        jobId = jobId,
+                        sourceName = job.sourceName,
+                        cause = cause
+                    )
+                }
+                cancelPrepNotification(applicationContext)
+            }
+            throw e
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            val cause = e.message?.takeIf { it.isNotBlank() } ?: "Bulk download preparation failed"
+            if (bulkDownloadDao.cancelJobIfActive(jobId, cause) > 0) {
+                BulkDownloadNotifier.notifyCancelled(
+                    context = applicationContext,
+                    notificationRepository = notificationRepository,
+                    jobId = jobId,
+                    sourceName = job.sourceName,
+                    cause = cause
+                )
+            }
+            Result.success()
+        }
+    }
+
+    private suspend fun cancelJobWithCause(
+        jobId: Long,
+        sourceName: String,
+        cause: String,
+        processed: Int,
+        downloadable: Int,
+        unavailable: Int,
+        failed: Int,
+        totalSize: Long,
+        usableSpace: Long
+    ) {
+        val updated = bulkDownloadDao.cancelJobIfActive(jobId, cause)
+        if (updated > 0) {
             bulkDownloadDao.updateJobState(
                 jobId = jobId,
-                status = BulkDownloadJobStatus.READY,
-                processedVideos = sourceItems.size,
-                currentTitle = "Ready to confirm",
+                status = BulkDownloadJobStatus.CANCELLED,
+                processedVideos = processed,
+                currentTitle = cause,
                 downloadableVideos = downloadable,
                 unavailableVideos = unavailable,
                 failedVideos = failed,
                 totalSizeBytes = totalSize,
                 usableSpaceBytes = usableSpace,
-                errorMessage = null
+                errorMessage = cause
             )
-            showStatusNotification(READY_NOTIFICATION_ID, createReadyNotification(job.sourceName, downloadable, sourceItems.size))
+            BulkDownloadNotifier.notifyCancelled(
+                context = applicationContext,
+                notificationRepository = notificationRepository,
+                jobId = jobId,
+                sourceName = sourceName,
+                cause = cause
+            )
+        }
+    }
 
-            Result.success()
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                bulkDownloadDao.updateJobStatus(jobId, BulkDownloadJobStatus.CANCELLED)
-            }
-            cancelNotifications(applicationContext)
-            throw e
+    private fun startDownloadServiceSafely() {
+        val intent = Intent(applicationContext, DownloadService::class.java)
+        try {
+            applicationContext.startForegroundService(intent)
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            bulkDownloadDao.markJobFailed(jobId, e.message ?: "Bulk download preparation failed")
-            showStatusNotification(FAILED_NOTIFICATION_ID, createFailedNotification(job.sourceName))
-            Result.failure()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                e.javaClass.name == "android.app.ForegroundServiceStartNotAllowedException"
+            ) {
+                android.util.Log.w(
+                    "BulkDownloadPrepWorker",
+                    "ForegroundServiceStartNotAllowedException starting DownloadService; queued downloads remain in DB",
+                    e
+                )
+            } else {
+                android.util.Log.e("BulkDownloadPrepWorker", "Failed to start DownloadService", e)
+            }
         }
     }
 
@@ -171,7 +357,7 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
                 return@withContext videoRepository.searchAndSave("https://www.youtube.com/watch?v=$videoId")
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 attempts++
                 if (attempts < 3) delay(1_000L)
             }
@@ -179,7 +365,10 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
         null
     }
 
-    private fun selectStream(info: com.example.medianest.data.model.ExtractedVideoInfo, targetQuality: String): com.example.medianest.data.model.StreamSource? {
+    private fun selectStream(
+        info: com.example.medianest.data.model.ExtractedVideoInfo,
+        targetQuality: String
+    ): com.example.medianest.data.model.StreamSource? {
         if (targetQuality == "Audio") {
             return info.streamSources
                 .filter { it.format == "audio" }
@@ -198,7 +387,10 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
             ?: streamsForHeight.firstOrNull { it.format == "video_only" }
     }
 
-    private fun estimateSize(info: com.example.medianest.data.model.ExtractedVideoInfo, selected: com.example.medianest.data.model.StreamSource): Long {
+    private fun estimateSize(
+        info: com.example.medianest.data.model.ExtractedVideoInfo,
+        selected: com.example.medianest.data.model.StreamSource
+    ): Long {
         val baseSize = selected.contentLength ?: 0L
         if (selected.format != "video_only") return baseSize
 
@@ -213,75 +405,60 @@ class BulkDownloadPreparationWorker @AssistedInject constructor(
         val base = if (customFolder.isEmpty()) {
             applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir
         } else {
-            java.io.File(customFolder)
+            File(customFolder)
         }
         if (!base.exists()) base.mkdirs()
         return base.usableSpace
     }
 
-    private fun createForegroundInfo(sourceName: String, processed: Int, total: Int, currentTitle: String): ForegroundInfo {
-        val notification = buildNotification(
-            title = "Preparing bulk download",
-            text = "$sourceName: $processed of $total videos",
-            progress = if (total > 0) (processed * 100 / total).coerceIn(0, 100) else 0,
-            indeterminate = total <= 0,
-            contentText = currentTitle,
-            ongoing = true
-        )
-        return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-    }
-
-    private fun createReadyNotification(sourceName: String, downloadable: Int, total: Int): Notification {
-        return buildNotification(
-            title = "Bulk download ready",
-            text = "$sourceName: $downloadable of $total videos ready",
-            progress = 100,
-            indeterminate = false,
-            contentText = "Open MediaNest to confirm",
-            ongoing = false
-        )
-    }
-
-    private fun createFailedNotification(sourceName: String): Notification {
-        return buildNotification(
-            title = "Bulk download failed",
-            text = sourceName,
-            progress = 0,
-            indeterminate = false,
-            contentText = "Tap to reopen MediaNest",
-            ongoing = false
-        )
-    }
-
-    private fun showStatusNotification(notificationId: Int, notification: Notification) {
-        try {
-            NotificationManagerCompat.from(applicationContext).notify(notificationId, notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS may be denied; DB state still drives in-app confirmation/error UI.
+    private fun createForegroundInfo(
+        jobId: Long,
+        sourceName: String,
+        processed: Int,
+        total: Int,
+        currentTitle: String
+    ): ForegroundInfo {
+        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = "com.example.medianest.ACTION_NAVIGATE_DOWNLOADS"
         }
-    }
-
-    private fun buildNotification(title: String, text: String, progress: Int, indeterminate: Boolean, contentText: String, ongoing: Boolean): Notification {
-        val intent = Intent(applicationContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
+        val pendingTap = PendingIntent.getActivity(
             applicationContext,
-            0,
-            intent,
+            jobId.toInt(),
+            tapIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+        val cancelIntent = Intent(applicationContext, BulkDownloadCancelReceiver::class.java).apply {
+            action = BulkDownloadCancelReceiver.ACTION_CANCEL_BULK_DOWNLOAD
+            putExtra(BulkDownloadCancelReceiver.EXTRA_JOB_ID, jobId)
+        }
+        val cancelPendingIntent = PendingIntent.getBroadcast(
+            applicationContext,
+            jobId.toInt(),
+            cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val text = "$sourceName: $processed of $total videos"
+        val progress = if (total > 0) (processed * 100 / total).coerceIn(0, 100) else 0
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
+            .setContentTitle("Preparing bulk download")
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$contentText"))
-            .setContentIntent(pendingIntent)
-            .setOngoing(ongoing)
-            .setAutoCancel(!ongoing)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$currentTitle"))
+            .setContentIntent(pendingTap)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setOnlyAlertOnce(true)
-            .setProgress(100, progress, indeterminate)
+            .setProgress(100, progress, total <= 0)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Cancel",
+                cancelPendingIntent
+            )
             .build()
+
+        return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 }

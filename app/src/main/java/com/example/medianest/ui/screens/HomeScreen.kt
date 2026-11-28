@@ -145,8 +145,6 @@ fun HomeScreen(
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
 
     val showBulkQualityDialog by viewModel.showBulkQualityDialog.collectAsStateWithLifecycle()
-    val bulkFetchProgress by viewModel.bulkFetchProgress.collectAsStateWithLifecycle()
-    val bulkDownloadConfirmation by viewModel.bulkDownloadConfirmation.collectAsStateWithLifecycle()
 
     val urlInput by viewModel.urlInput.collectAsStateWithLifecycle()
     var selectedFormatFilter by remember { mutableStateOf("All") } // "All", "Videos", "Audio"
@@ -1411,158 +1409,17 @@ fun HomeScreen(
                             is HomeUiState.ChannelResult -> if (showShorts) state.channel.uploads else state.channel.uploads.filter { !it.isShort }
                             else -> emptyList()
                         }
+                        viewModel.setBulkQualityDialogVisible(false)
                         viewModel.startBulkFetch(videos, selectedQuality)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MediaNestColors.Accent, contentColor = MediaNestColors.OnAccent),
                     shape = RoundedCornerShape(20.dp)
                 ) {
-                    Text("Next", fontWeight = FontWeight.SemiBold)
+                    Text("Done", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setBulkQualityDialogVisible(false) }) {
-                    Text("Cancel", color = MediaNestColors.TextSecondary)
-                }
-            }
-        )
-    }
-
-    // 8. Bulk Fetch Progress Dialog
-    bulkFetchProgress?.let { progress ->
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = MediaNestColors.Raised,
-            title = {
-                Text(
-                    text = "Fetching Video Metadata",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
-                )
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Retrieving stream details to calculate size and check disk space.",
-                        style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary),
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Progress:", style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary))
-                        Text(
-                            "${progress.current} of ${progress.total} videos",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.Accent)
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (progress.total > 0) {
-                        LinearProgressIndicator(
-                            progress = { progress.current.toFloat() / progress.total.toFloat() },
-                            color = MediaNestColors.YouTubeRed,
-                            trackColor = MediaNestColors.ProgressTrack,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                        )
-                    } else {
-                        CircularProgressIndicator(color = MediaNestColors.Accent, modifier = Modifier.size(32.dp))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = progress.currentTitle,
-                        style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelBulkFetch() }) {
-                    Text("Cancel", color = MediaNestColors.Destructive)
-                }
-            }
-        )
-    }
-
-    // 9. Bulk Download Confirmation Dialog
-    bulkDownloadConfirmation?.let { confirmation ->
-        val hasSpace = confirmation.usableSpace > confirmation.totalSize
-        val formattedSize = Formatter.formatShortFileSize(context, confirmation.totalSize)
-        val formattedSpace = Formatter.formatShortFileSize(context, confirmation.usableSpace)
-
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissBulkConfirmation() },
-            containerColor = MediaNestColors.Raised,
-            title = {
-                Text(
-                    text = "Confirm Bulk Download",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Quality:", color = MediaNestColors.TextSecondary, fontSize = 13.sp)
-                        Text(confirmation.quality, color = MediaNestColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Total Videos:", color = MediaNestColors.TextSecondary, fontSize = 13.sp)
-                        Text("${confirmation.totalVideoCount}", color = MediaNestColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Total Download Size:", color = MediaNestColors.TextSecondary, fontSize = 13.sp)
-                        Text(formattedSize, color = MediaNestColors.Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Available Space:", color = MediaNestColors.TextSecondary, fontSize = 13.sp)
-                        Text(formattedSpace, color = MediaNestColors.TextPrimary, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (hasSpace) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_mn_check_circle),
-                                contentDescription = null,
-                                tint = MediaNestColors.Success,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Storage check: Sufficient space available.",
-                                color = MediaNestColors.Success,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    } else {
-                        val neededBytes = confirmation.totalSize - confirmation.usableSpace
-                        val formattedNeeded = Formatter.formatShortFileSize(context, neededBytes)
-                        Text(
-                            text = "Warning: Insufficient storage! Extra $formattedNeeded needed.",
-                            color = MediaNestColors.Destructive,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.confirmBulkDownload(confirmation.jobId) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MediaNestColors.Accent, contentColor = MediaNestColors.OnAccent),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Text(if (hasSpace) "Download" else "Download Anyway", fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissBulkConfirmation() }) {
                     Text("Cancel", color = MediaNestColors.TextSecondary)
                 }
             }
