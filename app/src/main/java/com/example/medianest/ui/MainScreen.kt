@@ -254,7 +254,7 @@ fun MainScreen() {
                     channelName = playerUiState.channelName,
                     thumbnailUrl = playerUiState.thumbnailUrl,
                     isPlaying = playerUiState.isPlaying,
-                    isBuffering = playerUiState.isBuffering,
+                    isBuffering = playerUiState.isBuffering && !playerUiState.isLocal,
                     positionMs = playerUiState.positionMs,
                     durationMs = playerUiState.durationMs,
                     bufferedPositionMs = playerUiState.bufferedPositionMs,

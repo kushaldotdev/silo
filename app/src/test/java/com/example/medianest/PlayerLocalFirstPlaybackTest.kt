@@ -1,11 +1,18 @@
 package com.example.medianest
 
+import androidx.media3.common.Player
 import com.example.medianest.data.local.entity.DownloadEntity
 import com.example.medianest.data.local.entity.DownloadStatus
 import com.example.medianest.data.model.StreamSource
 import com.example.medianest.ui.viewmodel.PlaybackSource
+import com.example.medianest.ui.viewmodel.effectiveBufferingState
+import com.example.medianest.ui.viewmodel.isValidLocalThumbnail
+import com.example.medianest.ui.viewmodel.resolveEnrichedThumbnail
+import com.example.medianest.ui.viewmodel.resolveInitialThumbnail
 import com.example.medianest.ui.viewmodel.resolvePlaybackSource
+import com.example.medianest.ui.viewmodel.shouldEnrichInBackground
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -175,5 +182,46 @@ class PlayerLocalFirstPlaybackTest {
 
         assertTrue(source is PlaybackSource.Local)
         assertEquals(high.id, (source as PlaybackSource.Local).download.id)
+    }
+
+    @Test
+    fun localPlaybackNeverShowsBufferingSpinner() {
+        assertFalse(effectiveBufferingState(Player.STATE_BUFFERING, isLocal = true))
+        assertFalse(effectiveBufferingState(Player.STATE_READY, isLocal = true))
+        assertTrue(effectiveBufferingState(Player.STATE_BUFFERING, isLocal = false))
+        assertFalse(effectiveBufferingState(Player.STATE_READY, isLocal = false))
+    }
+
+    @Test
+    fun backgroundEnrichmentOnlyRunsWhenLocalMissingInfoAndOnline() {
+        assertFalse(shouldEnrichInBackground(isLocal = true, hasInfo = false, isNetworkAvailable = false))
+        assertFalse(shouldEnrichInBackground(isLocal = true, hasInfo = true, isNetworkAvailable = true))
+        assertFalse(shouldEnrichInBackground(isLocal = false, hasInfo = false, isNetworkAvailable = true))
+        assertTrue(shouldEnrichInBackground(isLocal = true, hasInfo = false, isNetworkAvailable = true))
+    }
+
+    @Test
+    fun localThumbnailIsPreferredAndNotOverwrittenByRemoteEnrichment() {
+        val localThumb = existingFile("thumb.jpg")
+        val remoteThumb = "https://example.com/thumb.jpg"
+
+        assertTrue(isValidLocalThumbnail(localThumb))
+        assertFalse(isValidLocalThumbnail(remoteThumb))
+
+        assertEquals(
+            localThumb,
+            resolveInitialThumbnail(
+                isLocal = true,
+                localDownloadThumbnail = localThumb,
+                localVideoThumbnail = remoteThumb,
+                infoThumbnail = remoteThumb,
+            )
+        )
+        assertEquals(localThumb, resolveEnrichedThumbnail(localThumb, remoteThumb))
+        assertEquals(remoteThumb, resolveEnrichedThumbnail("", remoteThumb))
+        assertEquals(
+            remoteThumb,
+            resolveEnrichedThumbnail(tempFolder.root.resolve("missing.jpg").absolutePath, remoteThumb)
+        )
     }
 }

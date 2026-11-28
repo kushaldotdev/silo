@@ -2,6 +2,8 @@ package com.example.medianest.ui.viewmodel
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -139,6 +141,65 @@ private fun getQualityValue(download: DownloadEntity): Int {
     return digits.toIntOrNull() ?: 0
 }
 
+internal fun isValidLocalThumbnail(thumbnailUrl: String?): Boolean {
+    if (thumbnailUrl.isNullOrBlank()) return false
+    if (thumbnailUrl.startsWith("http://", ignoreCase = true) ||
+        thumbnailUrl.startsWith("https://", ignoreCase = true)
+    ) {
+        return false
+    }
+    if (thumbnailUrl.startsWith("content://", ignoreCase = true)) {
+        return true
+    }
+    val path = if (thumbnailUrl.startsWith("file://", ignoreCase = true)) {
+        runCatching { java.net.URI(thumbnailUrl).path }.getOrNull()
+    } else {
+        thumbnailUrl
+    }
+    return !path.isNullOrBlank() && java.io.File(path).exists()
+}
+
+internal fun resolveInitialThumbnail(
+    isLocal: Boolean,
+    localDownloadThumbnail: String?,
+    localVideoThumbnail: String?,
+    infoThumbnail: String?,
+): String? {
+    if (isLocal) {
+        if (isValidLocalThumbnail(localDownloadThumbnail)) return localDownloadThumbnail
+        if (isValidLocalThumbnail(localVideoThumbnail)) return localVideoThumbnail
+        return localDownloadThumbnail?.takeIf { it.isNotBlank() }
+            ?: localVideoThumbnail?.takeIf { it.isNotBlank() }
+            ?: infoThumbnail?.takeIf { it.isNotBlank() }
+    }
+    return infoThumbnail?.takeIf { it.isNotBlank() }
+        ?: localVideoThumbnail?.takeIf { it.isNotBlank() }
+        ?: localDownloadThumbnail?.takeIf { it.isNotBlank() }
+}
+
+internal fun resolveEnrichedThumbnail(
+    currentThumbnail: String?,
+    extractedThumbnail: String?,
+): String? {
+    if (isValidLocalThumbnail(currentThumbnail)) return currentThumbnail
+    if (!currentThumbnail.isNullOrBlank() &&
+        (currentThumbnail.startsWith("http://", ignoreCase = true) ||
+            currentThumbnail.startsWith("https://", ignoreCase = true))
+    ) {
+        return currentThumbnail
+    }
+    return extractedThumbnail?.takeIf { it.isNotBlank() } ?: currentThumbnail
+}
+
+internal fun shouldEnrichInBackground(
+    isLocal: Boolean,
+    hasInfo: Boolean,
+    isNetworkAvailable: Boolean,
+): Boolean = isLocal && !hasInfo && isNetworkAvailable
+
+internal fun effectiveBufferingState(playerState: Int, isLocal: Boolean): Boolean =
+    playerState == Player.STATE_BUFFERING && !isLocal
+
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -189,7 +250,7 @@ class PlayerViewModel @Inject constructor(
             if (isPlaying) startPositionTracking() else stopPositionTracking()
         }
         override fun onPlaybackStateChanged(state: Int) {
-            val isBuffering = state == Player.STATE_BUFFERING
+            val isBuffering = effectiveBufferingState(state, _uiState.value.isLocal)
             _uiState.value = _uiState.value.copy(isBuffering = isBuffering)
             if (state == Player.STATE_READY) {
                 val duration = _player.value?.duration ?: 0L
@@ -206,7 +267,10 @@ class PlayerViewModel @Inject constructor(
             )
         }
         override fun onPlayerError(error: PlaybackException) {
-            _uiState.value = _uiState.value.copy(error = error.localizedMessage ?: "Playback error")
+            _uiState.value = _uiState.value.copy(
+                error = error.localizedMessage ?: "Playback error",
+                isBuffering = false
+            )
         }
     }
 
@@ -260,6 +324,16 @@ class PlayerViewModel @Inject constructor(
         _queueContextType.value = null
     }
 
+    private fun isNetworkAvailable(): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val network = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
     fun initialize(videoId: String, streamIndex: Int, downloadId: Long? = null) {
         if (currentVideoId == videoId && currentStreamIndex == streamIndex && currentDownloadId == downloadId) return
         currentVideoId = videoId
@@ -268,8 +342,9 @@ class PlayerViewModel @Inject constructor(
         enrichmentJob?.cancel()
         enrichmentJob = null
 
-        // Immediately update UI so the clicked queue item highlights and a spinner shows
-        _uiState.value = _uiState.value.copy(videoId = videoId, error = null, isBuffering = true)
+        // Immediately update UI so the clicked queue item highlights without forcing a spinner
+        // before Room/local download status is checked.
+        _uiState.value = _uiState.value.copy(videoId = videoId, error = null, isBuffering = false)
 
         val action: () -> Unit = {
             loadMediaJob?.cancel()
@@ -310,10 +385,13 @@ class PlayerViewModel @Inject constructor(
     }
 
     private suspend fun ensureInfo(videoId: String): ExtractedVideoInfo? {
-        var info = lastResultCache.get(videoId) ?: if (videoInfo?.videoId == videoId) videoInfo else null
+        var info = lastResultCache.get(videoId)?.takeUnless { it.isOfflineFallback }
+            ?: videoInfo?.takeIf { it.videoId == videoId && !it.isOfflineFallback }
         if (info == null) {
+            if (!isNetworkAvailable()) return null
             val url = "https://www.youtube.com/watch?v=$videoId"
             for (attempt in 1..2) {
+                if (!isNetworkAvailable()) break
                 try {
                     val extracted = youTubeExtractor.extractVideo(url)
                     videoInfo = extracted
@@ -323,7 +401,7 @@ class PlayerViewModel @Inject constructor(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (attempt < 2) kotlinx.coroutines.delay(400) else e.printStackTrace()
+                    if (attempt < 2 && isNetworkAvailable()) kotlinx.coroutines.delay(400) else e.printStackTrace()
                 }
             }
         } else {
@@ -340,25 +418,67 @@ class PlayerViewModel @Inject constructor(
         val localDownloads = downloadRepository.getLocalDownloadsForVideo(videoId)
         if (currentVideoId != videoId) return
 
-        var info: ExtractedVideoInfo? = lastResultCache.get(videoId) ?: videoInfo?.takeIf { it.videoId == videoId }
+        var info: ExtractedVideoInfo? = lastResultCache.get(videoId)?.takeUnless { it.isOfflineFallback }
+            ?: videoInfo?.takeIf { it.videoId == videoId && !it.isOfflineFallback }
         if (info != null) videoInfo = info
         var resolved = resolveStreamIndex(info, streamIndex, downloadId)
         var source = resolvePlaybackSource(localDownloads, resolved.second, info != null, downloadId)
 
         if (source == PlaybackSource.NeedsNetwork) {
+            if (!isNetworkAvailable()) {
+                _uiState.value = _uiState.value.copy(
+                    title = localVideo?.title?.takeIf { it.isNotBlank() } ?: _uiState.value.title,
+                    channelName = localVideo?.channelName?.takeIf { it.isNotBlank() } ?: _uiState.value.channelName,
+                    thumbnailUrl = localVideo?.thumbnailUrl?.takeIf { it.isNotBlank() } ?: _uiState.value.thumbnailUrl,
+                    isLocal = false,
+                    isBuffering = false,
+                    error = "No internet connection. Download this video to play offline."
+                )
+                return
+            }
             // Nothing on disk to play, so this is the one place allowed to wait for the network.
+            _uiState.value = _uiState.value.copy(isLocal = false, isBuffering = true)
             info = ensureInfo(videoId)
             if (currentVideoId != videoId) return
+            if (info == null) {
+                _uiState.value = _uiState.value.copy(
+                    isLocal = false,
+                    isBuffering = false,
+                    error = if (isNetworkAvailable()) {
+                        "Failed to load video stream"
+                    } else {
+                        "No internet connection. Download this video to play offline."
+                    }
+                )
+                return
+            }
             resolved = resolveStreamIndex(info, streamIndex, downloadId)
             source = resolvePlaybackSource(localDownloads, resolved.second, info != null, downloadId)
         }
         if (currentVideoId != videoId) return
 
         val resolvedIndex = resolved.first
-        val candidateStreamSource = resolved.second
         val localFile = (source as? PlaybackSource.Local)?.download
         val streamSource = (source as? PlaybackSource.Stream)?.streamSource
+        val isLocalPlayback = localFile != null
         currentStreamIndex = resolvedIndex
+
+        if (!isLocalPlayback && !isNetworkAvailable()) {
+            _uiState.value = _uiState.value.copy(
+                title = info?.title?.takeIf { it.isNotBlank() } ?: localVideo?.title?.takeIf { it.isNotBlank() } ?: _uiState.value.title,
+                channelName = info?.channelName?.takeIf { it.isNotBlank() } ?: localVideo?.channelName?.takeIf { it.isNotBlank() } ?: _uiState.value.channelName,
+                thumbnailUrl = resolveInitialThumbnail(
+                    isLocal = false,
+                    localDownloadThumbnail = null,
+                    localVideoThumbnail = localVideo?.thumbnailUrl,
+                    infoThumbnail = info?.thumbnailUrl,
+                ) ?: _uiState.value.thumbnailUrl,
+                isLocal = false,
+                isBuffering = false,
+                error = "No internet connection. Download this video to play offline."
+            )
+            return
+        }
 
         val speed = playbackPreferences.playbackSpeed.first()
         controller.setPlaybackSpeed(speed)
@@ -369,7 +489,7 @@ class PlayerViewModel @Inject constructor(
         } else if (streamSource != null) {
             streamSource.url
         } else {
-            _uiState.value = _uiState.value.copy(error = "No playable source found", isBuffering = false)
+            _uiState.value = _uiState.value.copy(isLocal = false, error = "No playable source found", isBuffering = false)
             return
         }
 
@@ -396,9 +516,32 @@ class PlayerViewModel @Inject constructor(
             null
         }
 
-        val title = info?.title ?: localFile?.title ?: localVideo?.title ?: "Unknown"
-        val channel = info?.channelName ?: localVideo?.channelName ?: ""
-        val thumbnail = info?.thumbnailUrl ?: localFile?.thumbnailUrl ?: localVideo?.thumbnailUrl
+        val title = if (isLocalPlayback) {
+            localFile?.title?.takeIf { it.isNotBlank() }
+                ?: localVideo?.title?.takeIf { it.isNotBlank() }
+                ?: info?.title?.takeIf { it.isNotBlank() }
+                ?: "Unknown"
+        } else {
+            info?.title?.takeIf { it.isNotBlank() }
+                ?: localFile?.title?.takeIf { it.isNotBlank() }
+                ?: localVideo?.title?.takeIf { it.isNotBlank() }
+                ?: "Unknown"
+        }
+        val channel = if (isLocalPlayback) {
+            localVideo?.channelName?.takeIf { it.isNotBlank() }
+                ?: info?.channelName?.takeIf { it.isNotBlank() }
+                ?: ""
+        } else {
+            info?.channelName?.takeIf { it.isNotBlank() }
+                ?: localVideo?.channelName?.takeIf { it.isNotBlank() }
+                ?: ""
+        }
+        val thumbnail = resolveInitialThumbnail(
+            isLocal = isLocalPlayback,
+            localDownloadThumbnail = localFile?.thumbnailUrl,
+            localVideoThumbnail = localVideo?.thumbnailUrl,
+            infoThumbnail = info?.thumbnailUrl,
+        )
 
         val lastPlayback = historyDao.getLatestPlayback(videoId)
         val startPosition = 0L
@@ -443,7 +586,8 @@ class PlayerViewModel @Inject constructor(
             historyPositionMs = savedPosition,
             videoId = videoId,
             watchCount = localVideo?.watchCount ?: 0,
-            isLocal = localFile != null,
+            isLocal = isLocalPlayback,
+            isBuffering = !isLocalPlayback,
             streamIndex = resolvedIndex,
             downloadId = localFile?.id,
             videoQuality = quality,
@@ -457,7 +601,11 @@ class PlayerViewModel @Inject constructor(
             .setArtist(channel)
 
         if (!thumbnail.isNullOrEmpty()) {
-            val artworkUri = if (thumbnail.startsWith("http") || thumbnail.startsWith("content")) {
+            val artworkUri = if (
+                thumbnail.startsWith("http", ignoreCase = true) ||
+                thumbnail.startsWith("content", ignoreCase = true) ||
+                thumbnail.startsWith("file", ignoreCase = true)
+            ) {
                 android.net.Uri.parse(thumbnail)
             } else {
                 android.net.Uri.fromFile(java.io.File(thumbnail))
@@ -486,7 +634,7 @@ class PlayerViewModel @Inject constructor(
         controller.prepare()
         controller.play()
 
-        if (localFile != null && info == null) {
+        if (shouldEnrichInBackground(isLocal = isLocalPlayback, hasInfo = info != null, isNetworkAvailable = isNetworkAvailable())) {
             enrichInBackground(videoId)
         }
     }
@@ -497,15 +645,17 @@ class PlayerViewModel @Inject constructor(
      * source even if this request finishes, hangs, or never completes.
      */
     private fun enrichInBackground(videoId: String) {
+        if (!isNetworkAvailable()) return
         enrichmentJob?.cancel()
         enrichmentJob = viewModelScope.launch {
+            if (!isNetworkAvailable()) return@launch
             val info = ensureInfo(videoId) ?: return@launch
             if (currentVideoId != videoId || _uiState.value.videoId != videoId) return@launch
             val state = _uiState.value
             _uiState.value = state.copy(
                 title = info.title.ifEmpty { state.title },
                 channelName = info.channelName.ifEmpty { state.channelName },
-                thumbnailUrl = info.thumbnailUrl ?: state.thumbnailUrl,
+                thumbnailUrl = resolveEnrichedThumbnail(state.thumbnailUrl, info.thumbnailUrl),
                 availableStreams = info.streamSources.ifEmpty { state.availableStreams },
             )
         }
@@ -720,14 +870,14 @@ class PlayerViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             positionMs = currentPos,
             streamIndex = streamIndex,
-            error = null,
-            isBuffering = true
+            error = null
         )
         currentStreamIndex = streamIndex
 
         loadMediaJob?.cancel()
         loadMediaJob = viewModelScope.launch {
-            val info = videoInfo ?: lastResultCache.get(videoId)
+            val info = videoInfo?.takeUnless { it.isOfflineFallback }
+                ?: lastResultCache.get(videoId)?.takeUnless { it.isOfflineFallback }
             val uri: String
             val audioUri: String?
             val isLocalNow: Boolean
@@ -764,6 +914,13 @@ class PlayerViewModel @Inject constructor(
 
                 matchingLocalFile = localMatch
                 isLocalNow = localMatch != null
+                if (!isLocalNow && !isNetworkAvailable()) {
+                    _uiState.value = _uiState.value.copy(
+                        isBuffering = false,
+                        error = "No internet connection. That quality is not downloaded."
+                    )
+                    return@launch
+                }
                 uri = if (localMatch != null) {
                     android.net.Uri.fromFile(java.io.File(localMatch.filePath)).toString()
                 } else {
@@ -809,7 +966,11 @@ class PlayerViewModel @Inject constructor(
                 .setArtist(channel)
 
             if (!thumbnail.isNullOrEmpty()) {
-                val artworkUri = if (thumbnail.startsWith("http") || thumbnail.startsWith("content")) {
+                val artworkUri = if (
+                    thumbnail.startsWith("http", ignoreCase = true) ||
+                    thumbnail.startsWith("content", ignoreCase = true) ||
+                    thumbnail.startsWith("file", ignoreCase = true)
+                ) {
                     android.net.Uri.parse(thumbnail)
                 } else {
                     android.net.Uri.fromFile(java.io.File(thumbnail))
@@ -835,6 +996,7 @@ class PlayerViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 videoQuality = quality,
                 isLocal = isLocalNow,
+                isBuffering = !isLocalNow,
                 downloadId = matchingLocalFile?.id
             )
 

@@ -28,6 +28,9 @@ import com.example.medianest.R
 import android.content.Context
 import android.content.ContextWrapper
 import android.app.Activity
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +81,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -139,6 +144,112 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
+private fun isNetworkAvailable(context: Context): Boolean {
+    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = cm.activeNetwork ?: return false
+    val capabilities = cm.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+}
+
+@Composable
+private fun rememberIsNetworkAvailable(): Boolean {
+    val context = LocalContext.current
+    var isAvailable by remember(context) { mutableStateOf(isNetworkAvailable(context)) }
+    DisposableEffect(context) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        if (cm == null) {
+            isAvailable = false
+            onDispose { }
+        } else {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    isAvailable = isNetworkAvailable(context)
+                }
+
+                override fun onLost(network: Network) {
+                    isAvailable = if (cm.activeNetwork == network) false else isNetworkAvailable(context)
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    isAvailable = isNetworkAvailable(context)
+                }
+            }
+            isAvailable = isNetworkAvailable(context)
+            runCatching { cm.registerDefaultNetworkCallback(callback) }
+            onDispose {
+                runCatching { cm.unregisterNetworkCallback(callback) }
+            }
+        }
+    }
+    return isAvailable
+}
+
+@Composable
+private fun PlayerThumbnailImage(
+    thumbnailUrl: String?,
+    contentDescription: String?,
+    isNetworkAvailable: Boolean,
+    modifier: Modifier = Modifier,
+    spinnerSize: androidx.compose.ui.unit.Dp = 32.dp,
+) {
+    if (thumbnailUrl.isNullOrBlank()) {
+        Box(modifier = modifier.background(MediaNestColors.ThumbnailPlaceholder))
+        return
+    }
+    val context = LocalContext.current
+    val isRemote = thumbnailUrl.startsWith("http://", ignoreCase = true) ||
+        thumbnailUrl.startsWith("https://", ignoreCase = true)
+    val imageRequest = remember(context, thumbnailUrl, isRemote, isNetworkAvailable) {
+        ImageRequest.Builder(context)
+            .data(thumbnailUrl)
+            .apply {
+                if (isRemote && !isNetworkAvailable) {
+                    networkCachePolicy(CachePolicy.DISABLED)
+                }
+            }
+            .build()
+    }
+    SubcomposeAsyncImage(
+        model = imageRequest,
+        contentDescription = contentDescription,
+        loading = {
+            if (isRemote && !isNetworkAvailable) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MediaNestColors.ThumbnailPlaceholder)
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(spinnerSize),
+                        color = MediaNestColors.Accent,
+                        strokeWidth = 3.dp
+                    )
+                }
+            }
+        },
+        error = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MediaNestColors.ThumbnailPlaceholder)
+            )
+        },
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
+}
+
 /**
  * Item representation for the Up Next queue in the player.
  */
@@ -178,6 +289,7 @@ fun PlayerScreen(
     val vmContextType by viewModel.queueContextType.collectAsStateWithLifecycle()
     val playbackHistory by viewModel.playbackHistory.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val isNetworkAvailable = rememberIsNetworkAvailable()
     val coroutineScope = rememberCoroutineScope()
     val collectionsPreferences = remember(context) { CollectionsPreferences(context.applicationContext) }
     val globalFullTitles by collectionsPreferences.fullTitles.collectAsStateWithLifecycle(
@@ -320,29 +432,10 @@ fun PlayerScreen(
                             .clip(RoundedCornerShape(20.dp)),
                         contentAlignment = Alignment.BottomCenter
                     ) {
-                        SubcomposeAsyncImage(
-                            model = state.thumbnailUrl,
+                        PlayerThumbnailImage(
+                            thumbnailUrl = state.thumbnailUrl,
                             contentDescription = state.title,
-                            loading = {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(32.dp),
-                                        color = MediaNestColors.Accent,
-                                        strokeWidth = 3.dp
-                                    )
-                                }
-                            },
-                            error = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MediaNestColors.ThumbnailPlaceholder)
-                                )
-                            },
-                            contentScale = ContentScale.Crop,
+                            isNetworkAvailable = isNetworkAvailable,
                             modifier = Modifier.fillMaxSize()
                         )
                         Surface(
@@ -850,29 +943,10 @@ fun PlayerScreen(
                                         .clip(RoundedCornerShape(20.dp)),
                                     contentAlignment = Alignment.BottomCenter
                                 ) {
-                                    SubcomposeAsyncImage(
-                                        model = state.thumbnailUrl,
+                                    PlayerThumbnailImage(
+                                        thumbnailUrl = state.thumbnailUrl,
                                         contentDescription = state.title,
-                                        loading = {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(32.dp),
-                                                    color = MediaNestColors.Accent,
-                                                    strokeWidth = 3.dp
-                                                )
-                                            }
-                                        },
-                                        error = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(MediaNestColors.ThumbnailPlaceholder)
-                                            )
-                                        },
-                                        contentScale = ContentScale.Crop,
+                                        isNetworkAvailable = isNetworkAvailable,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     Surface(
@@ -1332,7 +1406,7 @@ fun PlayerScreen(
                                                             val candidateStream = videoStreams[nextIdx]
                                                             val candRes = candidateStream.quality.takeWhile { it.isDigit() }
                                                             val isCandDownloaded = state.completedDownloadQualities.any { it.takeWhile { c -> c.isDigit() } == candRes }
-                                                            val isOnline = state.availableStreams.any { it.url.startsWith("http") }
+                                                            val isOnline = isNetworkAvailable && state.availableStreams.any { it.url.startsWith("http") }
                                                             if (isOnline || isCandDownloaded) {
                                                                 val nextStreamIndex = state.availableStreams.indexOf(candidateStream)
                                                                 if (nextStreamIndex != -1) {
@@ -1661,6 +1735,7 @@ fun PlayerScreen(
                                 index = idx,
                                 totalCount = currentQueue.size,
                                 isCurrent = isCurrent,
+                                isNetworkAvailable = isNetworkAvailable,
                                 playbackProgressFraction = progressFraction,
                                 fullTitles = fullTitlesQueue,
                                 onMoveUp = {
@@ -1850,6 +1925,7 @@ fun PlayerQueueItemRow(
     index: Int,
     totalCount: Int,
     isCurrent: Boolean,
+    isNetworkAvailable: Boolean = true,
     playbackProgressFraction: Float = 0f,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -1996,33 +2072,13 @@ fun PlayerQueueItemRow(
                         .clip(RoundedCornerShape(6.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    if (!item.thumbnailUrl.isNullOrEmpty()) {
-                        SubcomposeAsyncImage(
-                            model = item.thumbnailUrl,
-                            contentDescription = item.title,
-                            loading = {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(32.dp),
-                                        color = MediaNestColors.Accent,
-                                        strokeWidth = 3.dp
-                                    )
-                                }
-                            },
-                            error = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MediaNestColors.ThumbnailPlaceholder)
-                                )
-                            },
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    PlayerThumbnailImage(
+                        thumbnailUrl = item.thumbnailUrl,
+                        contentDescription = item.title,
+                        isNetworkAvailable = isNetworkAvailable,
+                        spinnerSize = 20.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     if (item.durationSeconds > 0L) {
                         Surface(
                             color = MediaNestColors.PlayerSurface.copy(alpha = 0.75f),
