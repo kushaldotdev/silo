@@ -164,6 +164,14 @@ The lane is not finished when the code compiles — it is finished when the chan
 local `main`, the worktree is gone, and the branch is deleted. Publication is the operator's
 separate step unless the request asks for it.
 
+**Git history hygiene at session close (linear `main`, zero leftovers):**
+
+- When a task or session finishes, **`main` must be the only local branch** (`git branch` lists
+  only `* main`) and **zero worktrees** may remain (`git worktree list` shows only this
+  checkout).
+- **One clean commit per fix explaining what it fixed** — no `Merge branch '...'` commits left in
+  local `main`. Cherry-pick, squash-per-fix, or `git rebase` onto the starting `main` commit (amending/linearizing only unpublished local commits) so every fix reads as a clear single commit.
+
 **Get the change onto `main` — staging is not landing.**
 
 `git apply --index`, `git add`, and a subagent "apply patch" step only write to the index.
