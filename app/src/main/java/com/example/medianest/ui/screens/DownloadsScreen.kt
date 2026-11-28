@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,9 +46,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -569,6 +573,7 @@ fun DownloadsScreen(
     onPlayDownload: (DownloadEntity) -> Unit,
     onVideoClick: (String) -> Unit,
     onNavigateToNotifications: () -> Unit = {},
+    reselectCount: Int = 0,
     viewModel: DownloadsViewModel = hiltViewModel(LocalContext.current as ComponentActivity),
     downloadPreferences: DownloadPreferences? = null
 ) {
@@ -605,9 +610,32 @@ fun DownloadsScreen(
     var showSortBottomSheet by remember { mutableStateOf(false) }
 
     // Segmented filtering and batch selection
-    var completedFilter by remember { mutableStateOf(CompletedMediaFilter.ALL) }
-    var isBatchMode by remember { mutableStateOf(false) }
-    var selectedBatchIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var completedFilter by rememberSaveable { mutableStateOf(CompletedMediaFilter.ALL) }
+    var isBatchMode by rememberSaveable { mutableStateOf(false) }
+    var selectedBatchIds by rememberSaveable(
+        stateSaver = listSaver(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf<Set<Long>>(emptySet()) }
+    val listState = rememberLazyListState()
+    var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(reselectCount) {
+        if (reselectCount > lastHandledReselectCount) {
+            lastHandledReselectCount = reselectCount
+            isBatchMode = false
+            selectedBatchIds = emptySet()
+            showSortBottomSheet = false
+            showMaxConcurrentDialog = false
+            showDeleteDialogFor = null
+            showBatchDeleteDialog = false
+            showRestartDialogFor = null
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
 
     // Separate Active vs Completed downloads
     val activeDownloads = remember(sortedDownloads) {
@@ -664,6 +692,7 @@ fun DownloadsScreen(
         ) {
             val currentDlList = downloads
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),

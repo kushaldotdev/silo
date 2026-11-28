@@ -37,6 +37,7 @@ import com.example.medianest.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
@@ -95,6 +96,8 @@ class HomeViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
     val uiState: StateFlow<HomeUiState> = _uiState
+    private val _urlInput = MutableStateFlow("")
+    val urlInput: StateFlow<String> = _urlInput.asStateFlow()
     private var extractionJob: Job? = null
 
     private val _showShorts = MutableStateFlow(false)
@@ -608,10 +611,21 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun setUrlInput(value: String) {
+        _urlInput.value = value
+    }
+
     fun resetState() {
         extractionJob?.cancel()
         extractionJob = null
         _uiState.value = HomeUiState.Idle
+    }
+
+    fun resetToRoot() {
+        if (_uiState.value !is HomeUiState.Idle) {
+            _urlInput.value = ""
+        }
+        resetState()
     }
 
     data class BulkFetchProgress(

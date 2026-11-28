@@ -46,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hierarchy
 import com.example.medianest.ui.theme.MediaNestColors
 import com.example.medianest.ui.theme.MediaNestTheme
 
@@ -103,6 +105,8 @@ fun MediaNestBottomNavigation(
     currentRoute: String?,
     onNavigate: (route: String) -> Unit,
     modifier: Modifier = Modifier,
+    currentDestination: NavDestination? = null,
+    onReselect: (route: String) -> Unit = {},
     items: List<MediaNestNavigationItem> = MediaNestBottomNavDefaults.Destinations,
     badgeCounts: Map<String, Int> = emptyMap(),
     barHeight: Dp = 72.dp,
@@ -133,11 +137,12 @@ fun MediaNestBottomNavigation(
         ) {
             items.forEach { item ->
                 val isSelected = when {
+                    currentDestination != null -> currentDestination.hierarchy.any { it.route == item.route }
                     currentRoute == null -> false
                     currentRoute == item.route -> true
-                    // Support matching routes with query arguments (e.g. "library" vs "collections")
+                    // Support matching tab-scoped routes and query arguments
                     currentRoute.substringBefore("?").substringBefore("/") == item.route -> true
-                    item.route == "library" && currentRoute.startsWith("collections") -> true
+                    item.route == "collections" && currentRoute.startsWith("library") -> true
                     else -> false
                 }
 
@@ -148,7 +153,9 @@ fun MediaNestBottomNavigation(
                     selected = isSelected,
                     badgeCount = badge,
                     onClick = {
-                        if (!isSelected) {
+                        if (isSelected) {
+                            onReselect(item.route)
+                        } else {
                             onNavigate(item.route)
                         }
                     },

@@ -60,9 +60,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +123,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(LocalContext.current as ComponentActivity),
+    reselectCount: Int = 0,
     onVideoSelected: (String) -> Unit = {},
     onSubscribe: (sourceType: String, sourceId: String, name: String, thumbnailUrl: String?) -> Unit = { _, _, _, _ -> },
     onNavigateToNotifications: () -> Unit = {}
@@ -146,7 +149,7 @@ fun HomeScreen(
     val bulkFetchProgress by viewModel.bulkFetchProgress.collectAsStateWithLifecycle()
     val bulkDownloadConfirmation by viewModel.bulkDownloadConfirmation.collectAsStateWithLifecycle()
 
-    var urlInput by remember { mutableStateOf("") }
+    val urlInput by viewModel.urlInput.collectAsStateWithLifecycle()
     var selectedFormatFilter by remember { mutableStateOf("All") } // "All", "Videos", "Audio"
     var expandedDownloadVideoId by remember { mutableStateOf<String?>(null) }
 
@@ -177,6 +180,27 @@ fun HomeScreen(
     var watchCountTargetInitialCount by remember { mutableStateOf(0) }
 
     val listState = rememberLazyListState()
+    var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(reselectCount) {
+        if (reselectCount > lastHandledReselectCount) {
+            lastHandledReselectCount = reselectCount
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            expandedDownloadVideoId = null
+            showActionSheet = false
+            showQuickDownloadSheet = false
+            showMoveToFolderSheet = false
+            activeVideoForSheet = null
+            showClearHistoryDialog = false
+            historyItemToDelete = null
+            showWatchCountDialog = false
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
+
     val shouldLoadMore = remember {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -263,7 +287,7 @@ fun HomeScreen(
             item {
                 HeroExtractionPanel(
                     urlValue = urlInput,
-                    onUrlChange = { urlInput = it },
+                    onUrlChange = { viewModel.setUrlInput(it) },
                     onExtractClick = {
                         keyboardController?.hide()
                         focusManager.clearFocus()
@@ -275,7 +299,7 @@ fun HomeScreen(
                     onFullTitlesChange = { fullTitlesHome = it },
                     showClear = urlInput.isNotEmpty() || uiState !is HomeUiState.Idle,
                     onClearAll = {
-                        urlInput = ""
+                        viewModel.setUrlInput("")
                         viewModel.resetState()
                     }
                 )
@@ -1039,7 +1063,7 @@ fun HomeScreen(
                                         }
                                     },
                                     onReExtract = {
-                                        urlInput = item.url
+                                        viewModel.setUrlInput(item.url)
                                         keyboardController?.hide()
                                         focusManager.clearFocus()
                                         viewModel.onUrlSubmitted(item.url)

@@ -13,10 +13,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -94,26 +96,24 @@ fun LibraryScreen(
     onNavigateToStatistics: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onPlayFromList: (List<ExtractedVideoInfo>, startIndex: Int) -> Unit = { _, _ -> },
+    reselectCount: Int = 0,
     viewModel: LibraryViewModel = hiltViewModel(LocalContext.current as ComponentActivity)
 ) {
-    var selectedSubscriptionType by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedSubscriptionId by rememberSaveable { mutableStateOf<String?>(null) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
 
+    val selectedSubscriptionType = uiState.selectedSubscriptionType
+    val selectedSubscriptionId = uiState.selectedSubscriptionId
     if (selectedSubscriptionType != null && selectedSubscriptionId != null) {
         InlineSubscriptionScreen(
-            sourceType = selectedSubscriptionType!!,
-            sourceId = selectedSubscriptionId!!,
-            onBack = {
-                selectedSubscriptionType = null
-                selectedSubscriptionId = null
-            },
+            sourceType = selectedSubscriptionType,
+            sourceId = selectedSubscriptionId,
+            onBack = { viewModel.closeSubscription() },
             onVideoClick = onVideoClick,
             onPlayFromList = onPlayFromList
         )
         return
     }
-
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val favoriteVideos by viewModel.favoriteVideos.collectAsStateWithLifecycle()
     val watchedVideos by viewModel.watchedVideos.collectAsStateWithLifecycle()
@@ -210,6 +210,33 @@ fun LibraryScreen(
     var watchCountTargetTitle by remember { mutableStateOf("") }
     var watchCountTargetInitialCount by remember { mutableStateOf(0) }
     val tabScrollState = rememberScrollState()
+    val tabListState = key(uiState.currentTab) { rememberLazyListState() }
+    val tabGridState = key(uiState.currentTab) { rememberLazyGridState() }
+
+    LaunchedEffect(reselectCount) {
+        if (reselectCount > lastHandledReselectCount) {
+            lastHandledReselectCount = reselectCount
+            focusManager.clearFocus()
+            expandedDownloadVideoId = null
+            showMoveToFolderDialog = false
+            singleVideoToMove = null
+            folderToDelete = null
+            folderToRename = null
+            showCreateFolderDialog = false
+            showBatchDeleteDialog = false
+            showSortBottomSheet = false
+            showWatchCountDialog = false
+            if (uiState.viewMode == ViewMode.GRID) {
+                if (tabGridState.firstVisibleItemIndex > 0 || tabGridState.firstVisibleItemScrollOffset > 0) {
+                    tabGridState.animateScrollToItem(0)
+                }
+            } else {
+                if (tabListState.firstVisibleItemIndex > 0 || tabListState.firstVisibleItemScrollOffset > 0) {
+                    tabListState.animateScrollToItem(0)
+                }
+            }
+        }
+    }
 
     // Intercept back navigation
     BackHandler(enabled = uiState.isSelectionMode || uiState.selectedFolder != null || uiState.searchQuery.isNotEmpty()) {
@@ -470,6 +497,8 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                listState = tabListState,
+                                gridState = tabGridState,
                                 headerContent = headerContent
                             )
                         }
@@ -562,6 +591,8 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                listState = tabListState,
+                                gridState = tabGridState,
                                 headerContent = headerContent
                             )
                         }
@@ -654,6 +685,8 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                listState = tabListState,
+                                gridState = tabGridState,
                                 headerContent = headerContent
                             )
                         }
@@ -728,6 +761,8 @@ fun LibraryScreen(
                                     showWatchCountDialog = true
                                 }
                             },
+                            listState = tabListState,
+                            gridState = tabGridState,
                             headerContent = headerContent
                         )
                     }
@@ -741,9 +776,10 @@ fun LibraryScreen(
                             sortDirection = uiState.sortDirection,
                             fullTitles = fullTitles,
                             showFullTitlesToggle = false,
+                            listState = tabListState,
+                            gridState = tabGridState,
                             onSubscriptionClick = { type, id ->
-                                selectedSubscriptionType = type
-                                selectedSubscriptionId = id
+                                viewModel.openSubscription(type, id)
                                 onSubscriptionClick(type, id)
                             },
                             headerContent = headerContent
@@ -759,9 +795,10 @@ fun LibraryScreen(
                             sortDirection = uiState.sortDirection,
                             fullTitles = fullTitles,
                             showFullTitlesToggle = false,
+                            listState = tabListState,
+                            gridState = tabGridState,
                             onSubscriptionClick = { type, id ->
-                                selectedSubscriptionType = type
-                                selectedSubscriptionId = id
+                                viewModel.openSubscription(type, id)
                                 onSubscriptionClick(type, id)
                             },
                             headerContent = headerContent
@@ -2058,12 +2095,11 @@ private fun VideoListLayout(
     showContinueWatching: Boolean = false,
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
     headerContent: @Composable () -> Unit = {}
 ) {
     val onMoveToFolderClick = LocalMoveToFolder.current
-
-    val gridState = rememberLazyGridState()
-    val listState = rememberLazyListState()
 
     val continueWatchingList = remember(videos, playbackHistory, showContinueWatching) {
         if (!showContinueWatching) {
@@ -2335,11 +2371,10 @@ private fun FolderContent(
     onMarkWatched: (String) -> Unit = {},
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
     headerContent: @Composable () -> Unit = {}
 ) {
-    val gridState = rememberLazyGridState()
-    val listState = rememberLazyListState()
-
     if (onLoadMoreVideos != null) {
         val shouldLoadMore = remember {
             derivedStateOf {
@@ -2414,6 +2449,7 @@ private fun FolderContent(
         } else {
             if (viewMode == ViewMode.GRID) {
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxSize()
@@ -2446,6 +2482,7 @@ private fun FolderContent(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 12.dp),

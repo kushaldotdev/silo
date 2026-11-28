@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,7 +63,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -73,21 +74,33 @@ import com.example.medianest.ui.navigation.AppNavigation
 import com.example.medianest.ui.navigation.BottomNavItem
 import com.example.medianest.ui.navigation.NavigationRoutes
 import com.example.medianest.ui.theme.MediaNestTheme
+import com.example.medianest.ui.viewmodel.HomeViewModel
+import com.example.medianest.ui.viewmodel.LibraryViewModel
 import com.example.medianest.ui.viewmodel.PendingRestartConfirmation
 import com.example.medianest.ui.screens.PlayerQueueItem
 import com.example.medianest.ui.viewmodel.PlayerViewModel
 import kotlin.math.roundToInt
 
 private fun androidx.navigation.NavHostController.navigateToNotificationTab(targetRoute: String) {
-    val currentRoute = currentBackStackEntry?.destination?.route
-    if (currentRoute != targetRoute) {
+    val targetGraph = graph.findNode(targetRoute) as? NavGraph
+    val targetStartId = targetGraph?.findStartDestination()?.id
+    val currentId = currentBackStackEntry?.destination?.id
+    if (targetStartId != null && currentId != targetStartId) {
         navigate(targetRoute) {
-            popUpTo(graph.findStartDestination().id) {
+            popUpTo(graph.id) {
                 saveState = false
             }
             launchSingleTop = true
             restoreState = false
         }
+    }
+}
+
+private fun androidx.navigation.NavHostController.popToTabRoot(tabRoute: String) {
+    val tabGraph = graph.findNode(tabRoute) as? NavGraph ?: return
+    val startDestId = tabGraph.findStartDestination().id
+    if (currentBackStackEntry?.destination?.id != startDestId) {
+        popBackStack(startDestId, inclusive = false)
     }
 }
 
@@ -112,7 +125,14 @@ fun MainScreen() {
         val fullTitles by collectionsPrefs.fullTitles.collectAsStateWithLifecycle(initialValue = CollectionsPreferences.DEFAULT_FULL_TITLES)
         val activity = context.findActivity() ?: error("Activity not found")
         val playerViewModel: PlayerViewModel = hiltViewModel(activity)
+        val homeViewModel: HomeViewModel = hiltViewModel(activity)
+        val libraryViewModel: LibraryViewModel = hiltViewModel(activity)
         val playerUiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+
+        var homeReselectCount by remember { mutableIntStateOf(0) }
+        var collectionsReselectCount by remember { mutableIntStateOf(0) }
+        var downloadsReselectCount by remember { mutableIntStateOf(0) }
+        var settingsReselectCount by remember { mutableIntStateOf(0) }
 
         val pendingRestart by PendingRestartConfirmation.pendingRestart.collectAsStateWithLifecycle()
         val pendingNavigateToDownloads by PendingRestartConfirmation.navigateToDownloads.collectAsStateWithLifecycle()
@@ -169,7 +189,11 @@ fun MainScreen() {
                 ) {
                     AppNavigation(
                         navController = navController,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        homeReselectCount = homeReselectCount,
+                        collectionsReselectCount = collectionsReselectCount,
+                        downloadsReselectCount = downloadsReselectCount,
+                        settingsReselectCount = settingsReselectCount
                     )
 
                     AnimatedVisibility(
@@ -180,13 +204,33 @@ fun MainScreen() {
                     ) {
                         MediaNestBottomNavigation(
                             currentRoute = currentDestination?.route,
+                            currentDestination = currentDestination,
                             onNavigate = { route ->
                                 navController.navigate(route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
+                                    popUpTo(navController.graph.id) {
                                         saveState = true
                                     }
                                     launchSingleTop = true
                                     restoreState = true
+                                }
+                            },
+                            onReselect = { route ->
+                                navController.popToTabRoot(route)
+                                when (route) {
+                                    BottomNavItem.Home.route -> {
+                                        homeViewModel.resetToRoot()
+                                        homeReselectCount++
+                                    }
+                                    BottomNavItem.Collections.route -> {
+                                        libraryViewModel.resetToRoot()
+                                        collectionsReselectCount++
+                                    }
+                                    BottomNavItem.Downloads.route -> {
+                                        downloadsReselectCount++
+                                    }
+                                    BottomNavItem.Settings.route -> {
+                                        settingsReselectCount++
+                                    }
                                 }
                             }
                         )

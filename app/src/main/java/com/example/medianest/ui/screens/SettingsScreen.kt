@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +77,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: ExportImportViewModel = hiltViewModel(),
+    reselectCount: Int = 0,
     onNavigateToStatistics: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {}
 ) {
@@ -144,6 +146,23 @@ fun SettingsScreen(
 
     var showLocalDeleteDialog by remember { mutableStateOf(false) }
     var localBackupToDelete by remember { mutableStateOf<LocalBackupInfo?>(null) }
+
+    var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(reselectCount) {
+        if (reselectCount > lastHandledReselectCount) {
+            lastHandledReselectCount = reselectCount
+            focusManager.clearFocus()
+            showBrokenFilesDialog = false
+            showUnsupportedPathDialog = false
+            showExportDialog = false
+            showRepairDetailsDialog = false
+            showLocalRestoreDialog = false
+            showLocalDeleteDialog = false
+            if (scrollState.value > 0) {
+                scrollState.animateScrollTo(0)
+            }
+        }
+    }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()

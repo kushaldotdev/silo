@@ -85,7 +85,9 @@ data class LibraryUiState(
     val folderStack: List<FolderEntity> = emptyList(),
     val viewMode: ViewMode = ViewMode.GRID,
     val isSelectionMode: Boolean = false,
-    val selectedVideoIds: Set<String> = emptySet()
+    val selectedVideoIds: Set<String> = emptySet(),
+    val selectedSubscriptionType: String? = null,
+    val selectedSubscriptionId: String? = null
 )
 
 data class FolderStats(
@@ -531,7 +533,40 @@ class LibraryViewModel @Inject constructor(
             selectedFolder = null,
             folderStack = emptyList(),
             isSelectionMode = false,
-            selectedVideoIds = emptySet()
+            selectedVideoIds = emptySet(),
+            selectedSubscriptionType = null,
+            selectedSubscriptionId = null
+        )
+    }
+
+    fun openSubscription(sourceType: String, sourceId: String) {
+        _uiState.value = _uiState.value.copy(
+            selectedSubscriptionType = sourceType,
+            selectedSubscriptionId = sourceId
+        )
+    }
+
+    fun closeSubscription() {
+        _uiState.value = _uiState.value.copy(
+            selectedSubscriptionType = null,
+            selectedSubscriptionId = null
+        )
+    }
+
+    fun resetToRoot() {
+        _searchQuery.value = ""
+        _historyLimit.value = 10
+        _favoritesLimit.value = 10
+        _folderVideosLimit.value = 10
+        _watchedLimit.value = 10
+        _uiState.value = _uiState.value.copy(
+            searchQuery = "",
+            selectedFolder = null,
+            folderStack = emptyList(),
+            isSelectionMode = false,
+            selectedVideoIds = emptySet(),
+            selectedSubscriptionType = null,
+            selectedSubscriptionId = null
         )
     }
 
