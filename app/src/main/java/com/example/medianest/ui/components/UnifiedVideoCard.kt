@@ -169,6 +169,7 @@ fun UnifiedVideoCard(
     onRemoveFromFolder: () -> Unit = {},
     onDownloadClick: () -> Unit = {},
     onMarkWatched: () -> Unit = {},
+    onCopyLink: (() -> Unit)? = null,
     onSelectionToggle: () -> Unit = {},
     downloadMenuContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -438,6 +439,7 @@ fun UnifiedVideoCard(
             onMarkWatched = onMarkWatched,
             onFavoriteToggle = onFavoriteToggle,
             onRemoveFromFolder = onRemoveFromFolder,
+            onCopyLink = onCopyLink,
             onDismiss = { showActionSheet = false }
         )
     }
@@ -469,6 +471,7 @@ fun UnifiedVideoRow(
     onRemoveFromFolder: () -> Unit = {},
     onDownloadClick: () -> Unit = {},
     onMarkWatched: () -> Unit = {},
+    onCopyLink: (() -> Unit)? = null,
     onSelectionToggle: () -> Unit = {},
     downloadMenuContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -749,6 +752,7 @@ fun UnifiedVideoRow(
             onMarkWatched = onMarkWatched,
             onFavoriteToggle = onFavoriteToggle,
             onRemoveFromFolder = onRemoveFromFolder,
+            onCopyLink = onCopyLink,
             onDismiss = { showActionSheet = false }
         )
     }
@@ -770,9 +774,10 @@ private fun UnifiedVideoActionSheet(
     onMarkWatched: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onRemoveFromFolder: () -> Unit,
+    onCopyLink: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    val actions = remember(isFavorite, watchCount, showMarkWatchedButton) {
+    val actions = remember(isFavorite, watchCount, showMarkWatchedButton, onCopyLink != null) {
         buildList {
             add(
                 VideoActionItem(
@@ -795,6 +800,15 @@ private fun UnifiedVideoActionSheet(
                     iconRes = R.drawable.ic_mn_download
                 )
             )
+            if (onCopyLink != null) {
+                add(
+                    VideoActionItem(
+                        id = "copy_link",
+                        label = "Copy link",
+                        iconRes = R.drawable.ic_mn_copy
+                    )
+                )
+            }
             if (showMarkWatchedButton) {
                 add(
                     VideoActionItem(
@@ -836,6 +850,7 @@ private fun UnifiedVideoActionSheet(
                 "play" -> onPlay()
                 "folder" -> onMoveToFolder()
                 "download" -> onDownloadClick()
+                "copy_link" -> onCopyLink?.invoke()
                 "watched" -> onMarkWatched()
                 "favorite" -> onFavoriteToggle()
                 "delete" -> onRemoveFromFolder()

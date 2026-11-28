@@ -1,10 +1,66 @@
 package com.example.medianest.ui.utils
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object UiUtils {
+    fun videoUrl(videoId: String): String {
+        val trimmed = videoId.trim()
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return trimmed
+        }
+        return "https://www.youtube.com/watch?v=$trimmed"
+    }
+
+    fun playlistUrl(playlistId: String): String {
+        val trimmed = playlistId.trim()
+        val cleanId = if (trimmed.contains("list=")) {
+            trimmed.substringAfter("list=").substringBefore("&")
+        } else {
+            trimmed
+        }
+        return "https://www.youtube.com/playlist?list=$cleanId"
+    }
+
+    fun channelUrl(sourceIdOrUrl: String): String {
+        val trimmed = sourceIdOrUrl.trim()
+        val withoutVideos = trimmed
+            .replace(Regex("/videos(?:[/?#].*)?$", RegexOption.IGNORE_CASE), "")
+            .trimEnd('/')
+        if (withoutVideos.startsWith("http://") || withoutVideos.startsWith("https://")) {
+            return withoutVideos
+        }
+        if (withoutVideos.startsWith("www.youtube.com/") || withoutVideos.startsWith("youtube.com/")) {
+            return "https://$withoutVideos"
+        }
+        val normalized = withoutVideos.trimStart('/')
+        return when {
+            normalized.startsWith("@") -> "https://www.youtube.com/$normalized"
+            normalized.startsWith("UC") -> "https://www.youtube.com/channel/$normalized"
+            else -> {
+                val cleanId = normalized.removePrefix("channel/").removePrefix("c/")
+                "https://www.youtube.com/channel/$cleanId"
+            }
+        }
+    }
+
+    fun copyLink(context: Context, url: String, label: String = "YouTube Link"): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return false
+            val clip = ClipData.newPlainText(label, url)
+            clipboardManager.setPrimaryClip(clip)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     fun formatDuration(seconds: Long): String {
         if (seconds <= 0L) return "0s"
         val totalMins = seconds / 60

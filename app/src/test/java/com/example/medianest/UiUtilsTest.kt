@@ -68,4 +68,70 @@ class UiUtilsTest {
         assertEquals("4m 26s", UiUtils.formatDuration(266))
         assertEquals("58m 2s", UiUtils.formatDuration(3482))
     }
+
+    @Test
+    fun testVideoUrl_normalizesIdsAndUrls() {
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", UiUtils.videoUrl("dQw4w9WgXcQ"))
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", UiUtils.videoUrl("  dQw4w9WgXcQ  "))
+        assertEquals(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            UiUtils.videoUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        )
+    }
+
+    @Test
+    fun testPlaylistUrl_normalizesIdsAndUrls() {
+        assertEquals(
+            "https://www.youtube.com/playlist?list=PL1234567890",
+            UiUtils.playlistUrl("PL1234567890")
+        )
+        assertEquals(
+            "https://www.youtube.com/playlist?list=PL1234567890",
+            UiUtils.playlistUrl("  PL1234567890  ")
+        )
+        assertEquals(
+            "https://www.youtube.com/playlist?list=PL1234567890",
+            UiUtils.playlistUrl("https://www.youtube.com/playlist?list=PL1234567890&si=abc")
+        )
+        assertEquals(
+            "https://www.youtube.com/playlist?list=PL1234567890",
+            UiUtils.playlistUrl("list=PL1234567890")
+        )
+    }
+
+    @Test
+    fun testChannelUrl_normalizesHandlesIdsAndStripsVideosSuffix() {
+        assertEquals(
+            "https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw",
+            UiUtils.channelUrl("UC_x5XG1OV2P6uZZ5FSM9Ttw")
+        )
+        assertEquals(
+            "https://www.youtube.com/@mkbhd",
+            UiUtils.channelUrl("@mkbhd")
+        )
+        assertEquals(
+            "https://www.youtube.com/@mkbhd",
+            UiUtils.channelUrl("  @mkbhd/videos  ")
+        )
+        assertEquals(
+            "https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw",
+            UiUtils.channelUrl("https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw/videos")
+        )
+        assertEquals(
+            "https://www.youtube.com/@mkbhd",
+            UiUtils.channelUrl("https://www.youtube.com/@mkbhd/videos/")
+        )
+        assertEquals(
+            "https://www.youtube.com/@mkbhd",
+            UiUtils.channelUrl("https://www.youtube.com/@mkbhd/videos?view=0")
+        )
+        assertEquals(
+            "https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw",
+            UiUtils.channelUrl("channel/UC_x5XG1OV2P6uZZ5FSM9Ttw")
+        )
+        assertEquals(
+            "https://www.youtube.com/channel/custom_id",
+            UiUtils.channelUrl("custom_id")
+        )
+    }
 }

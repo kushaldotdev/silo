@@ -145,6 +145,12 @@ fun LibraryScreen(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = context as ComponentActivity
+    val copyVideoLink: (String) -> Unit = { videoId ->
+        val copied = UiUtils.copyLink(context, UiUtils.videoUrl(videoId))
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(if (copied) "Link copied to clipboard" else "Failed to copy link")
+        }
+    }
     val collectionsPreferences = remember(context) { CollectionsPreferences(context.applicationContext) }
     val fullTitlesListKey = when (uiState.currentTab) {
         LibraryTab.HISTORY -> CollectionsPreferences.LIST_HISTORY
@@ -497,6 +503,7 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                onCopyLink = copyVideoLink,
                                 listState = tabListState,
                                 gridState = tabGridState,
                                 headerContent = headerContent
@@ -591,6 +598,7 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                onCopyLink = copyVideoLink,
                                 listState = tabListState,
                                 gridState = tabGridState,
                                 headerContent = headerContent
@@ -685,6 +693,7 @@ fun LibraryScreen(
                                     }
                                 },
                                 fullTitles = fullTitles,
+                                onCopyLink = copyVideoLink,
                                 listState = tabListState,
                                 gridState = tabGridState,
                                 headerContent = headerContent
@@ -752,6 +761,7 @@ fun LibraryScreen(
                                 coroutineScope.launch { snackbarHostState.showSnackbar("Audio extraction queued") }
                             },
                             onLoadMoreVideos = viewModel::loadMoreFolderVideos,
+                            onCopyLink = copyVideoLink,
                             onMarkWatched = { videoId ->
                                 val video = folderVideos?.find { it.id == videoId }
                                 if (video != null) {
@@ -2092,6 +2102,7 @@ private fun VideoListLayout(
     onExtractAudio: (DownloadEntity) -> Unit,
     onLoadMore: (() -> Unit)? = null,
     onMarkWatched: (String) -> Unit = {},
+    onCopyLink: ((String) -> Unit)? = null,
     showContinueWatching: Boolean = false,
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
@@ -2220,6 +2231,7 @@ private fun VideoListLayout(
                     onMoveToFolder = { onMoveToFolderClick(video.id) },
                     onDownloadClick = { onDownloadIconClick(video.id) },
                     onMarkWatched = { onMarkWatched(video.id) },
+                    onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
                     onSelectionToggle = { onToggleSelection(video.id) },
                     downloadMenuContent = {
                         QuickDownloadMenu(
@@ -2310,6 +2322,7 @@ private fun VideoListLayout(
                     onMoveToFolder = { onMoveToFolderClick(video.id) },
                     onDownloadClick = { onDownloadIconClick(video.id) },
                     onMarkWatched = { onMarkWatched(video.id) },
+                    onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
                     onSelectionToggle = { onToggleSelection(video.id) },
                     downloadMenuContent = {
                         QuickDownloadMenu(
@@ -2369,6 +2382,7 @@ private fun FolderContent(
     onExtractAudio: (DownloadEntity) -> Unit,
     onLoadMoreVideos: (() -> Unit)? = null,
     onMarkWatched: (String) -> Unit = {},
+    onCopyLink: ((String) -> Unit)? = null,
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
     listState: LazyListState = rememberLazyListState(),
@@ -2646,6 +2660,7 @@ private fun FolderContent(
                                 onRemoveFromFolder = { selectedFolder?.let { onRemoveFromFolder(video.id, it.id) } },
                                 onDownloadClick = { onDownloadIconClick(video.id) },
                                 onMarkWatched = { onMarkWatched(video.id) },
+                                onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
                                 onSelectionToggle = { onToggleSelection(video.id) },
                                 downloadMenuContent = {
                                     QuickDownloadMenu(
@@ -2763,6 +2778,7 @@ private fun FolderContent(
                                 onRemoveFromFolder = { selectedFolder?.let { onRemoveFromFolder(video.id, it.id) } },
                                 onDownloadClick = { onDownloadIconClick(video.id) },
                                 onMarkWatched = { onMarkWatched(video.id) },
+                                onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
                                 onSelectionToggle = { onToggleSelection(video.id) },
                                 downloadMenuContent = {
                                     QuickDownloadMenu(

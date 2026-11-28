@@ -129,6 +129,12 @@ fun InlineSubscriptionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val copyUrlWithFeedback: (String) -> Unit = { urlToCopy ->
+        val copied = UiUtils.copyLink(context, urlToCopy)
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(if (copied) "Link copied to clipboard" else "Failed to copy link")
+        }
+    }
     val listKey = if (sourceType.equals("playlist", ignoreCase = true)) {
         CollectionsPreferences.LIST_PLAYLISTS
     } else {
@@ -330,7 +336,10 @@ fun InlineSubscriptionScreen(
                                     viewModel.setBulkQualityDialogVisible(true)
                                 },
                                 showShorts = showShorts,
-                                onToggleShorts = { viewModel.toggleShorts(it) }
+                                onToggleShorts = { viewModel.toggleShorts(it) },
+                                onCopyLink = {
+                                    copyUrlWithFeedback(UiUtils.playlistUrl(state.playlist.playlistId))
+                                }
                             )
                         },
                         sortContent = {
@@ -402,7 +411,8 @@ fun InlineSubscriptionScreen(
                         onDismissDownloadMenu = { expandedDownloadVideoId = null },
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
-                        onExtractAudio = { entity -> viewModel.extractAudio(entity) }
+                        onExtractAudio = { entity -> viewModel.extractAudio(entity) },
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
                     )
 
                     if (showSortSheet) {
@@ -515,7 +525,12 @@ fun InlineSubscriptionScreen(
                                     viewModel.setBulkQualityDialogVisible(true)
                                 },
                                 showShorts = showShorts,
-                                onToggleShorts = { viewModel.toggleShorts(it) }
+                                onToggleShorts = { viewModel.toggleShorts(it) },
+                                onCopyLink = {
+                                    copyUrlWithFeedback(
+                                        UiUtils.channelUrl(state.channel.url.ifBlank { state.channel.channelId })
+                                    )
+                                }
                             )
                         },
                         sortContent = {
@@ -587,7 +602,8 @@ fun InlineSubscriptionScreen(
                         onDismissDownloadMenu = { expandedDownloadVideoId = null },
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
-                        onExtractAudio = { entity -> viewModel.extractAudio(entity) }
+                        onExtractAudio = { entity -> viewModel.extractAudio(entity) },
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
                     )
 
                     if (showSortSheet) {
@@ -668,7 +684,8 @@ fun InlineSubscriptionScreen(
                         onDismissDownloadMenu = { expandedDownloadVideoId = null },
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
-                        onExtractAudio = { entity -> viewModel.extractAudio(entity) }
+                        onExtractAudio = { entity -> viewModel.extractAudio(entity) },
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
                     )
                 }
             }
@@ -912,6 +929,7 @@ private fun ExtractedVideoListContent(
     onEnqueueDownload: (ExtractedVideoInfo, com.example.medianest.data.model.StreamSource) -> Unit,
     onDeleteDownload: (com.example.medianest.data.local.entity.DownloadEntity) -> Unit,
     onExtractAudio: (com.example.medianest.data.local.entity.DownloadEntity) -> Unit,
+    onCopyLink: (ExtractedVideoInfo) -> Unit = {},
     fullTitles: Boolean = LocalFullTitles.current
 ) {
     if (viewMode == ViewMode.GRID) {
@@ -1003,6 +1021,7 @@ private fun ExtractedVideoListContent(
                         onMoveToFolder = { onMoveToFolder(video) },
                         onDownloadClick = { onDownloadClick(video.videoId) },
                         onMarkWatched = { onMarkWatched(video) },
+                        onCopyLink = { onCopyLink(video) },
                         downloadMenuContent = {
                             QuickDownloadMenu(
                                 isExpanded = expandedDownloadVideoId == video.videoId,
@@ -1123,6 +1142,7 @@ private fun ExtractedVideoListContent(
                         onMoveToFolder = { onMoveToFolder(video) },
                         onDownloadClick = { onDownloadClick(video.videoId) },
                         onMarkWatched = { onMarkWatched(video) },
+                        onCopyLink = { onCopyLink(video) },
                         downloadMenuContent = {
                             QuickDownloadMenu(
                                 isExpanded = expandedDownloadVideoId == video.videoId,
@@ -1168,6 +1188,7 @@ fun PlaylistHeader(
     showShorts: Boolean,
     onToggleShorts: (Boolean) -> Unit,
     hasMore: Boolean = false,
+    onCopyLink: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier.fillMaxWidth()) {
@@ -1181,16 +1202,34 @@ fun PlaylistHeader(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
-            Text(
-                text = "Playlist",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Playlist",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = playlist.name,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                IconButton(
+                    onClick = onCopyLink,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_copy),
+                        contentDescription = "Copy link",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(2.dp))
             val videoCountText = if (hasMore) {
                 if (playlist.videoCount > playlist.videos.size) {
@@ -1295,6 +1334,7 @@ fun ChannelHeader(
     showShorts: Boolean,
     onToggleShorts: (Boolean) -> Unit,
     hasMore: Boolean = false,
+    onCopyLink: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier.fillMaxWidth()) {
@@ -1344,6 +1384,17 @@ fun ChannelHeader(
                         text = videoCountText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onCopyLink,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_copy),
+                        contentDescription = "Copy link",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

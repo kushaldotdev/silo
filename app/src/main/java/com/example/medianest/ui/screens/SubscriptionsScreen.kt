@@ -68,6 +68,7 @@ import com.example.medianest.ui.components.FullTitlesToggle
 import com.example.medianest.ui.components.LoadingState
 import com.example.medianest.ui.components.LocalFullTitles
 import com.example.medianest.ui.components.MediaNestSnackbarHost
+import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.SortCategory
 import com.example.medianest.ui.viewmodel.SortDirection
 import com.example.medianest.ui.viewmodel.SubscriptionsViewModel
@@ -95,6 +96,17 @@ fun SubscriptionsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val copySubscriptionLink: (SubscriptionEntity) -> Unit = { sub ->
+        val linkUrl = if (sub.sourceType.equals("playlist", ignoreCase = true)) {
+            UiUtils.playlistUrl(sub.sourceId)
+        } else {
+            UiUtils.channelUrl(sub.sourceId)
+        }
+        val copied = UiUtils.copyLink(context, linkUrl)
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(if (copied) "Link copied to clipboard" else "Failed to copy link")
+        }
+    }
     val activity = context as ComponentActivity
     val prefs = remember(context, subscriptionsPreferences) {
         subscriptionsPreferences ?: SubscriptionsPreferences(context.applicationContext)
@@ -238,6 +250,7 @@ fun SubscriptionsScreen(
                             }
                         },
                         onUnsubscribe = { pendingUnsubscribe = sub },
+                        onCopyLink = { copySubscriptionLink(sub) },
                         onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
                         fullTitles = effectiveFullTitles
                     )
@@ -285,6 +298,7 @@ fun SubscriptionsScreen(
                             }
                         },
                         onUnsubscribe = { pendingUnsubscribe = sub },
+                        onCopyLink = { copySubscriptionLink(sub) },
                         onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
                         fullTitles = effectiveFullTitles
                     )
@@ -366,6 +380,7 @@ private fun SubscriptionCard(
     subscription: SubscriptionEntity,
     onAutoDownloadChange: (Boolean, Boolean) -> Unit,
     onUnsubscribe: () -> Unit,
+    onCopyLink: () -> Unit = {},
     onClick: () -> Unit,
     fullTitles: Boolean = LocalFullTitles.current
 ) {
@@ -447,12 +462,32 @@ private fun SubscriptionCard(
                         )
                     }
                 }
-                IconButton(onClick = onUnsubscribe) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_trash),
-                        contentDescription = if (subscription.sourceType == "playlist") "Delete playlist" else "Unsubscribe",
-                        tint = MediaNestColors.Destructive
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = onCopyLink,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_copy),
+                            contentDescription = "Copy link",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onUnsubscribe,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_trash),
+                            contentDescription = if (subscription.sourceType == "playlist") "Delete playlist" else "Unsubscribe",
+                            tint = MediaNestColors.Destructive,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

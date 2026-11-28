@@ -1,6 +1,5 @@
 package com.example.medianest.ui.screens
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.Formatter
@@ -159,6 +158,12 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = context as ComponentActivity
+    val copyUrlWithFeedback: (String) -> Unit = { url ->
+        val copied = UiUtils.copyLink(context, url)
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(if (copied) "Link copied to clipboard" else "Failed to copy link")
+        }
+    }
     val collectionsPreferences = remember(context) { CollectionsPreferences(context.applicationContext) }
     val globalFullTitles by collectionsPreferences.fullTitles.collectAsStateWithLifecycle(
         initialValue = CollectionsPreferences.DEFAULT_FULL_TITLES
@@ -432,6 +437,9 @@ fun HomeScreen(
                                         watchCountTargetInitialCount = currentCount
                                         showWatchCountDialog = true
                                     },
+                                    onCopyLink = {
+                                        copyUrlWithFeedback(UiUtils.videoUrl(state.video.videoId))
+                                    },
                                     downloadMenuContent = {
                                         QuickDownloadMenu(
                                             isExpanded = expandedDownloadVideoId == state.video.videoId,
@@ -493,6 +501,9 @@ fun HomeScreen(
                                         watchCountTargetInitialCount = currentCount
                                         showWatchCountDialog = true
                                     },
+                                    onCopyLink = {
+                                        copyUrlWithFeedback(UiUtils.videoUrl(state.video.videoId))
+                                    },
                                     downloadMenuContent = {
                                         QuickDownloadMenu(
                                             isExpanded = expandedDownloadVideoId == state.video.videoId,
@@ -531,6 +542,9 @@ fun HomeScreen(
                             },
                             onDownloadAll = { viewModel.setBulkQualityDialogVisible(true) },
                             onToggleShorts = { viewModel.toggleShorts(it) },
+                            onCopyLink = {
+                                copyUrlWithFeedback(UiUtils.playlistUrl(state.playlist.playlistId))
+                            },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
@@ -607,6 +621,9 @@ fun HomeScreen(
                                                 watchCountTargetTitle = video.title
                                                 watchCountTargetInitialCount = currentCount
                                                 showWatchCountDialog = true
+                                            },
+                                            onCopyLink = {
+                                                copyUrlWithFeedback(UiUtils.videoUrl(video.videoId))
                                             },
                                             downloadMenuContent = {
                                                 QuickDownloadMenu(
@@ -686,6 +703,9 @@ fun HomeScreen(
                                         watchCountTargetInitialCount = currentCount
                                         showWatchCountDialog = true
                                     },
+                                    onCopyLink = {
+                                        copyUrlWithFeedback(UiUtils.videoUrl(video.videoId))
+                                    },
                                     downloadMenuContent = {
                                         QuickDownloadMenu(
                                             isExpanded = expandedDownloadVideoId == video.videoId,
@@ -760,6 +780,11 @@ fun HomeScreen(
                             },
                             onDownloadAll = { viewModel.setBulkQualityDialogVisible(true) },
                             onToggleShorts = { viewModel.toggleShorts(it) },
+                            onCopyLink = {
+                                copyUrlWithFeedback(
+                                    UiUtils.channelUrl(state.channel.url.ifBlank { state.channel.channelId })
+                                )
+                            },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
@@ -836,6 +861,9 @@ fun HomeScreen(
                                                 watchCountTargetTitle = video.title
                                                 watchCountTargetInitialCount = currentCount
                                                 showWatchCountDialog = true
+                                            },
+                                            onCopyLink = {
+                                                copyUrlWithFeedback(UiUtils.videoUrl(video.videoId))
                                             },
                                             downloadMenuContent = {
                                                 QuickDownloadMenu(
@@ -914,6 +942,9 @@ fun HomeScreen(
                                         watchCountTargetTitle = video.title
                                         watchCountTargetInitialCount = currentCount
                                         showWatchCountDialog = true
+                                    },
+                                    onCopyLink = {
+                                        copyUrlWithFeedback(UiUtils.videoUrl(video.videoId))
                                     },
                                     downloadMenuContent = {
                                         QuickDownloadMenu(
@@ -1053,14 +1084,7 @@ fun HomeScreen(
                                     item = item,
                                     fullTitles = fullTitlesHome,
                                     onClick = {
-                                        try {
-                                            val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            val clip = ClipData.newPlainText("YouTube Link", item.url)
-                                            clipboardManager.setPrimaryClip(clip)
-                                            coroutineScope.launch { snackbarHostState.showSnackbar("Link copied to clipboard") }
-                                        } catch (e: Exception) {
-                                            coroutineScope.launch { snackbarHostState.showSnackbar("Failed to copy link") }
-                                        }
+                                        copyUrlWithFeedback(item.url)
                                     },
                                     onReExtract = {
                                         viewModel.setUrlInput(item.url)
@@ -1144,6 +1168,10 @@ fun HomeScreen(
                     coroutineScope.launch {
                         snackbarHostState.showSnackbar(if (nextFav) "Added to favorites" else "Removed from favorites")
                     }
+                },
+                onCopyLink = {
+                    showActionSheet = false
+                    copyUrlWithFeedback(UiUtils.videoUrl(targetVideo.videoId))
                 }
             )
         }
@@ -2158,6 +2186,7 @@ fun PlaylistResultHeader(
     onToggleShorts: (Boolean) -> Unit,
     hasMore: Boolean = false,
     description: String? = null,
+    onCopyLink: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -2178,15 +2207,33 @@ fun PlaylistResultHeader(
                 Spacer(Modifier.height(12.dp))
             }
 
-            Text(
-                text = "PLAYLIST",
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = playlist.name,
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "PLAYLIST",
+                        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = playlist.name,
+                        style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                    )
+                }
+                IconButton(
+                    onClick = onCopyLink,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_copy),
+                        contentDescription = "Copy link",
+                        tint = MediaNestColors.TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(2.dp))
             val videoCountText = if (hasMore) {
                 if (playlist.videoCount > playlist.videos.size) {
@@ -2292,6 +2339,7 @@ fun ChannelResultHeader(
     onDownloadAll: () -> Unit,
     onToggleShorts: (Boolean) -> Unit,
     hasMore: Boolean = false,
+    onCopyLink: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -2347,6 +2395,18 @@ fun ChannelResultHeader(
                     Text(
                         text = videoCountText,
                         style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary)
+                    )
+                }
+
+                IconButton(
+                    onClick = onCopyLink,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_copy),
+                        contentDescription = "Copy link",
+                        tint = MediaNestColors.TextSecondary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -2776,7 +2836,8 @@ fun VideoActionBottomSheetContent(
     onDownload: () -> Unit,
     onMoveToFolder: () -> Unit,
     onMarkWatched: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onCopyLink: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -2825,6 +2886,7 @@ fun VideoActionBottomSheetContent(
         ActionRowItem(iconRes = R.drawable.ic_mn_play, title = "Play Video", onClick = onPlay)
         ActionRowItem(iconRes = R.drawable.ic_mn_download, title = "Download / Formats", onClick = onDownload)
         ActionRowItem(iconRes = R.drawable.ic_mn_folder, title = "Move to Folder", onClick = onMoveToFolder)
+        ActionRowItem(iconRes = R.drawable.ic_mn_copy, title = "Copy link", onClick = onCopyLink)
         ActionRowItem(iconRes = R.drawable.ic_mn_eye, title = "Set as watched", onClick = onMarkWatched)
         ActionRowItem(
             iconRes = if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart,

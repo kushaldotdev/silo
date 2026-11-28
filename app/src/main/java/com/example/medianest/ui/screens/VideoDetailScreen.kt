@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -685,7 +686,7 @@ fun VideoDetailScreen(
                         }
                     }
 
-                    // Action Buttons (YouTube & Set Watched)
+                    // Action Buttons (YouTube, Copy Link & Set Watched)
                     item {
                         Spacer(Modifier.height(14.dp))
                         Row(
@@ -695,7 +696,7 @@ fun VideoDetailScreen(
                             Button(
                                 onClick = {
                                     try {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${videoInfo.videoId}"))
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(UiUtils.videoUrl(videoInfo.videoId)))
                                         context.startActivity(intent)
                                     } catch (e: Exception) {
                                         coroutineScope.launch {
@@ -708,6 +709,7 @@ fun VideoDetailScreen(
                                     contentColor = MediaNestColors.TextPrimary
                                 ),
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
@@ -718,13 +720,54 @@ fun VideoDetailScreen(
                                         painter = painterResource(R.drawable.ic_mn_youtube),
                                         contentDescription = "YouTube Logo",
                                         tint = MediaNestColors.TextPrimary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = "YouTube",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MediaNestColors.TextPrimary
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MediaNestColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    val copied = UiUtils.copyLink(context, UiUtils.videoUrl(videoInfo.videoId))
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            if (copied) "Link copied to clipboard" else "Failed to copy link"
+                                        )
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MediaNestColors.Raised,
+                                    contentColor = MediaNestColors.TextPrimary
+                                ),
+                                border = BorderStroke(1.dp, MediaNestColors.Border),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_copy),
+                                        contentDescription = "Copy Link",
+                                        tint = MediaNestColors.Accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Copy Link",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MediaNestColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -739,6 +782,7 @@ fun VideoDetailScreen(
                                 ),
                                 border = BorderStroke(1.dp, MediaNestColors.Border),
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
@@ -749,13 +793,15 @@ fun VideoDetailScreen(
                                         painter = painterResource(R.drawable.ic_mn_eye),
                                         contentDescription = "Set as Watched",
                                         tint = MediaNestColors.Accent,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = "Set Watched",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MediaNestColors.TextPrimary
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MediaNestColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

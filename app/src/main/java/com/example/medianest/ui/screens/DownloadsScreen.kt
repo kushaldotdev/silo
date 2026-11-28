@@ -40,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -89,6 +90,7 @@ import com.example.medianest.ui.components.MediaNestChip
 import com.example.medianest.ui.components.MediaNestFilterRow
 import com.example.medianest.ui.components.MediaNestIconButton
 import com.example.medianest.ui.components.MediaNestIconButtonSize
+import com.example.medianest.ui.components.MediaNestSnackbarHost
 import com.example.medianest.ui.components.MediaNestSortBottomSheet
 import com.example.medianest.ui.components.MediaNestSortOption
 import com.example.medianest.ui.components.MediaNestTopAppBar
@@ -581,6 +583,14 @@ fun DownloadsScreen(
     val activity = context as ComponentActivity
     val prefs = downloadPreferences ?: remember(context) { DownloadPreferences(context) }
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val copyDownloadLink: (DownloadEntity) -> Unit = { dl ->
+        val linkUrl = dl.videoUrl?.takeIf { it.isNotBlank() } ?: UiUtils.videoUrl(dl.videoId)
+        val copied = UiUtils.copyLink(context, linkUrl)
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(if (copied) "Link copied to clipboard" else "Failed to copy link")
+        }
+    }
     val sortMode by prefs.sortMode.collectAsStateWithLifecycle(initialValue = DownloadPreferences.DEFAULT_SORT_MODE)
     val defaultResolution by prefs.defaultResolution.collectAsStateWithLifecycle(initialValue = DownloadPreferences.DEFAULT_RESOLUTION)
     val collectionsPreferences = remember(context) { CollectionsPreferences(context) }
@@ -670,11 +680,12 @@ fun DownloadsScreen(
         PendingRestartConfirmation.consumePendingRestart(request)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MediaNestColors.Background)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaNestColors.Background)
+        ) {
         MediaNestTopAppBar(
             title = "Downloads",
             subtitle = "Offline downloads & queue",
@@ -890,6 +901,7 @@ fun DownloadsScreen(
                         onVideoClick = onVideoClick,
                         onDeleteClick = { showDeleteDialogFor = it },
                         onRestartClick = { showRestartDialogFor = it },
+                        onCopyLink = copyDownloadLink,
                         viewModel = viewModel,
                         defaultResolution = defaultResolution,
                         fullTitles = fullTitles
@@ -1090,6 +1102,7 @@ fun DownloadsScreen(
                             onPlayDownload = onPlayDownload,
                             onVideoClick = onVideoClick,
                             onDeleteClick = { showDeleteDialogFor = it },
+                            onCopyLink = copyDownloadLink,
                             hasExtractedAudio = sortedDownloads.any {
                                 it.videoId == download.videoId && it.format == "audio_extracted"
                             },
@@ -1120,6 +1133,14 @@ fun DownloadsScreen(
             }
         }
     }
+        }
+
+        MediaNestSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp)
+        )
     }
 
     // -------------------------------------------------------------------------
@@ -1613,6 +1634,7 @@ private fun ActiveDownloadCard(
     onVideoClick: (String) -> Unit,
     onDeleteClick: (DownloadEntity) -> Unit,
     onRestartClick: (DownloadEntity) -> Unit,
+    onCopyLink: (DownloadEntity) -> Unit = {},
     viewModel: DownloadsViewModel,
     defaultResolution: String = DownloadPreferences.DEFAULT_RESOLUTION,
     fullTitles: Boolean = LocalFullTitles.current
@@ -1806,6 +1828,19 @@ private fun ActiveDownloadCard(
                             }
                         }
                     }
+                }
+
+                MediaNestIconButton(
+                    onClick = { onCopyLink(download) },
+                    size = MediaNestIconButtonSize.Small,
+                    tint = MediaNestColors.TextSecondary,
+                    contentDescription = "Copy link"
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_copy),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
 
@@ -2019,6 +2054,7 @@ private fun CompletedDownloadCard(
     onPlayDownload: (DownloadEntity) -> Unit,
     onVideoClick: (String) -> Unit,
     onDeleteClick: (DownloadEntity) -> Unit,
+    onCopyLink: (DownloadEntity) -> Unit = {},
     hasExtractedAudio: Boolean,
     viewModel: DownloadsViewModel,
     isBatchMode: Boolean,
@@ -2314,6 +2350,20 @@ private fun CompletedDownloadCard(
                                     )
                                 }
                             }
+                        )
+                    }
+
+                    // Copy Link Button
+                    MediaNestIconButton(
+                        onClick = { onCopyLink(download) },
+                        size = MediaNestIconButtonSize.Small,
+                        tint = MediaNestColors.TextSecondary,
+                        contentDescription = "Copy link"
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_copy),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
 
