@@ -41,6 +41,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private const val WATCH_REMAINING_THRESHOLD_MS = 120_000L
+
+/**
+ * Returns true when playback has reached the auto-mark-watched threshold:
+ * within the final 2 minutes for longer videos, and at least 80% for shorter videos.
+ */
+internal fun isWatchThresholdReached(positionMs: Long, durationMs: Long): Boolean {
+    if (durationMs <= 0L || positionMs < 0L) return false
+    val thresholdMs = maxOf(durationMs - WATCH_REMAINING_THRESHOLD_MS, (durationMs * 4L) / 5L)
+    return positionMs >= thresholdMs
+}
+
 data class PlayerUiState(
     val isPlaying: Boolean = false,
     val positionMs: Long = 0,
@@ -550,7 +562,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun checkAndMarkWatched(pos: Long, duration: Long) {
         val videoId = currentVideoId ?: return
-        if (autoMarkWatched && !countedThisSession && duration > 0 && (duration - pos) <= 60000L) {
+        if (autoMarkWatched && !countedThisSession && isWatchThresholdReached(pos, duration)) {
             countedThisSession = true
             viewModelScope.launch {
                 ensureVideoExists(videoId)

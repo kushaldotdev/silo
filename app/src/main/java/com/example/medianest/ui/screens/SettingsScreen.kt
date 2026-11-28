@@ -725,7 +725,7 @@ fun SettingsScreen(
                             }
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                "Automatically mark videos as watched when remaining playback time is ≤ 1 minute.",
+                                "Automatically mark videos as watched when ≤ 2 minutes remain (at least 80% for short videos).",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                                 color = MediaNestColors.TextSecondary
                             )
