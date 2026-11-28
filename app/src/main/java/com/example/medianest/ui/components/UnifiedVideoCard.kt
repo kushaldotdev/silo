@@ -424,54 +424,20 @@ fun UnifiedVideoCard(
     }
 
     if (showActionSheet) {
-        val actions = remember(isFavorite) {
-            listOf(
-                VideoActionItem(
-                    id = "play",
-                    label = "Play Video",
-                    iconRes = R.drawable.ic_mn_play
-                ),
-                VideoActionItem(
-                    id = "folder",
-                    label = "Add to / Move to Folder",
-                    iconRes = R.drawable.ic_mn_folder
-                ),
-                VideoActionItem(
-                    id = "download",
-                    label = "Download / Quality Options",
-                    iconRes = R.drawable.ic_mn_download
-                ),
-                VideoActionItem(
-                    id = "favorite",
-                    label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
-                    iconRes = if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart,
-                    active = isFavorite
-                ),
-                VideoActionItem(
-                    id = "delete",
-                    label = "Delete / Remove Video",
-                    iconRes = R.drawable.ic_mn_trash,
-                    destructive = true
-                )
-            )
-        }
-
-        VideoActionBottomSheet(
+        UnifiedVideoActionSheet(
             title = title,
             channelName = channelName,
             thumbnailUrl = thumbnailUrl,
             durationSeconds = durationSeconds,
-            actions = actions,
-            onAction = { actionId ->
-                showActionSheet = false
-                when (actionId) {
-                    "play" -> (onPlayClick ?: onClick).invoke()
-                    "folder" -> onMoveToFolder()
-                    "download" -> onDownloadClick()
-                    "favorite" -> onFavoriteToggle()
-                    "delete" -> onRemoveFromFolder()
-                }
-            },
+            isFavorite = isFavorite,
+            watchCount = watchCount,
+            showMarkWatchedButton = config.showMarkWatchedButton,
+            onPlay = { (onPlayClick ?: onClick).invoke() },
+            onMoveToFolder = onMoveToFolder,
+            onDownloadClick = onDownloadClick,
+            onMarkWatched = onMarkWatched,
+            onFavoriteToggle = onFavoriteToggle,
+            onRemoveFromFolder = onRemoveFromFolder,
             onDismiss = { showActionSheet = false }
         )
     }
@@ -769,29 +735,85 @@ fun UnifiedVideoRow(
     }
 
     if (showActionSheet) {
-        val actions = remember(isFavorite) {
-            listOf(
+        UnifiedVideoActionSheet(
+            title = title,
+            channelName = channelName,
+            thumbnailUrl = thumbnailUrl,
+            durationSeconds = durationSeconds,
+            isFavorite = isFavorite,
+            watchCount = watchCount,
+            showMarkWatchedButton = config.showMarkWatchedButton,
+            onPlay = { (onPlayClick ?: onClick).invoke() },
+            onMoveToFolder = onMoveToFolder,
+            onDownloadClick = onDownloadClick,
+            onMarkWatched = onMarkWatched,
+            onFavoriteToggle = onFavoriteToggle,
+            onRemoveFromFolder = onRemoveFromFolder,
+            onDismiss = { showActionSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnifiedVideoActionSheet(
+    title: String,
+    channelName: String,
+    thumbnailUrl: String?,
+    durationSeconds: Long,
+    isFavorite: Boolean,
+    watchCount: Int,
+    showMarkWatchedButton: Boolean,
+    onPlay: () -> Unit,
+    onMoveToFolder: () -> Unit,
+    onDownloadClick: () -> Unit,
+    onMarkWatched: () -> Unit,
+    onFavoriteToggle: () -> Unit,
+    onRemoveFromFolder: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val actions = remember(isFavorite, watchCount, showMarkWatchedButton) {
+        buildList {
+            add(
                 VideoActionItem(
                     id = "play",
                     label = "Play Video",
                     iconRes = R.drawable.ic_mn_play
-                ),
+                )
+            )
+            add(
                 VideoActionItem(
                     id = "folder",
                     label = "Add to / Move to Folder",
                     iconRes = R.drawable.ic_mn_folder
-                ),
+                )
+            )
+            add(
                 VideoActionItem(
                     id = "download",
                     label = "Download / Quality Options",
                     iconRes = R.drawable.ic_mn_download
-                ),
+                )
+            )
+            if (showMarkWatchedButton) {
+                add(
+                    VideoActionItem(
+                        id = "watched",
+                        label = "Set as watched",
+                        iconRes = R.drawable.ic_mn_eye,
+                        active = watchCount > 0
+                    )
+                )
+            }
+            add(
                 VideoActionItem(
                     id = "favorite",
                     label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
                     iconRes = if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart,
                     active = isFavorite
-                ),
+                )
+            )
+            add(
                 VideoActionItem(
                     id = "delete",
                     label = "Delete / Remove Video",
@@ -800,26 +822,27 @@ fun UnifiedVideoRow(
                 )
             )
         }
-
-        VideoActionBottomSheet(
-            title = title,
-            channelName = channelName,
-            thumbnailUrl = thumbnailUrl,
-            durationSeconds = durationSeconds,
-            actions = actions,
-            onAction = { actionId ->
-                showActionSheet = false
-                when (actionId) {
-                    "play" -> (onPlayClick ?: onClick).invoke()
-                    "folder" -> onMoveToFolder()
-                    "download" -> onDownloadClick()
-                    "favorite" -> onFavoriteToggle()
-                    "delete" -> onRemoveFromFolder()
-                }
-            },
-            onDismiss = { showActionSheet = false }
-        )
     }
+
+    VideoActionBottomSheet(
+        title = title,
+        channelName = channelName,
+        thumbnailUrl = thumbnailUrl,
+        durationSeconds = durationSeconds,
+        actions = actions,
+        onAction = { actionId ->
+            onDismiss()
+            when (actionId) {
+                "play" -> onPlay()
+                "folder" -> onMoveToFolder()
+                "download" -> onDownloadClick()
+                "watched" -> onMarkWatched()
+                "favorite" -> onFavoriteToggle()
+                "delete" -> onRemoveFromFolder()
+            }
+        },
+        onDismiss = onDismiss
+    )
 }
 
 @Composable

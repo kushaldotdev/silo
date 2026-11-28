@@ -2848,7 +2848,7 @@ fun VideoActionBottomSheetContent(
         ActionRowItem(iconRes = R.drawable.ic_mn_play, title = "Play Video", onClick = onPlay)
         ActionRowItem(iconRes = R.drawable.ic_mn_download, title = "Download / Formats", onClick = onDownload)
         ActionRowItem(iconRes = R.drawable.ic_mn_folder, title = "Move to Folder", onClick = onMoveToFolder)
-        ActionRowItem(iconRes = R.drawable.ic_mn_eye, title = "Mark as Watched", onClick = onMarkWatched)
+        ActionRowItem(iconRes = R.drawable.ic_mn_eye, title = "Set as watched", onClick = onMarkWatched)
         ActionRowItem(
             iconRes = if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart,
             title = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
