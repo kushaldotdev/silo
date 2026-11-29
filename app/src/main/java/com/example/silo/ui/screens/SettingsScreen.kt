@@ -64,15 +64,15 @@ import com.example.silo.ui.theme.SiloSpacing
 import com.example.silo.ui.theme.tabular
 import com.example.silo.ui.utils.UiUtils
 import com.example.silo.data.backup.BackupJobState
+import com.example.silo.data.backup.ExportImportState
+import com.example.silo.data.backup.ImportInspectionState
+import com.example.silo.data.backup.LibraryRepairUiState
+import com.example.silo.data.backup.MigrationState
 import com.example.silo.data.backup.MissingDownloadAction
+import com.example.silo.data.backup.OrphanFile
 import com.example.silo.service.BackupService
-import com.example.silo.ui.viewmodel.ExportImportState
-import com.example.silo.ui.viewmodel.LibraryRepairUiState
 import com.example.silo.ui.viewmodel.ExportImportViewModel
-import com.example.silo.ui.viewmodel.ImportInspectionState
 import com.example.silo.ui.viewmodel.LocalBackupInfo
-import com.example.silo.ui.viewmodel.MigrationState
-import com.example.silo.ui.viewmodel.OrphanFile
 import com.example.silo.updates.UpdateState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,7 +95,10 @@ fun SettingsScreen(
     val backupPreview by viewModel.backupPreview.collectAsStateWithLifecycle()
     val existingLibrary by viewModel.existingLibrary.collectAsStateWithLifecycle()
     val repairUiState by viewModel.repairUiState.collectAsStateWithLifecycle()
-    val isBackupBusy = state is ExportImportState.InProgress || backupJobState is BackupJobState.InProgress
+    val importInspection by viewModel.importInspection.collectAsStateWithLifecycle()
+    val isBackupBusy = state is ExportImportState.InProgress ||
+        backupJobState is BackupJobState.InProgress ||
+        importInspection is ImportInspectionState.Inspecting
     val context = LocalContext.current
     val applicationContext = context.applicationContext
     val downloadPreferences = remember { DownloadPreferences(applicationContext) }
@@ -1328,7 +1331,7 @@ fun SettingsScreen(
                             }
                         }
                         BackupJobState.Idle -> {
-                            if (state is ExportImportState.InProgress && (state as ExportImportState.InProgress).operation == "Checking backup file") {
+                            if (importInspection is ImportInspectionState.Inspecting) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1345,9 +1348,9 @@ fun SettingsScreen(
                                         color = SiloColors.Accent
                                     )
                                 }
-                            } else if (state is ExportImportState.Error && (state as ExportImportState.Error).message.startsWith("Inspection failed")) {
+                            } else if (importInspection is ImportInspectionState.Error) {
                                 Text(
-                                    (state as ExportImportState.Error).message,
+                                    (importInspection as ImportInspectionState.Error).message,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SiloColors.Destructive
                                 )
@@ -1537,7 +1540,7 @@ fun SettingsScreen(
                                                 showLocalRestoreDialog = true
                                             },
                                             size = SiloIconButtonSize.Small,
-                                            enabled = state !is ExportImportState.InProgress,
+                                            enabled = !isBackupBusy,
                                             contentDescription = "Restore backup"
                                         ) {
                                             Icon(
@@ -1553,7 +1556,7 @@ fun SettingsScreen(
                                                 showLocalDeleteDialog = true
                                             },
                                             size = SiloIconButtonSize.Small,
-                                            enabled = state !is ExportImportState.InProgress,
+                                            enabled = !isBackupBusy,
                                             contentDescription = "Delete backup"
                                         ) {
                                             Icon(
@@ -3096,7 +3099,6 @@ fun SettingsScreen(
         )
     }
 
-    val importInspection by viewModel.importInspection.collectAsStateWithLifecycle()
     if (importInspection is ImportInspectionState.NeedsConfirmation) {
         val confirmation = importInspection as ImportInspectionState.NeedsConfirmation
         val uri = confirmation.uri

@@ -9,11 +9,13 @@ import com.example.silo.data.local.entity.VideoEntity
 import com.example.silo.data.preferences.DownloadPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
 
 enum class MissingDownloadAction {
     REDOWNLOAD,
@@ -107,6 +109,7 @@ class LibraryRepair @Inject constructor(
             val stalePathVideos = mutableListOf<VideoEntity>()
             val videos = videoDao.getAllVideos().first()
             for (video in videos) {
+                coroutineContext.ensureActive()
                 val matchingFile = mediaFiles.entries.find { (name, _) ->
                     name.startsWith("${video.id}_")
                 }?.value
@@ -127,6 +130,7 @@ class LibraryRepair @Inject constructor(
             val stalePathDownloads = mutableListOf<DownloadEntity>()
             val downloads = downloadDao.getAllDownloads().first()
             for (download in downloads) {
+                coroutineContext.ensureActive()
                 val fileMissing = download.filePath.isEmpty() || !File(download.filePath).exists()
                 val isCompletedOrBackupMissing = download.status == DownloadStatus.COMPLETED ||
                     (download.status == DownloadStatus.FAILED && download.errorMessage == "Media file not found in backup")
@@ -279,6 +283,7 @@ class LibraryRepair @Inject constructor(
 
             if (selection.removeOrphanFiles) {
                 for (file in diagnosis.orphanFiles) {
+                    coroutineContext.ensureActive()
                     try {
                         if (file.exists() && file.delete()) {
                             orphansRemoved++
