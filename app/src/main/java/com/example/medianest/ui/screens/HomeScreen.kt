@@ -251,46 +251,7 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
-            // Continue Watching Section (horizontal LazyRow carousel of ~220dp cards)
-            val currentContinueWatching = continueWatchingVideos
-            if (!currentContinueWatching.isNullOrEmpty() && uiState is HomeUiState.Idle) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                    ) {
-                        SectionHeader(
-                            title = "Continue watching",
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(currentContinueWatching, key = { it.first.id }) { (vEntity, hEntity) ->
-                                val totalSec = vEntity.durationSeconds
-                                val posSec = hEntity.positionMillis / 1000L
-                                val progressFraction = if (totalSec > 0) (posSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f) else 0f
-                                val isAudio = vEntity.mediaType.equals("AUDIO", ignoreCase = true)
-
-                                ContinueWatchingCard(
-                                    video = vEntity,
-                                    history = hEntity,
-                                    isAudio = isAudio,
-                                    progressFraction = progressFraction,
-                                    posSec = posSec,
-                                    onClick = { onVideoSelected(vEntity.id) }
-                                )
-                            }
-                            item { EndOfListIndicator() }
-                        }
-                    }
-                }
-            }
-
-            // 3. Hero URL Extraction Panel (Offline-first, Search/Paste pill)
+            // 1. Hero URL Extraction Panel (pinned at top so it never jumps on extraction)
             item {
                 HeroExtractionPanel(
                     urlValue = urlInput,
@@ -312,7 +273,7 @@ fun HomeScreen(
                 )
             }
 
-            // 4. Format filter pills
+            // 2. Format filter pills (also stationary across Idle / Loading / Error / Results)
             item {
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     FormatFilterPills(
@@ -322,10 +283,46 @@ fun HomeScreen(
                 }
             }
 
-            // 5. Extraction Results or Loading / Error
+            // 3. Continue Watching (Idle only) or Extraction Results / Loading / Error
             when (val state = uiState) {
                 is HomeUiState.Idle -> {
-                    // Idle state: No active extraction search result to display
+                    val currentContinueWatching = continueWatchingVideos
+                    if (!currentContinueWatching.isNullOrEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                SectionHeader(
+                                    title = "Continue watching",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(currentContinueWatching, key = { it.first.id }) { (vEntity, hEntity) ->
+                                        val totalSec = vEntity.durationSeconds
+                                        val posSec = hEntity.positionMillis / 1000L
+                                        val progressFraction = if (totalSec > 0) (posSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val isAudio = vEntity.mediaType.equals("AUDIO", ignoreCase = true)
+
+                                        ContinueWatchingCard(
+                                            video = vEntity,
+                                            history = hEntity,
+                                            isAudio = isAudio,
+                                            progressFraction = progressFraction,
+                                            posSec = posSec,
+                                            onClick = { onVideoSelected(vEntity.id) }
+                                        )
+                                    }
+                                    item { EndOfListIndicator() }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 is HomeUiState.Loading -> {
