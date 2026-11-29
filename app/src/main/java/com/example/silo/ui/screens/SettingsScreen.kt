@@ -66,6 +66,7 @@ import com.example.silo.ui.utils.UiUtils
 import com.example.silo.data.backup.BackupJobState
 import com.example.silo.service.BackupService
 import com.example.silo.ui.viewmodel.ExportImportState
+import com.example.silo.ui.viewmodel.LibraryRepairUiState
 import com.example.silo.ui.viewmodel.ExportImportViewModel
 import com.example.silo.ui.viewmodel.ImportInspectionState
 import com.example.silo.ui.viewmodel.LocalBackupInfo
@@ -92,6 +93,7 @@ fun SettingsScreen(
     val exportOptions by viewModel.exportOptions.collectAsStateWithLifecycle()
     val backupPreview by viewModel.backupPreview.collectAsStateWithLifecycle()
     val existingLibrary by viewModel.existingLibrary.collectAsStateWithLifecycle()
+    val repairUiState by viewModel.repairUiState.collectAsStateWithLifecycle()
     val isBackupBusy = state is ExportImportState.InProgress || backupJobState is BackupJobState.InProgress
     val context = LocalContext.current
     val applicationContext = context.applicationContext
@@ -1598,155 +1600,194 @@ fun SettingsScreen(
                 }
             }
 
-            // Library Repair Card
+            // Library Repair Card (Step-by-Step, beginner-friendly)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
+                var showRepairHelp by remember { mutableStateOf(false) }
+                var showReviewTechnicalDetails by remember { mutableStateOf(false) }
+
+                val currentStep = when (repairUiState) {
+                    is LibraryRepairUiState.Idle, is LibraryRepairUiState.Checking, is LibraryRepairUiState.Error -> 1
+                    is LibraryRepairUiState.Review -> 2
+                    is LibraryRepairUiState.Applying, is LibraryRepairUiState.Done -> 3
+                }
+
                 Column(
                     modifier = Modifier.padding(SiloSpacing.CardPadding),
                     verticalArrangement = Arrangement.spacedBy(SiloSpacing.md)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_repair),
-                            contentDescription = null,
-                            tint = SiloColors.Accent,
-                            modifier = Modifier.size(SiloIconSize.Default)
-                        )
-                        Spacer(Modifier.width(SiloSpacing.InlineGap))
-                        Text(
-                            "Library Repair",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = SiloColors.TextPrimary
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_repair),
+                                contentDescription = null,
+                                tint = SiloColors.Accent,
+                                modifier = Modifier.size(SiloIconSize.Default)
+                            )
+                            Spacer(Modifier.width(SiloSpacing.InlineGap))
+                            Text(
+                                "Library Repair",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = SiloColors.TextPrimary
+                            )
+                        }
+                        Surface(
+                            shape = SiloShapes.Keycap,
+                            color = SiloColors.Accent.copy(alpha = 0.14f),
+                            border = BorderStroke(SiloSizes.Hairline, SiloColors.Accent.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                "Step $currentStep of 3",
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                color = SiloColors.Accent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
 
                     Text(
-                        "Scan storage directories on disk and repair broken file references. Fixes corrupted metadata paths and eliminates orphan entries.",
+                        "Videos won't play offline or files were moved? Check your library first — nothing is changed until you confirm.",
                         style = MaterialTheme.typography.bodySmall,
                         color = SiloColors.TextSecondary
                     )
 
-                    MnNoteBox(
-                        title = "Library Repair Details",
-                        variant = NoteBoxVariant.STANDARD,
-                        iconPainter = painterResource(R.drawable.ic_mn_repair)
+                    // Step indicator bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("• Scans video and audio storage directories on disk.")
-                        Spacer(Modifier.height(4.dp))
-                        Text("• If a video is on disk but has an incorrect path in the database, it fixes the path.")
-                        Spacer(Modifier.height(4.dp))
-                        Text("• If a video in the database is missing on disk, it clears its offline status.")
-                        Spacer(Modifier.height(4.dp))
-                        Text("• Any files on disk not linked to any database video or download are cleaned up as orphans. It does NOT search for or add new videos to your library.")
-                    }
-
-                    SiloButton(
-                        text = "Repair Library",
-                        onClick = { viewModel.repairLibrary() },
-                        enabled = state !is ExportImportState.InProgress,
-                        variant = SiloButtonVariant.Deep,
-                        fullWidth = true,
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_mn_repair),
-                                contentDescription = null,
-                                modifier = Modifier.size(SiloIconSize.Small)
-                            )
-                        }
-                    )
-
-                    // Repair status banner
-                    val isRepairState = remember(state) {
-                        when (val s = state) {
-                            is ExportImportState.InProgress -> s.operation == "Repairing"
-                            is ExportImportState.Success -> s.message.startsWith("Repair:")
-                            is ExportImportState.Error -> s.message.startsWith("Repair failed:")
-                            else -> false
-                        }
-                    }
-
-                    if (isRepairState) {
-                        when (val s = state) {
-                            is ExportImportState.InProgress -> {
-                                Spacer(Modifier.height(SiloSpacing.xxs))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        "Repairing library...",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = SiloColors.Accent
-                                    )
-                                    Text(
-                                        "${(s.progress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
-                                        color = SiloColors.Accent
-                                    )
-                                }
-                                Spacer(Modifier.height(SiloSpacing.xs))
-                                LinearProgressIndicator(
-                                    progress = { s.progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(SiloSpacing.sm)
-                                        .clip(SiloShapes.Keycap),
-                                    color = SiloColors.Accent,
-                                    trackColor = SiloColors.ProgressTrack
+                        listOf("1. Check", "2. Choose", "3. Done").forEachIndexed { idx, label ->
+                            val stepNum = idx + 1
+                            val isActive = currentStep == stepNum
+                            val isDone = currentStep > stepNum
+                            Surface(
+                                shape = SiloShapes.Keycap,
+                                color = when {
+                                    isActive -> SiloColors.Accent.copy(alpha = 0.18f)
+                                    isDone -> SiloColors.Success.copy(alpha = 0.14f)
+                                    else -> SiloColors.Raised
+                                },
+                                border = BorderStroke(
+                                    SiloSizes.Hairline,
+                                    when {
+                                        isActive -> SiloColors.Accent
+                                        isDone -> SiloColors.Success.copy(alpha = 0.5f)
+                                        else -> SiloColors.Border
+                                    }
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = when {
+                                        isActive -> SiloColors.Accent
+                                        isDone -> SiloColors.Success
+                                        else -> SiloColors.TextSecondary
+                                    },
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp)
                                 )
                             }
-                            is ExportImportState.Success -> {
+                        }
+                    }
+
+                    when (val rState = repairUiState) {
+                        is LibraryRepairUiState.Idle -> {
+                            SiloButton(
+                                text = "Check Library Health",
+                                onClick = {
+                                    showReviewTechnicalDetails = false
+                                    viewModel.checkLibraryHealth()
+                                },
+                                enabled = !isBackupBusy,
+                                variant = SiloButtonVariant.Deep,
+                                fullWidth = true,
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_repair),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SiloIconSize.Small)
+                                    )
+                                }
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showRepairHelp = !showRepairHelp }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "How does this work?",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SiloColors.TextSecondary
+                                )
+                                Icon(
+                                    painter = painterResource(if (showRepairHelp) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
+                                    contentDescription = null,
+                                    tint = SiloColors.TextSecondary,
+                                    modifier = Modifier.size(SiloIconSize.Small)
+                                )
+                            }
+
+                            if (showRepairHelp) {
+                                MnNoteBox(
+                                    title = "What Library Repair Checks",
+                                    variant = NoteBoxVariant.STANDARD,
+                                    iconPainter = painterResource(R.drawable.ic_mn_info)
+                                ) {
+                                    Text("1. Check: Safely scans your folders without changing anything.")
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("2. Choose: Shows any moved, missing, or leftover files so you decide what to fix.")
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("3. Done: Applies only the fixes you selected.")
+                                }
+                            }
+                        }
+
+                        is LibraryRepairUiState.Checking -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "Checking your library & storage...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SiloColors.Accent
+                                )
+                                Text(
+                                    "${(rState.progress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                    color = SiloColors.Accent
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { rState.progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(SiloSpacing.sm)
+                                    .clip(SiloShapes.Keycap),
+                                color = SiloColors.Accent,
+                                trackColor = SiloColors.ProgressTrack
+                            )
+                        }
+
+                        is LibraryRepairUiState.Review -> {
+                            val diagnosis = rState.diagnosis
+                            val selection = rState.selection
+
+                            if (!diagnosis.hasIssues) {
                                 Surface(
                                     shape = SiloShapes.Control,
                                     color = SiloColors.Raised,
                                     border = BorderStroke(SiloSizes.Hairline, SiloColors.Success.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(SiloSpacing.CardPaddingCompact)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_mn_check_circle),
-                                                contentDescription = null,
-                                                tint = SiloColors.Success,
-                                                modifier = Modifier.size(SiloIconSize.Default)
-                                            )
-                                            Spacer(Modifier.width(SiloSpacing.InlineGap))
-                                            Text(
-                                                s.message,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = SiloColors.TextPrimary,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            IconButton(
-                                                onClick = { viewModel.resetState() },
-                                                modifier = Modifier.size(SiloSizes.IconBox)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_mn_close),
-                                                    contentDescription = "Dismiss",
-                                                    tint = SiloColors.TextSecondary,
-                                                    modifier = Modifier.size(SiloIconSize.Small)
-                                                )
-                                            }
-                                        }
-                                        Spacer(Modifier.height(SiloSpacing.xs))
-                                        TextButton(
-                                            onClick = { showRepairDetailsDialog = true },
-                                            modifier = Modifier.align(Alignment.End)
-                                        ) {
-                                            Text(
-                                                "Show Details",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = SiloColors.Accent
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            is ExportImportState.Error -> {
-                                Surface(
-                                    shape = SiloShapes.Control,
-                                    color = SiloColors.Raised,
-                                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -1754,33 +1795,341 @@ fun SettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            painter = painterResource(R.drawable.ic_mn_warning),
+                                            painter = painterResource(R.drawable.ic_mn_check_circle),
                                             contentDescription = null,
-                                            tint = SiloColors.Destructive,
+                                            tint = SiloColors.Success,
                                             modifier = Modifier.size(SiloIconSize.Default)
                                         )
                                         Spacer(Modifier.width(SiloSpacing.InlineGap))
                                         Text(
-                                            s.message,
+                                            "Everything looks good! Scanned ${diagnosis.filesFound} file(s) — no broken links found.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = SiloColors.Destructive,
-                                            modifier = Modifier.weight(1f)
+                                            color = SiloColors.TextPrimary
                                         )
-                                        IconButton(
-                                            onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(SiloSizes.IconBox)
+                                    }
+                                }
+                                SiloButton(
+                                    text = "Done",
+                                    onClick = { viewModel.resetRepairFlow() },
+                                    variant = SiloButtonVariant.Secondary,
+                                    fullWidth = true
+                                )
+                            } else {
+                                Text(
+                                    "Choose what you want to fix:",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = SiloColors.TextPrimary
+                                )
+
+                                if (diagnosis.reconnectableVideos.isNotEmpty()) {
+                                    Surface(
+                                        shape = SiloShapes.Control,
+                                        color = SiloColors.Raised,
+                                        border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                viewModel.updateRepairSelection(
+                                                    selection.copy(fixMovedPaths = !selection.fixMovedPaths)
+                                                )
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_mn_close),
-                                                contentDescription = "Dismiss",
-                                                tint = SiloColors.Destructive,
-                                                modifier = Modifier.size(SiloIconSize.Small)
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    "Reconnect moved videos (${diagnosis.reconnectableVideos.size})",
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = SiloColors.TextPrimary
+                                                )
+                                                Text(
+                                                    "Found these files on your phone — relink them so they play offline again.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SiloColors.TextSecondary
+                                                )
+                                            }
+                                            SiloSwitch(
+                                                checked = selection.fixMovedPaths,
+                                                onCheckedChange = {
+                                                    viewModel.updateRepairSelection(selection.copy(fixMovedPaths = it))
+                                                },
+                                                label = "Reconnect moved videos"
                                             )
                                         }
                                     }
                                 }
+
+                                val missingCountTotal = diagnosis.missingPathVideos.size + diagnosis.missingPathDownloads.size
+                                if (missingCountTotal > 0) {
+                                    Surface(
+                                        shape = SiloShapes.Control,
+                                        color = SiloColors.Raised,
+                                        border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                viewModel.updateRepairSelection(
+                                                    selection.copy(clearMissingOffline = !selection.clearMissingOffline)
+                                                )
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    "Clear missing offline badges ($missingCountTotal)",
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = SiloColors.TextPrimary
+                                                )
+                                                Text(
+                                                    "Files are missing from storage. Clearing lets you stream or re-download them.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SiloColors.TextSecondary
+                                                )
+                                            }
+                                            SiloSwitch(
+                                                checked = selection.clearMissingOffline,
+                                                onCheckedChange = {
+                                                    viewModel.updateRepairSelection(selection.copy(clearMissingOffline = it))
+                                                },
+                                                label = "Clear missing offline badges"
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (diagnosis.orphanFiles.isNotEmpty()) {
+                                    Surface(
+                                        shape = SiloShapes.Control,
+                                        color = SiloColors.Raised,
+                                        border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                viewModel.updateRepairSelection(
+                                                    selection.copy(removeOrphanFiles = !selection.removeOrphanFiles)
+                                                )
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    "Delete leftover unlinked files (${diagnosis.orphanFiles.size})",
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = SiloColors.Destructive
+                                                )
+                                                Text(
+                                                    "Frees ${BackupService.formatBytes(diagnosis.orphanBytes)} of unused files not in your library.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SiloColors.TextSecondary
+                                                )
+                                            }
+                                            SiloSwitch(
+                                                checked = selection.removeOrphanFiles,
+                                                onCheckedChange = {
+                                                    viewModel.updateRepairSelection(selection.copy(removeOrphanFiles = it))
+                                                },
+                                                label = "Delete leftover unlinked files"
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Hidden-by-default technical details
+                                if (diagnosis.details.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { showReviewTechnicalDetails = !showReviewTechnicalDetails }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            if (showReviewTechnicalDetails) "Hide technical details" else "Show technical details",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = SiloColors.TextSecondary
+                                        )
+                                        Icon(
+                                            painter = painterResource(if (showReviewTechnicalDetails) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
+                                            contentDescription = null,
+                                            tint = SiloColors.TextSecondary,
+                                            modifier = Modifier.size(SiloIconSize.Small)
+                                        )
+                                    }
+
+                                    if (showReviewTechnicalDetails) {
+                                        Surface(
+                                            shape = SiloShapes.Control,
+                                            color = SiloColors.Raised,
+                                            border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                diagnosis.details.take(25).forEach { line ->
+                                                    if (line.isNotEmpty()) {
+                                                        Text(
+                                                            line,
+                                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                                            color = SiloColors.TextSecondary
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                val hasAnySelected = (selection.fixMovedPaths && diagnosis.reconnectableVideos.isNotEmpty()) ||
+                                    (selection.clearMissingOffline && missingCountTotal > 0) ||
+                                    (selection.removeOrphanFiles && diagnosis.orphanFiles.isNotEmpty())
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    SiloButton(
+                                        text = "Cancel",
+                                        onClick = { viewModel.resetRepairFlow() },
+                                        variant = SiloButtonVariant.Secondary,
+                                        size = SiloButtonSize.Small,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SiloButton(
+                                        text = "Apply Selected Fixes",
+                                        onClick = { viewModel.applySelectedRepairs() },
+                                        enabled = hasAnySelected,
+                                        variant = SiloButtonVariant.Primary,
+                                        size = SiloButtonSize.Small,
+                                        modifier = Modifier.weight(1.4f)
+                                    )
+                                }
                             }
-                            else -> {}
+                        }
+
+                        is LibraryRepairUiState.Applying -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "Applying selected fixes...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SiloColors.Accent
+                                )
+                                Text(
+                                    "${(rState.progress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                    color = SiloColors.Accent
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { rState.progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(SiloSpacing.sm)
+                                    .clip(SiloShapes.Keycap),
+                                color = SiloColors.Accent,
+                                trackColor = SiloColors.ProgressTrack
+                            )
+                        }
+
+                        is LibraryRepairUiState.Done -> {
+                            val res = rState.result
+                            Surface(
+                                shape = SiloShapes.Control,
+                                color = SiloColors.Raised,
+                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Success.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_mn_check_circle),
+                                            contentDescription = null,
+                                            tint = SiloColors.Success,
+                                            modifier = Modifier.size(SiloIconSize.Default)
+                                        )
+                                        Spacer(Modifier.width(SiloSpacing.InlineGap))
+                                        Text(
+                                            "Repair Complete",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = SiloColors.TextPrimary
+                                        )
+                                    }
+                                    Text(
+                                        "Reconnected ${res.pathsFixed} video(s) • Cleared ${res.pathsCleared} missing badge(s) • Removed ${res.orphansRemoved} leftover file(s)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(onClick = { showRepairDetailsDialog = true }) {
+                                            Text(
+                                                "Technical Log",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = SiloColors.TextSecondary
+                                            )
+                                        }
+                                        SiloButton(
+                                            text = "Done",
+                                            onClick = { viewModel.resetRepairFlow() },
+                                            variant = SiloButtonVariant.Secondary,
+                                            size = SiloButtonSize.Small
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        is LibraryRepairUiState.Error -> {
+                            Surface(
+                                shape = SiloShapes.Control,
+                                color = SiloColors.Raised,
+                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_warning),
+                                        contentDescription = null,
+                                        tint = SiloColors.Destructive,
+                                        modifier = Modifier.size(SiloIconSize.Default)
+                                    )
+                                    Spacer(Modifier.width(SiloSpacing.InlineGap))
+                                    Text(
+                                        rState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SiloColors.Destructive,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = { viewModel.resetRepairFlow() }) {
+                                        Text("Retry", color = SiloColors.Accent)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2946,8 +3295,9 @@ fun SettingsScreen(
     }
 
     if (showRepairDetailsDialog) {
-        val repairState = state as? ExportImportState.Success
-        val details = repairState?.details ?: emptyList()
+        val doneState = repairUiState as? LibraryRepairUiState.Done
+        val legacyState = state as? ExportImportState.Success
+        val details = doneState?.result?.details ?: legacyState?.details ?: emptyList()
         AlertDialog(
             onDismissRequest = { showRepairDetailsDialog = false },
             containerColor = SiloColors.Card,

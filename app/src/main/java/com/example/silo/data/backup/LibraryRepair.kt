@@ -3,6 +3,8 @@ package com.example.silo.data.backup
 import android.content.Context
 import com.example.silo.data.local.dao.DownloadDao
 import com.example.silo.data.local.dao.VideoDao
+import com.example.silo.data.local.entity.DownloadEntity
+import com.example.silo.data.local.entity.VideoEntity
 import com.example.silo.data.preferences.DownloadPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,28 @@ data class RepairResult(
     val details: List<String> = emptyList()
 )
 
+data class RepairDiagnosis(
+    val filesFound: Int = 0,
+    val reconnectableVideos: List<Pair<VideoEntity, File>> = emptyList(),
+    val missingPathVideos: List<VideoEntity> = emptyList(),
+    val missingPathDownloads: List<DownloadEntity> = emptyList(),
+    val orphanFiles: List<File> = emptyList(),
+    val orphanBytes: Long = 0L,
+    val details: List<String> = emptyList()
+) {
+    val hasIssues: Boolean
+        get() = reconnectableVideos.isNotEmpty() ||
+            missingPathVideos.isNotEmpty() ||
+            missingPathDownloads.isNotEmpty() ||
+            orphanFiles.isNotEmpty()
+}
+
+data class RepairSelection(
+    val fixMovedPaths: Boolean = true,
+    val clearMissingOffline: Boolean = true,
+    val removeOrphanFiles: Boolean = false
+)
+
 @Singleton
 class LibraryRepair @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -28,26 +52,25 @@ class LibraryRepair @Inject constructor(
     private val downloadDao: DownloadDao,
     private val downloadPreferences: DownloadPreferences
 ) {
-    suspend fun repair(progress: (Float) -> Unit): RepairResult {
-        return withContext(Dispatchers.IO) {
-            val errors = mutableListOf<String>()
-            val details = mutableListOf<String>()
-            val repairActions = mutableListOf<String>()
-            
-            val customFolder = downloadPreferences.downloadFolder.first()
-            val dirs = mutableListOf<File>()
-            
-            if (customFolder.isNotEmpty()) {
-                dirs.add(File(File(customFolder), "video"))
-                dirs.add(File(File(customFolder), "audio"))
-            } else {
-                dirs.add(File(context.filesDir, "Silo/video"))
-                dirs.add(File(context.filesDir, "Silo/audio"))
-            }
+    private suspend fun getMediaDirs(): List<File> {
+        val customFolder = downloadPreferences.downloadFolder.first()
+        val dirs = mutableListOf<File>()
+        if (customFolder.isNotEmpty()) {
+            dirs.add(File(File(customFolder), "video"))
+            dirs.add(File(File(customFolder), "audio"))
+        } else {
+            dirs.add(File(context.filesDir, "Silo/video"))
+            dirs.add(File(context.filesDir, "Silo/audio"))
+        }
+        return dirs.distinct()
+    }
 
-            // Log Directories Scanned
+    suspend fun diagnose(progress: (Float) -> Unit): RepairDiagnosis {
+        return withContext(Dispatchers.IO) {
+            val details = mutableListOf<String>()
+            val distinctDirs = getMediaDirs()
+
             details.add("Directories Scanned:")
-            val distinctDirs = dirs.distinct()
             distinctDirs.forEach { dir ->
                 if (dir.exists()) {
                     details.add("  • ${dir.absolutePath}")
@@ -55,123 +78,148 @@ class LibraryRepair @Inject constructor(
                     details.add("  • ${dir.absolutePath} (not found on disk)")
                 }
             }
-            details.add("") // Spacer
+            details.add("")
 
             val mediaFiles = mutableMapOf<String, File>()
             for (dir in distinctDirs) {
                 if (dir.exists()) {
                     dir.listFiles()?.forEach { file ->
-                        mediaFiles[file.name] = file
+                        if (file.isFile) {
+                            mediaFiles[file.name] = file
+                        }
                     }
                 }
             }
-            progress(0.3f)
+            progress(0.35f)
 
-            // Log Files Found
-            val filesFound = mediaFiles.size
-            details.add("Files Found on Disk ($filesFound):")
-            if (filesFound > 0) {
-                val listToLog = mediaFiles.keys.sorted()
-                val limit = 50
-                val loggedFiles = listToLog.take(limit)
-                loggedFiles.forEach { fileName ->
-                    details.add("  • $fileName")
+            val reconnectable = mutableListOf<Pair<VideoEntity, File>>()
+            val missingVideos = mutableListOf<VideoEntity>()
+            val videos = videoDao.getAllVideos().first()
+            for (video in videos) {
+                val matchingFile = mediaFiles.entries.find { (name, _) ->
+                    name.startsWith("${video.id}_")
+                }?.value
+                if (matchingFile != null) {
+                    if (video.localFilePath != matchingFile.absolutePath) {
+                        reconnectable.add(video to matchingFile)
+                        details.add("  • Reconnect '${video.title}' -> ${matchingFile.name}")
+                    }
+                } else if (video.localFilePath.isNotEmpty()) {
+                    missingVideos.add(video)
+                    details.add("  • Missing file for '${video.title}'")
                 }
-                if (filesFound > limit) {
-                    details.add("  • ... and ${filesFound - limit} more files.")
-                }
-            } else {
-                details.add("  • No media files found on disk.")
             }
-            details.add("") // Spacer
+            progress(0.65f)
 
+            val missingDownloads = mutableListOf<DownloadEntity>()
+            val downloads = downloadDao.getAllDownloads().first()
+            for (download in downloads) {
+                if (download.filePath.isNotEmpty() && !File(download.filePath).exists()) {
+                    missingDownloads.add(download)
+                    details.add("  • Missing download file for '${download.title}'")
+                }
+            }
+
+            // Determine registered paths AFTER potential reconnections
+            val registeredPaths = mutableSetOf<String>()
+            videos.forEach { video ->
+                val reconnected = reconnectable.find { it.first.id == video.id }?.second
+                val path = reconnected?.absolutePath ?: video.localFilePath
+                if (path.isNotEmpty()) {
+                    registeredPaths.add(File(path).absolutePath)
+                }
+            }
+            downloads.forEach { download ->
+                if (download.filePath.isNotEmpty()) {
+                    registeredPaths.add(File(download.filePath).absolutePath)
+                }
+            }
+
+            val orphans = mediaFiles.values.filter { file ->
+                !file.name.endsWith(".tmp", ignoreCase = true) &&
+                    file.absolutePath !in registeredPaths
+            }
+            val orphanBytes = orphans.sumOf { it.length() }
+            orphans.forEach { file ->
+                details.add("  • Unlinked file: ${file.name}")
+            }
+            progress(1.0f)
+
+            RepairDiagnosis(
+                filesFound = mediaFiles.size,
+                reconnectableVideos = reconnectable,
+                missingPathVideos = missingVideos,
+                missingPathDownloads = missingDownloads,
+                orphanFiles = orphans,
+                orphanBytes = orphanBytes,
+                details = details
+            )
+        }
+    }
+
+    suspend fun applyRepair(
+        diagnosis: RepairDiagnosis,
+        selection: RepairSelection,
+        progress: (Float) -> Unit
+    ): RepairResult {
+        return withContext(Dispatchers.IO) {
+            val errors = mutableListOf<String>()
+            val details = mutableListOf<String>()
             var pathsFixed = 0
             var pathsCleared = 0
+            var orphansRemoved = 0
 
-            // Fix video entities
-            try {
-                val videos = videoDao.getAllVideos().first()
-                for (video in videos) {
-                    val matchingFile = mediaFiles.entries.find { (name, _) ->
-                        name.startsWith("${video.id}_")
-                    }?.value
-                    if (matchingFile != null) {
-                        if (video.localFilePath != matchingFile.absolutePath) {
-                            val oldPath = video.localFilePath
-                            videoDao.update(video.copy(localFilePath = matchingFile.absolutePath))
-                            pathsFixed++
-                            repairActions.add("Fixed path for video '${video.title}': found file at '${matchingFile.absolutePath}' (was '$oldPath')")
-                        }
-                    } else if (video.localFilePath.isNotEmpty()) {
-                        val oldPath = video.localFilePath
+            progress(0.15f)
+            if (selection.fixMovedPaths) {
+                try {
+                    for ((video, file) in diagnosis.reconnectableVideos) {
+                        videoDao.update(video.copy(localFilePath = file.absolutePath))
+                        pathsFixed++
+                        details.add("  • Reconnected '${video.title}' to ${file.name}")
+                    }
+                } catch (e: Exception) {
+                    errors.add("Video reconnect failed: ${e.message}")
+                }
+            }
+            progress(0.5f)
+
+            if (selection.clearMissingOffline) {
+                try {
+                    for (video in diagnosis.missingPathVideos) {
                         videoDao.update(video.copy(localFilePath = ""))
                         pathsCleared++
-                        repairActions.add("Cleared missing path for video '${video.title}': file not found at '$oldPath'")
+                        details.add("  • Cleared missing offline link for '${video.title}'")
                     }
-                }
-            } catch (e: Exception) {
-                errors.add("Video repair failed: ${e.message}")
-            }
-            progress(0.6f)
-
-            // Fix download entities
-            try {
-                val downloads = downloadDao.getAllDownloads().first()
-                for (download in downloads) {
-                    if (download.filePath.isNotEmpty() && !File(download.filePath).exists()) {
-                        val oldPath = download.filePath
+                    for (download in diagnosis.missingPathDownloads) {
                         downloadDao.update(download.copy(filePath = ""))
-                        repairActions.add("Cleared missing path for download '${download.title}': file not found at '$oldPath'")
+                        details.add("  • Cleared missing download path for '${download.title}'")
                     }
+                } catch (e: Exception) {
+                    errors.add("Clearing missing links failed: ${e.message}")
                 }
-            } catch (e: Exception) {
-                errors.add("Download repair failed: ${e.message}")
             }
             progress(0.8f)
 
-            val registeredPaths = mutableSetOf<String>()
-            try {
-                videoDao.getAllVideos().first().forEach { video ->
-                    if (video.localFilePath.isNotEmpty()) {
-                        registeredPaths.add(File(video.localFilePath).absolutePath)
+            if (selection.removeOrphanFiles) {
+                for (file in diagnosis.orphanFiles) {
+                    try {
+                        if (file.exists() && file.delete()) {
+                            orphansRemoved++
+                            details.add("  • Deleted unlinked file '${file.name}'")
+                        }
+                    } catch (e: Exception) {
+                        errors.add("Failed to delete ${file.name}: ${e.message}")
                     }
-                }
-            } catch (_: Exception) {}
-            try {
-                downloadDao.getAllDownloads().first().forEach { download ->
-                    if (download.filePath.isNotEmpty()) {
-                        registeredPaths.add(File(download.filePath).absolutePath)
-                    }
-                }
-            } catch (_: Exception) {}
-
-            // Remove orphan media files (no matching video)
-            var orphansRemoved = 0
-            for ((_, file) in mediaFiles) {
-                if (file.name.endsWith(".tmp", ignoreCase = true)) {
-                    continue
-                }
-                if (file.absolutePath !in registeredPaths) {
-                    val fileName = file.name
-                    file.delete()
-                    orphansRemoved++
-                    repairActions.add("Removed orphan media file: '$fileName'")
                 }
             }
             progress(1.0f)
 
-            // Log Repairs Performed
-            details.add("Repairs Performed:")
-            if (repairActions.isNotEmpty()) {
-                repairActions.forEach { action ->
-                    details.add("  • $action")
-                }
-            } else {
-                details.add("  • No repairs were needed. Library is in sync.")
+            if (details.isEmpty()) {
+                details.add("  • No changes applied.")
             }
 
             RepairResult(
-                filesFound = filesFound,
+                filesFound = diagnosis.filesFound,
                 pathsFixed = pathsFixed,
                 pathsCleared = pathsCleared,
                 orphansRemoved = orphansRemoved,
@@ -179,5 +227,17 @@ class LibraryRepair @Inject constructor(
                 details = details
             )
         }
+    }
+
+    suspend fun repair(progress: (Float) -> Unit): RepairResult {
+        val diagnosis = diagnose { p -> progress(p * 0.5f) }
+        return applyRepair(
+            diagnosis = diagnosis,
+            selection = RepairSelection(
+                fixMovedPaths = true,
+                clearMissingOffline = true,
+                removeOrphanFiles = true
+            )
+        ) { p -> progress(0.5f + p * 0.5f) }
     }
 }

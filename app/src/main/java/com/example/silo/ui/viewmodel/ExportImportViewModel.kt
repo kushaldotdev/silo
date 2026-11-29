@@ -12,6 +12,9 @@ import com.example.silo.data.backup.ExistingLibrarySummary
 import com.example.silo.data.backup.ExportOptions
 import com.example.silo.data.backup.ImportPreviewInfo
 import com.example.silo.data.backup.LibraryRepair
+import com.example.silo.data.backup.RepairDiagnosis
+import com.example.silo.data.backup.RepairResult
+import com.example.silo.data.backup.RepairSelection
 import com.example.silo.data.backup.RestoreRepository
 import com.example.silo.service.BackupService
 import com.example.silo.data.preferences.DevicePreferences
@@ -69,6 +72,15 @@ sealed class MigrationState {
     data class Error(val message: String) : MigrationState()
 }
 
+sealed class LibraryRepairUiState {
+    data object Idle : LibraryRepairUiState()
+    data class Checking(val progress: Float) : LibraryRepairUiState()
+    data class Review(val diagnosis: RepairDiagnosis, val selection: RepairSelection) : LibraryRepairUiState()
+    data class Applying(val progress: Float) : LibraryRepairUiState()
+    data class Done(val result: RepairResult) : LibraryRepairUiState()
+    data class Error(val message: String) : LibraryRepairUiState()
+}
+
 @Serializable
 data class LocalBackupInfo(
     val name: String,
@@ -118,6 +130,9 @@ class ExportImportViewModel @Inject constructor(
 
     private val _importInspection = MutableStateFlow<ImportInspectionState>(ImportInspectionState.Idle)
     val importInspection: StateFlow<ImportInspectionState> = _importInspection
+
+    private val _repairUiState = MutableStateFlow<LibraryRepairUiState>(LibraryRepairUiState.Idle)
+    val repairUiState: StateFlow<LibraryRepairUiState> = _repairUiState
 
     val updateState: StateFlow<UpdateState> = updateManager.updateState
 
@@ -447,6 +462,52 @@ class ExportImportViewModel @Inject constructor(
 
     fun restoreFromFile(uri: Uri, restoreMedia: Boolean) {
         BackupService.startRestoreSaf(appContext, uri, restoreMedia)
+    }
+
+    fun checkLibraryHealth() {
+        _repairUiState.value = LibraryRepairUiState.Checking(0f)
+        viewModelScope.launch {
+            try {
+                val diagnosis = libraryRepair.diagnose { progress ->
+                    _repairUiState.value = LibraryRepairUiState.Checking(progress)
+                }
+                _repairUiState.value = LibraryRepairUiState.Review(
+                    diagnosis = diagnosis,
+                    selection = RepairSelection(
+                        fixMovedPaths = diagnosis.reconnectableVideos.isNotEmpty(),
+                        clearMissingOffline = diagnosis.missingPathVideos.isNotEmpty() || diagnosis.missingPathDownloads.isNotEmpty(),
+                        removeOrphanFiles = false
+                    )
+                )
+            } catch (e: Exception) {
+                _repairUiState.value = LibraryRepairUiState.Error("Check failed: ${e.message}")
+            }
+        }
+    }
+
+    fun updateRepairSelection(selection: RepairSelection) {
+        val current = _repairUiState.value as? LibraryRepairUiState.Review ?: return
+        _repairUiState.value = current.copy(selection = selection)
+    }
+
+    fun applySelectedRepairs() {
+        val current = _repairUiState.value as? LibraryRepairUiState.Review ?: return
+        _repairUiState.value = LibraryRepairUiState.Applying(0f)
+        viewModelScope.launch {
+            try {
+                val result = libraryRepair.applyRepair(current.diagnosis, current.selection) { progress ->
+                    _repairUiState.value = LibraryRepairUiState.Applying(progress)
+                }
+                _repairUiState.value = LibraryRepairUiState.Done(result)
+                refreshBackupPreview()
+            } catch (e: Exception) {
+                _repairUiState.value = LibraryRepairUiState.Error("Repair failed: ${e.message}")
+            }
+        }
+    }
+
+    fun resetRepairFlow() {
+        _repairUiState.value = LibraryRepairUiState.Idle
     }
 
     fun repairLibrary() {
