@@ -245,7 +245,7 @@ class ExportImportViewModel @Inject constructor(
         }
     }
 
-    fun triggerSync() { viewModelScope.launch { syncManager.sync() } }
+    fun triggerSync() { WorkScheduler.enqueueOneTimeSync(appContext) }
     fun resetSyncState() { syncManager.resetState() }
 
     fun resetImportInspection() {
