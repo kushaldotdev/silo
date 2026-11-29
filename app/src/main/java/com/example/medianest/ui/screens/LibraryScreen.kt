@@ -64,7 +64,11 @@ import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.ui.components.MediaNestSnackbarHost
 import com.example.medianest.ui.components.NotificationBellAction
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.FolderEditResult
 import com.example.medianest.ui.viewmodel.FolderStats
@@ -298,7 +302,7 @@ fun LibraryScreen(
                                         painter = painterResource(R.drawable.ic_mn_close),
                                         contentDescription = null,
                                         tint = MediaNestColors.TextPrimary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Action)
                                     )
                                 }
                             }
@@ -313,7 +317,7 @@ fun LibraryScreen(
                                         painter = painterResource(R.drawable.ic_mn_back),
                                         contentDescription = null,
                                         tint = MediaNestColors.TextPrimary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Action)
                                     )
                                 }
                             }
@@ -332,7 +336,7 @@ fun LibraryScreen(
                                     ),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextPrimary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Action)
                                 )
                             }
                             MediaNestIconButton(
@@ -343,7 +347,7 @@ fun LibraryScreen(
                                     painter = painterResource(R.drawable.ic_mn_chart),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextPrimary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Action)
                                 )
                             }
                             NotificationBellAction(onClick = onNavigateToNotifications)
@@ -421,7 +425,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -432,7 +436,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -444,12 +448,12 @@ fun LibraryScreen(
                                                 painter = painterResource(if (uiState.searchQuery.isNotEmpty()) R.drawable.ic_mn_search else R.drawable.ic_mn_history),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.TextSecondary,
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                                             )
                                         },
                                         actionText = if (uiState.searchQuery.isNotEmpty()) "Clear Search" else null,
                                         onActionClick = if (uiState.searchQuery.isNotEmpty()) { { viewModel.setSearchQuery("") } } else null,
-                                        modifier = Modifier.padding(top = 48.dp)
+                                        modifier = Modifier.padding(top = MediaNestSpacing.hero)
                                     )
                                 }
                             }
@@ -517,7 +521,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -528,7 +532,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -540,12 +544,12 @@ fun LibraryScreen(
                                                 painter = painterResource(if (uiState.searchQuery.isNotEmpty()) R.drawable.ic_mn_search else R.drawable.ic_mn_heart),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.TextSecondary,
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                                             )
                                         },
                                         actionText = if (uiState.searchQuery.isNotEmpty()) "Clear Search" else null,
                                         onActionClick = if (uiState.searchQuery.isNotEmpty()) { { viewModel.setSearchQuery("") } } else null,
-                                        modifier = Modifier.padding(top = 48.dp)
+                                        modifier = Modifier.padding(top = MediaNestSpacing.hero)
                                     )
                                 }
                             }
@@ -612,7 +616,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -623,7 +627,7 @@ fun LibraryScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
                             ) {
                                 item { headerContent() }
                                 item {
@@ -635,12 +639,12 @@ fun LibraryScreen(
                                                 painter = painterResource(if (uiState.searchQuery.isNotEmpty()) R.drawable.ic_mn_search else R.drawable.ic_mn_watched),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.TextSecondary,
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                                             )
                                         },
                                         actionText = if (uiState.searchQuery.isNotEmpty()) "Clear Search" else null,
                                         onActionClick = if (uiState.searchQuery.isNotEmpty()) { { viewModel.setSearchQuery("") } } else null,
-                                        modifier = Modifier.padding(top = 48.dp)
+                                        modifier = Modifier.padding(top = MediaNestSpacing.hero)
                                     )
                                 }
                             }
@@ -827,17 +831,17 @@ fun LibraryScreen(
                     containerColor = MediaNestColors.Raised,
                     titleContentColor = MediaNestColors.TextPrimary,
                     textContentColor = MediaNestColors.TextSecondary,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MediaNestShapes.Panel,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_move),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                             Text(
                                 text = "Move to Folder",
@@ -852,14 +856,14 @@ fun LibraryScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 350.dp)
+                                .heightIn(max = 352.dp)
                         ) {
                             if (flattenedFolders.isEmpty()) {
                                 Text(
                                     text = "No folders available. Create a folder first.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.padding(vertical = 12.dp)
+                                    modifier = Modifier.padding(vertical = MediaNestSpacing.md)
                                 )
                             } else {
                                 fun getFolderPath(folder: FolderEntity): String {
@@ -874,7 +878,7 @@ fun LibraryScreen(
                                 }
 
                                 LazyColumn(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     items(flattenedFolders, key = { it.first.id }) { (folder, depth) ->
@@ -903,25 +907,25 @@ fun LibraryScreen(
                                                 },
                                             shape = MediaNestShapes.Card,
                                             color = MediaNestColors.Card,
-                                            border = BorderStroke(1.dp, MediaNestColors.Border)
+                                            border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(
-                                                        start = 12.dp + (depth * 16).dp,
-                                                        end = 12.dp,
-                                                        top = 10.dp,
-                                                        bottom = 10.dp
+                                                        start = MediaNestSpacing.CardPaddingCompact + (depth * 16).dp,
+                                                        end = MediaNestSpacing.CardPaddingCompact,
+                                                        top = MediaNestSpacing.sm,
+                                                        bottom = MediaNestSpacing.sm
                                                     ),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_mn_folder),
                                                     contentDescription = null,
                                                     tint = MediaNestColors.Accent,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(MediaNestIconSize.Action)
                                                 )
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
@@ -937,7 +941,6 @@ fun LibraryScreen(
                                                         Text(
                                                             text = fullPath,
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontSize = 11.sp,
                                                                 color = MediaNestColors.TextSecondary
                                                             ),
                                                             maxLines = 1,
@@ -947,7 +950,7 @@ fun LibraryScreen(
                                                 }
                                                 Text(
                                                     text = "$itemCount ${if (itemCount == 1) "item" else "items"}",
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                                     color = MediaNestColors.TextSecondary
                                                 )
                                             }
@@ -978,17 +981,17 @@ fun LibraryScreen(
                     containerColor = MediaNestColors.Raised,
                     titleContentColor = MediaNestColors.TextPrimary,
                     textContentColor = MediaNestColors.TextSecondary,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MediaNestShapes.Panel,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_trash),
                                 contentDescription = null,
                                 tint = MediaNestColors.Destructive,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                             Text(
                                 text = "Delete Folder?",
@@ -1000,7 +1003,7 @@ fun LibraryScreen(
                         }
                     },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)) {
                             Text(
                                 text = "Are you sure you want to delete folder '${folder.name}'? This cannot be undone.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1010,9 +1013,9 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(MediaNestShapes.Control)
                                     .clickable { deleteDownloadsWithFolder = !deleteDownloadsWithFolder }
-                                    .padding(vertical = 4.dp)
+                                    .padding(vertical = MediaNestSpacing.xs)
                             ) {
                                 Checkbox(
                                     checked = deleteDownloadsWithFolder,
@@ -1023,7 +1026,7 @@ fun LibraryScreen(
                                         checkmarkColor = MediaNestColors.TextPrimary
                                     )
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     text = "Delete downloaded videos in this folder",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1062,17 +1065,17 @@ fun LibraryScreen(
                     containerColor = MediaNestColors.Raised,
                     titleContentColor = MediaNestColors.TextPrimary,
                     textContentColor = MediaNestColors.TextSecondary,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MediaNestShapes.Panel,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_edit),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                             Text(
                                 text = "Rename Folder",
@@ -1098,7 +1101,7 @@ fun LibraryScreen(
                                 focusedContainerColor = MediaNestColors.Card,
                                 unfocusedContainerColor = MediaNestColors.Card
                             ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             modifier = Modifier.fillMaxWidth()
                         )
                     },
@@ -1146,17 +1149,17 @@ fun LibraryScreen(
                     containerColor = MediaNestColors.Raised,
                     titleContentColor = MediaNestColors.TextPrimary,
                     textContentColor = MediaNestColors.TextSecondary,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MediaNestShapes.Panel,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_folder_add),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                             Text(
                                 text = if (uiState.selectedFolder != null) "New Subfolder" else "New Folder",
@@ -1182,7 +1185,7 @@ fun LibraryScreen(
                                 focusedContainerColor = MediaNestColors.Card,
                                 unfocusedContainerColor = MediaNestColors.Card
                             ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             modifier = Modifier.fillMaxWidth()
                         )
                     },
@@ -1233,29 +1236,29 @@ fun LibraryScreen(
                     containerColor = MediaNestColors.Raised,
                     titleContentColor = MediaNestColors.TextPrimary,
                     textContentColor = MediaNestColors.TextSecondary,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MediaNestShapes.Panel,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_trash),
                                 contentDescription = null,
                                 tint = MediaNestColors.Destructive,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                             Text(
                                 text = "Delete $count ${if (count == 1) "Video" else "Videos"}?",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.TextPrimary
-                                )
+                                ).tabular()
                             )
                         }
                     },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)) {
                             Text(
                                 text = "Are you sure you want to remove the selected videos from your library?",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1265,9 +1268,9 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(MediaNestShapes.Control)
                                     .clickable { deleteDownloadsWithBatch = !deleteDownloadsWithBatch }
-                                    .padding(vertical = 4.dp)
+                                    .padding(vertical = MediaNestSpacing.xs)
                             ) {
                                 Checkbox(
                                     checked = deleteDownloadsWithBatch,
@@ -1278,7 +1281,7 @@ fun LibraryScreen(
                                         checkmarkColor = MediaNestColors.TextPrimary
                                     )
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     text = "Delete downloaded files from storage",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1446,14 +1449,14 @@ private fun LibraryHeaderBlock(
             },
             scrollState = tabScrollState,
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+            contentPadding = PaddingValues(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LibrarySearchBar(
@@ -1474,8 +1477,8 @@ private fun LibraryHeaderBlock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (currentTab !in listOf(LibraryTab.PLAYLISTS, LibraryTab.SUBSCRIPTIONS)) {
@@ -1489,14 +1492,14 @@ private fun LibraryHeaderBlock(
                             label = filter.label,
                             selected = isFilterSelected,
                             onClick = { onMediaTypeFilterChange(filter) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Chip,
                             leadingIcon = when (filter) {
                                 MediaTypeFilter.VIDEO -> ({
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_video),
                                         contentDescription = null,
                                         tint = if (isFilterSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 })
                                 MediaTypeFilter.AUDIO -> ({
@@ -1504,7 +1507,7 @@ private fun LibraryHeaderBlock(
                                         painter = painterResource(R.drawable.ic_mn_music),
                                         contentDescription = null,
                                         tint = if (isFilterSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 })
                                 else -> null
@@ -1520,13 +1523,13 @@ private fun LibraryHeaderBlock(
                     label = "$sortLabel $sortDirectionSymbol",
                     selected = false,
                     onClick = onSortClick,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MediaNestShapes.Chip,
                     leadingIcon = {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_sort),
                             contentDescription = "Sort",
                             tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 )
@@ -1567,7 +1570,7 @@ private fun RootFolderHeaderRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1576,7 +1579,7 @@ private fun RootFolderHeaderRow(
             style = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.SemiBold,
                 color = MediaNestColors.TextSecondary
-            )
+            ).tabular()
         )
 
         MediaNestButton(
@@ -1588,7 +1591,7 @@ private fun RootFolderHeaderRow(
                 Icon(
                     painter = painterResource(R.drawable.ic_mn_folder_add),
                     contentDescription = null,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Small)
                 )
             }
         )
@@ -1605,25 +1608,25 @@ private fun LibrarySearchBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
-        shape = RoundedCornerShape(22.dp),
+            .height(MediaNestSizes.ButtonDefault),
+        shape = CircleShape,
         color = MediaNestColors.Card,
-        border = BorderStroke(1.dp, MediaNestColors.Border)
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = MediaNestSpacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_mn_search),
                 contentDescription = "Search",
                 tint = MediaNestColors.TextSecondary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(MediaNestIconSize.Default)
             )
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
 
             Box(
                 modifier = Modifier.weight(1f),
@@ -1633,7 +1636,6 @@ private fun LibrarySearchBar(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.5.sp,
                             color = MediaNestColors.TextSecondary
                         ),
                         maxLines = 1,
@@ -1646,7 +1648,6 @@ private fun LibrarySearchBar(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.5.sp,
                         color = MediaNestColors.TextPrimary
                     ),
                     cursorBrush = SolidColor(MediaNestColors.Accent),
@@ -1664,7 +1665,7 @@ private fun LibrarySearchBar(
                         painter = painterResource(R.drawable.ic_mn_close),
                         contentDescription = null,
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
@@ -1691,30 +1692,30 @@ private fun BatchSelectionBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.sm),
+        shape = MediaNestShapes.Hero,
         color = MediaNestColors.Raised,
-        border = BorderStroke(1.dp, MediaNestColors.Border),
-        shadowElevation = 8.dp
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
+        shadowElevation = MediaNestSpacing.sm
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = MediaNestSpacing.CardPadding, vertical = MediaNestSpacing.CardPaddingCompact),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Count and Select All toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
             ) {
                 Text(
                     text = "$selectedCount selected",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = MediaNestColors.TextPrimary
-                    )
+                    ).tabular()
                 )
 
                 MediaNestChip(
@@ -1727,13 +1728,13 @@ private fun BatchSelectionBar(
                             onSelectAll()
                         }
                     },
-                    shape = RoundedCornerShape(12.dp)
+                    shape = MediaNestShapes.Chip
                 )
             }
 
             // Action Buttons
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Move Button
@@ -1747,7 +1748,7 @@ private fun BatchSelectionBar(
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_move),
                             contentDescription = "Move",
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 )
@@ -1764,7 +1765,7 @@ private fun BatchSelectionBar(
                         painter = painterResource(R.drawable.ic_mn_trash),
                         contentDescription = null,
                         tint = if (selectedCount > 0) MediaNestColors.Destructive else MediaNestColors.Destructive.copy(alpha = 0.4f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
 
@@ -1778,7 +1779,7 @@ private fun BatchSelectionBar(
                         painter = painterResource(R.drawable.ic_mn_close),
                         contentDescription = null,
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
@@ -1800,7 +1801,7 @@ private fun FolderBreadcrumbs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MediaNestIconButton(
@@ -1812,23 +1813,23 @@ private fun FolderBreadcrumbs(
                 painter = painterResource(R.drawable.ic_mn_back),
                 contentDescription = null,
                 tint = MediaNestColors.TextPrimary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(MediaNestIconSize.Small)
             )
         }
 
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(MediaNestSpacing.sm))
 
         Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
         ) {
             Text(
                 text = "Folders",
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = if (stack.isEmpty()) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (stack.isEmpty()) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (stack.isEmpty()) MediaNestColors.Accent else MediaNestColors.TextSecondary
                 ),
                 modifier = Modifier.clickable { onCrumbClick(-1) }
@@ -1839,14 +1840,14 @@ private fun FolderBreadcrumbs(
                     painter = painterResource(R.drawable.ic_mn_chevron_right),
                     contentDescription = null,
                     tint = MediaNestColors.TextSecondary.copy(alpha = 0.6f),
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Small)
                 )
 
                 val isLast = index == stack.size - 1
                 Text(
                     text = folder.name,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = if (isLast) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (isLast) MediaNestColors.Accent else MediaNestColors.TextSecondary
                     ),
                     maxLines = 1,
@@ -1865,7 +1866,7 @@ private fun FolderBreadcrumbs(
                 painter = painterResource(R.drawable.ic_mn_folder_add),
                 contentDescription = null,
                 tint = MediaNestColors.Accent,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(MediaNestIconSize.Default)
             )
         }
     }
@@ -1886,34 +1887,33 @@ private fun ContinueWatchingRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = MediaNestSpacing.sm)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(vertical = MediaNestSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_mn_history),
                 contentDescription = null,
                 tint = MediaNestColors.Accent,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(MediaNestIconSize.Small)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
             Text(
                 text = "Continue Watching",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    fontWeight = FontWeight.SemiBold
                 ),
                 color = MediaNestColors.TextPrimary
             )
         }
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+            contentPadding = PaddingValues(vertical = MediaNestSpacing.sm)
         ) {
             items(items, key = { "cw_${it.video.id}" }) { item ->
                 ContinueWatchingCard(
@@ -1950,7 +1950,7 @@ private fun ContinueWatchingCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(115.dp)
+                    .height(120.dp)
             ) {
                 AsyncImage(
                     model = video.thumbnailUrl,
@@ -1965,16 +1965,16 @@ private fun ContinueWatchingCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(6.dp)
+                        .padding(MediaNestSpacing.sm)
                         .background(
                             color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(4.dp)
+                            shape = MediaNestShapes.Keycap
                         )
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                 ) {
                     Icon(
                         painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
-                        contentDescription = if (isAudio) "AUDIO" else "VIDEO",
+                        contentDescription = if (isAudio) "Audio" else "Video",
                         tint = MediaNestColors.TextPrimary,
                         modifier = Modifier.size(12.dp)
                     )
@@ -1984,7 +1984,7 @@ private fun ContinueWatchingCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(38.dp)
+                        .size(40.dp)
                         .background(
                             color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
                             shape = CircleShape
@@ -1995,7 +1995,7 @@ private fun ContinueWatchingCard(
                         painter = painterResource(R.drawable.ic_mn_play),
                         contentDescription = "Play",
                         tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Action)
                     )
                 }
 
@@ -2004,15 +2004,15 @@ private fun ContinueWatchingCard(
                     Text(
                         text = UiUtils.formatDuration(video.durationSeconds),
                         color = MediaNestColors.TextPrimary,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(6.dp)
+                            .padding(MediaNestSpacing.sm)
                             .background(
                                 color = MediaNestColors.PlayerSurface.copy(alpha = 0.75f),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = MediaNestShapes.Keycap
                             )
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                     )
                 }
 
@@ -2021,14 +2021,14 @@ private fun ContinueWatchingCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
+                            .height(MediaNestSpacing.xs)
                             .align(Alignment.BottomCenter)
                             .background(MediaNestColors.ProgressTrack.copy(alpha = 0.4f))
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                                .height(3.dp)
+                                .height(MediaNestSpacing.xs)
                                 .background(MediaNestColors.YouTubeRed)
                         )
                     }
@@ -2038,20 +2038,19 @@ private fun ContinueWatchingCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(10.dp)
+                    .padding(MediaNestSpacing.CardPaddingCompact)
             ) {
                 Text(
                     text = video.title,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = MediaNestColors.TextPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
                 val subtitle = buildString {
                     if (video.channelName.isNotEmpty()) {
@@ -2066,9 +2065,7 @@ private fun ContinueWatchingCard(
                 if (subtitle.isNotEmpty()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.5.sp
-                        ),
+                        style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MediaNestColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2167,9 +2164,10 @@ private fun VideoListLayout(
             columns = GridCells.Adaptive(160.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+            contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 headerContent()
@@ -2185,11 +2183,10 @@ private fun VideoListLayout(
                     Text(
                         text = "All Videos",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = MediaNestColors.TextPrimary,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
                     )
                 }
             }
@@ -2259,8 +2256,9 @@ private fun VideoListLayout(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+            contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
         ) {
             item {
                 headerContent()
@@ -2276,11 +2274,10 @@ private fun VideoListLayout(
                     Text(
                         text = "All Videos",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = MediaNestColors.TextPrimary,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
                     )
                 }
             }
@@ -2409,7 +2406,7 @@ private fun FolderContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
         ) {
             item { headerContent() }
             item {
@@ -2420,7 +2417,7 @@ private fun FolderContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
         ) {
             item { headerContent() }
             item {
@@ -2433,7 +2430,7 @@ private fun FolderContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
             ) {
                 item { headerContent() }
                 item {
@@ -2451,12 +2448,12 @@ private fun FolderContent(
                                 painter = painterResource(R.drawable.ic_mn_folder),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                             )
                         },
                         actionText = "Create Folder",
                         onActionClick = onCreateFolderClick,
-                        modifier = Modifier.padding(top = 48.dp)
+                        modifier = Modifier.padding(top = MediaNestSpacing.hero)
                     )
                 }
             }
@@ -2467,9 +2464,10 @@ private fun FolderContent(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         headerContent()
@@ -2499,8 +2497,9 @@ private fun FolderContent(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     item {
                         headerContent()
@@ -2536,7 +2535,7 @@ private fun FolderContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
             ) {
                 item { headerContent() }
                 if (selectedFolder == null) {
@@ -2556,10 +2555,10 @@ private fun FolderContent(
                                 painter = painterResource(if (searchQuery.isNotEmpty()) R.drawable.ic_mn_search else R.drawable.ic_mn_folder),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                             )
                         },
-                        modifier = Modifier.padding(top = 48.dp)
+                        modifier = Modifier.padding(top = MediaNestSpacing.hero)
                     )
                 }
             }
@@ -2570,9 +2569,10 @@ private fun FolderContent(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         headerContent()
@@ -2593,7 +2593,7 @@ private fun FolderContent(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.TextPrimary
                                 ),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
                         items(currentFolders, key = { "folder_${it.id}" }) { folder ->
@@ -2615,8 +2615,8 @@ private fun FolderContent(
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.TextPrimary
-                                ),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                ).tabular(),
+                                modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
                         items(currentVideos, key = { "video_${it.id}" }) { video ->
@@ -2689,8 +2689,9 @@ private fun FolderContent(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     item {
                         headerContent()
@@ -2711,7 +2712,7 @@ private fun FolderContent(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.TextPrimary
                                 ),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
                         items(currentFolders, key = { "folder_${it.id}" }) { folder ->
@@ -2733,8 +2734,8 @@ private fun FolderContent(
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.TextPrimary
-                                ),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                ).tabular(),
+                                modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
                         items(currentVideos, key = { "video_${it.id}" }) { video ->
@@ -2838,8 +2839,8 @@ private fun FolderCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
         ) {
             // Top Row: Folder Icon Badge and Overflow Action
             Row(
@@ -2849,7 +2850,7 @@ private fun FolderCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(MediaNestColors.AccentDeep),
                     contentAlignment = Alignment.Center
@@ -2858,7 +2859,7 @@ private fun FolderCard(
                         painter = painterResource(R.drawable.ic_mn_folder),
                         contentDescription = null,
                         tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Action)
                     )
                 }
 
@@ -2872,7 +2873,7 @@ private fun FolderCard(
                             painter = painterResource(R.drawable.ic_mn_more),
                             contentDescription = null,
                             tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
 
@@ -2888,7 +2889,7 @@ private fun FolderCard(
                                     painter = painterResource(R.drawable.ic_mn_edit),
                                     contentDescription = "Rename",
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             },
                             onClick = {
@@ -2903,7 +2904,7 @@ private fun FolderCard(
                                     painter = painterResource(R.drawable.ic_mn_trash),
                                     contentDescription = "Delete",
                                     tint = MediaNestColors.Destructive,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             },
                             onClick = {
@@ -2919,8 +2920,7 @@ private fun FolderCard(
             Text(
                 text = folder.name,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp
+                    fontWeight = FontWeight.SemiBold
                 ),
                 color = MediaNestColors.TextPrimary,
                 maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
@@ -2936,16 +2936,15 @@ private fun FolderCard(
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MediaNestShapes.Chip)
                     .background(MediaNestColors.Raised)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs)
             ) {
                 Text(
                     text = countLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
-                    ),
+                    ).tabular(),
                     color = MediaNestColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -2985,12 +2984,12 @@ private fun FolderRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = MediaNestSpacing.CardPaddingCompact, vertical = MediaNestSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(MediaNestColors.AccentDeep),
                 contentAlignment = Alignment.Center
@@ -2999,31 +2998,30 @@ private fun FolderRow(
                     painter = painterResource(R.drawable.ic_mn_folder),
                     contentDescription = null,
                     tint = MediaNestColors.TextPrimary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Action)
                 )
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folder.name,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = MediaNestColors.TextPrimary,
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xxs))
                 val itemCount = stats?.itemCount ?: 0
                 val sizeBytes = stats?.totalSizeBytes ?: 0L
                 val sizeText = if (sizeBytes > 0L) " • ${Formatter.formatShortFileSize(context, sizeBytes)}" else ""
                 Text(
                     text = "$itemCount ${if (itemCount == 1) "item" else "items"}$sizeText",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MediaNestColors.TextSecondary
                 )
             }
@@ -3037,7 +3035,7 @@ private fun FolderRow(
                     painter = painterResource(R.drawable.ic_mn_edit),
                     contentDescription = null,
                     tint = MediaNestColors.TextSecondary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
 
@@ -3050,7 +3048,7 @@ private fun FolderRow(
                     painter = painterResource(R.drawable.ic_mn_trash),
                     contentDescription = null,
                     tint = MediaNestColors.Destructive,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
         }
@@ -3111,22 +3109,21 @@ private fun LibraryStatsLine(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = MediaNestColors.Accent,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(MediaNestIconSize.Small)
         )
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = MediaNestColors.TextSecondary,
-                fontSize = 12.sp
-            )
+                color = MediaNestColors.TextSecondary
+            ).tabular()
         )
     }
 }

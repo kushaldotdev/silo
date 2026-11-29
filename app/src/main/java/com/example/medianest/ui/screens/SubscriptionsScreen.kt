@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +68,9 @@ import com.example.medianest.ui.components.FullTitlesToggle
 import com.example.medianest.ui.components.LoadingState
 import com.example.medianest.ui.components.LocalFullTitles
 import com.example.medianest.ui.components.MediaNestSnackbarHost
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.SortCategory
 import com.example.medianest.ui.viewmodel.SortDirection
@@ -152,7 +154,7 @@ fun SubscriptionsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = MediaNestSpacing.xs),
                 horizontalArrangement = if (showFullTitlesToggle) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -166,7 +168,7 @@ fun SubscriptionsScreen(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                 ) {
                     Text(
                         text = "Show Shorts",
@@ -191,8 +193,8 @@ fun SubscriptionsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 item { headerContent() }
                 item { controlsRow() }
@@ -203,8 +205,8 @@ fun SubscriptionsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 item { headerContent() }
                 item { controlsRow() }
@@ -215,7 +217,7 @@ fun SubscriptionsScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 32.dp)
+                            .padding(vertical = MediaNestSpacing.xxxl)
                     )
                 }
             }
@@ -225,9 +227,9 @@ fun SubscriptionsScreen(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     headerContent()
@@ -258,14 +260,12 @@ fun SubscriptionsScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "*Automatically downloads new uploads*",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontStyle = FontStyle.Italic
-                        ),
+                        text = "Automatically downloads new uploads",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = MediaNestSpacing.sm),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -278,8 +278,8 @@ fun SubscriptionsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 item { headerContent() }
                 item { controlsRow() }
@@ -306,14 +306,12 @@ fun SubscriptionsScreen(
                 }
                 item {
                     Text(
-                        text = "*Automatically downloads new uploads*",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontStyle = FontStyle.Italic
-                        ),
+                        text = "Automatically downloads new uploads",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = MediaNestSpacing.sm),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -327,7 +325,7 @@ fun SubscriptionsScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 80.dp)
+                .padding(bottom = MediaNestSizes.BottomNavHeight + MediaNestSpacing.lg)
         )
 
         pendingUnsubscribe?.let { sub ->
@@ -391,7 +389,7 @@ private fun SubscriptionCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -406,7 +404,7 @@ private fun SubscriptionCard(
                     isPlaylist = subscription.sourceType == "playlist",
                     size = 52.dp
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(MediaNestSpacing.GroupGap))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = subscription.name,
@@ -417,24 +415,24 @@ private fun SubscriptionCard(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
             HorizontalDivider(
                 modifier = Modifier.fillMaxWidth(),
-                thickness = 0.5.dp,
+                thickness = MediaNestSizes.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(MediaNestSpacing.xs))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                     ) {
                         Text(
                             "Auto-download",
@@ -449,7 +447,7 @@ private fun SubscriptionCard(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                     ) {
                         Text(
                             "Audio only",
@@ -465,28 +463,28 @@ private fun SubscriptionCard(
                 }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
                 ) {
                     IconButton(
                         onClick = onCopyLink,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(MediaNestSizes.RowDefault)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_copy),
                             contentDescription = "Copy link",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
                     IconButton(
                         onClick = onUnsubscribe,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(MediaNestSizes.RowDefault)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_trash),
                             contentDescription = if (subscription.sourceType == "playlist") "Delete playlist" else "Unsubscribe",
                             tint = MediaNestColors.Destructive,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
                 }
