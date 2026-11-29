@@ -138,17 +138,14 @@ fun SubscriptionsScreen(
     } ?: emptyList()
 
     val sortedFiltered = remember(filtered, sortCategory, sortDirection) {
+        val isAsc = sortDirection == SortDirection.ASC
         val comparator: Comparator<SubscriptionEntity> = when (sortCategory) {
-            SortCategory.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-            SortCategory.LAST_WATCHED -> compareBy { it.lastCheckedAt }
-            SortCategory.DATE_ADDED, SortCategory.DATE_PUBLISHED -> compareBy { it.createdAt }
-            else -> compareBy { it.createdAt }
+            SortCategory.NAME -> if (isAsc) compareBy(String.CASE_INSENSITIVE_ORDER) { it.name } else compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            SortCategory.LAST_WATCHED -> if (isAsc) compareBy { it.lastCheckedAt } else compareByDescending { it.lastCheckedAt }
+            SortCategory.DATE_PUBLISHED -> if (isAsc) compareBy { it.updatedAt } else compareByDescending { it.updatedAt }
+            SortCategory.DATE_ADDED, SortCategory.DURATION, SortCategory.SIZE -> if (isAsc) compareBy { it.createdAt } else compareByDescending { it.createdAt }
         }
-        if (sortDirection == SortDirection.ASC) {
-            filtered.sortedWith(comparator)
-        } else {
-            filtered.sortedWith(comparator.reversed())
-        }
+        filtered.sortedWith(comparator)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

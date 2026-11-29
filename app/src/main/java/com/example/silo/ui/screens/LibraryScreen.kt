@@ -490,6 +490,7 @@ fun LibraryScreen(
                                 videos = currentVideos,
                                 videoFolderMap = videoFolderMap,
                                 viewMode = uiState.viewMode,
+                                dateMode = if (uiState.sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                                 isSelectionMode = uiState.isSelectionMode,
                                 selectedIds = uiState.selectedVideoIds,
                                 expandedDownloadVideoId = expandedDownloadVideoId,
@@ -586,6 +587,7 @@ fun LibraryScreen(
                                 videos = currentFavorites,
                                 videoFolderMap = videoFolderMap,
                                 viewMode = uiState.viewMode,
+                                dateMode = if (uiState.sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                                 isSelectionMode = uiState.isSelectionMode,
                                 selectedIds = uiState.selectedVideoIds,
                                 expandedDownloadVideoId = expandedDownloadVideoId,
@@ -681,6 +683,7 @@ fun LibraryScreen(
                                 videos = currentWatched,
                                 videoFolderMap = videoFolderMap,
                                 viewMode = uiState.viewMode,
+                                dateMode = if (uiState.sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                                 isSelectionMode = uiState.isSelectionMode,
                                 selectedIds = uiState.selectedVideoIds,
                                 expandedDownloadVideoId = expandedDownloadVideoId,
@@ -805,6 +808,7 @@ fun LibraryScreen(
                             },
                             listState = tabListState,
                             gridListState = tabGridListState,
+                            dateMode = if (uiState.sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                             headerContent = headerContent
                         )
                     }
@@ -1347,11 +1351,7 @@ fun LibraryScreen(
 
             // Sort Bottom Sheet
             if (showSortBottomSheet) {
-                val sortOptions = when (uiState.currentTab) {
-                    LibraryTab.HISTORY -> SiloSortOption.HistoryMediaOptions
-                    LibraryTab.PLAYLISTS, LibraryTab.SUBSCRIPTIONS -> SiloSortOption.SubscriptionMediaOptions
-                    else -> SiloSortOption.CollectionsMediaOptions
-                }
+                val sortOptions = SiloSortOption.DefaultMediaOptions
                 val rawSelectedSortBy = when (uiState.sortCategory) {
                     SortCategory.DATE_PUBLISHED -> "DATE_PUBLISHED"
                     SortCategory.LAST_WATCHED -> "LAST_WATCHED"
@@ -2172,6 +2172,7 @@ private fun VideoListLayout(
     showContinueWatching: Boolean = false,
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
+    dateMode: CardDateMode = CardDateMode.PUBLISHED,
     listState: LazyListState = rememberLazyListState(),
     gridListState: LazyListState = rememberLazyListState(),
     headerContent: @Composable () -> Unit = {}
@@ -2286,6 +2287,8 @@ private fun VideoListLayout(
                                 thumbnailUrl = video.thumbnailUrl,
                                 durationSeconds = video.durationSeconds,
                                 uploadDate = video.uploadDate,
+                                lastWatchedAt = listOfNotNull(video.lastPlayedAt, history?.playedAt).maxOrNull(),
+                                dateMode = dateMode,
                                 isFavorite = video.favorite,
                                 isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
                                 isSelected = selectedIds.contains(video.id),
@@ -2386,6 +2389,8 @@ private fun VideoListLayout(
                     thumbnailUrl = video.thumbnailUrl,
                     durationSeconds = video.durationSeconds,
                     uploadDate = video.uploadDate,
+                    lastWatchedAt = listOfNotNull(video.lastPlayedAt, history?.playedAt).maxOrNull(),
+                    dateMode = dateMode,
                     isFavorite = video.favorite,
                     isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
                     isSelected = selectedIds.contains(video.id),
@@ -2474,6 +2479,7 @@ private fun FolderContent(
     onCopyLink: ((String) -> Unit)? = null,
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
+    dateMode: CardDateMode = CardDateMode.PUBLISHED,
     listState: LazyListState = rememberLazyListState(),
     gridListState: LazyListState = rememberLazyListState(),
     headerContent: @Composable () -> Unit = {}
@@ -2783,6 +2789,8 @@ private fun FolderContent(
                                         thumbnailUrl = video.thumbnailUrl,
                                         durationSeconds = video.durationSeconds,
                                         uploadDate = video.uploadDate,
+                                        lastWatchedAt = listOfNotNull(video.lastPlayedAt, history?.playedAt).maxOrNull(),
+                                        dateMode = dateMode,
                                         isFavorite = video.favorite,
                                         isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
                                         isSelected = selectedIds.contains(video.id),
@@ -2912,6 +2920,8 @@ private fun FolderContent(
                                 thumbnailUrl = video.thumbnailUrl,
                                 durationSeconds = video.durationSeconds,
                                 uploadDate = video.uploadDate,
+                                lastWatchedAt = listOfNotNull(video.lastPlayedAt, history?.playedAt).maxOrNull(),
+                                dateMode = dateMode,
                                 isFavorite = video.favorite,
                                 isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
                                 isSelected = selectedIds.contains(video.id),

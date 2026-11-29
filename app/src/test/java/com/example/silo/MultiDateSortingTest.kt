@@ -30,36 +30,19 @@ class MultiDateSortingTest {
 
     @Test
     fun testCuratedOptionsLists() {
-        val collections = SiloSortOption.CollectionsMediaOptions
-        assertEquals(6, collections.size)
-        assertEquals(listOf(
-            SiloSortOption.DATE_ADDED,
+        val expected = listOf(
             SiloSortOption.DATE_PUBLISHED,
             SiloSortOption.LAST_WATCHED,
+            SiloSortOption.DATE_ADDED,
             SiloSortOption.TITLE,
             SiloSortOption.DURATION,
             SiloSortOption.SIZE
-        ), collections)
+        )
 
-        val subscriptions = SiloSortOption.SubscriptionMediaOptions
-        assertEquals(5, subscriptions.size)
-        assertEquals(listOf(
-            SiloSortOption.DATE_PUBLISHED,
-            SiloSortOption.DATE_ADDED,
-            SiloSortOption.LAST_WATCHED,
-            SiloSortOption.TITLE,
-            SiloSortOption.DURATION
-        ), subscriptions)
-
-        val history = SiloSortOption.HistoryMediaOptions
-        assertEquals(5, history.size)
-        assertEquals(listOf(
-            SiloSortOption.LAST_WATCHED,
-            SiloSortOption.DATE_ADDED,
-            SiloSortOption.DATE_PUBLISHED,
-            SiloSortOption.TITLE,
-            SiloSortOption.DURATION
-        ), history)
+        assertEquals(expected, SiloSortOption.DefaultMediaOptions)
+        assertEquals(expected, SiloSortOption.CollectionsMediaOptions)
+        assertEquals(expected, SiloSortOption.SubscriptionMediaOptions)
+        assertEquals(expected, SiloSortOption.HistoryMediaOptions)
     }
 
     @Test

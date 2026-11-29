@@ -28,6 +28,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -79,7 +80,7 @@ data class LibraryUiState(
     val searchQuery: String = "",
     val currentTab: LibraryTab = LibraryTab.HISTORY,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
-    val sortCategory: SortCategory = SortCategory.DATE_PUBLISHED,
+    val sortCategory: SortCategory = SortCategory.LAST_WATCHED,
     val sortDirection: SortDirection = SortDirection.DESC,
     val selectedFolder: FolderEntity? = null,
     val folderStack: List<FolderEntity> = emptyList(),
@@ -145,7 +146,8 @@ class LibraryViewModel @Inject constructor(
         query: String,
         mediaType: MediaTypeFilter,
         sortCat: SortCategory,
-        sortDir: SortDirection
+        sortDir: SortDirection,
+        historyMap: Map<String, HistoryEntity> = emptyMap()
     ): List<VideoEntity> {
         var filtered = list
         if (query.isNotBlank()) {
@@ -163,8 +165,10 @@ class LibraryViewModel @Inject constructor(
 
         val isAsc = sortDir == SortDirection.ASC
         val comparator: Comparator<VideoEntity> = when (sortCat) {
-            SortCategory.DATE_PUBLISHED -> UiUtils.nullsLastComparator(isAsc) { UiUtils.parseUploadDate(it.uploadDate)?.time }
-            SortCategory.LAST_WATCHED -> UiUtils.nullsLastComparator(isAsc) { it.lastPlayedAt }
+            SortCategory.DATE_PUBLISHED -> UiUtils.nullsLastComparator(isAsc) { UiUtils.parseUploadDate(it.uploadDate, it.addedAt)?.time }
+            SortCategory.LAST_WATCHED -> UiUtils.nullsLastComparator(isAsc) { v ->
+                listOfNotNull(v.lastPlayedAt, historyMap[v.id]?.playedAt).maxOrNull()
+            }
             SortCategory.DATE_ADDED -> if (isAsc) compareBy { it.addedAt } else compareByDescending { it.addedAt }
             SortCategory.NAME -> if (isAsc) compareBy(String.CASE_INSENSITIVE_ORDER) { it.title } else compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title }
             SortCategory.DURATION -> if (isAsc) compareBy { it.durationSeconds } else compareByDescending { it.durationSeconds }
@@ -191,14 +195,18 @@ class LibraryViewModel @Inject constructor(
     val playbackHistory: StateFlow<List<HistoryEntity>> = historyDao.getAllHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val historyByVideoIdFlow: Flow<Map<String, HistoryEntity>> = playbackHistory
+        .map { list -> list.associateBy { it.videoId } }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val videos: StateFlow<List<VideoEntity>?> = combine(
         videoDao.getWatchHistoryVideos(),
         _searchQuery,
         _uiState.map { Triple(it.mediaTypeFilter, it.sortCategory, it.sortDirection) }.distinctUntilChanged(),
-        _historyLimit
-    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit ->
-        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir)
+        _historyLimit,
+        historyByVideoIdFlow
+    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit, historyMap ->
+        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir, historyMap)
         sorted.take(limit)
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -207,9 +215,10 @@ class LibraryViewModel @Inject constructor(
         videoDao.getFavoriteVideos(),
         _searchQuery,
         _uiState.map { Triple(it.mediaTypeFilter, it.sortCategory, it.sortDirection) }.distinctUntilChanged(),
-        _favoritesLimit
-    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit ->
-        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir)
+        _favoritesLimit,
+        historyByVideoIdFlow
+    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit, historyMap ->
+        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir, historyMap)
         sorted.take(limit)
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -218,9 +227,10 @@ class LibraryViewModel @Inject constructor(
         videoDao.getWatchedVideos(),
         _searchQuery,
         _uiState.map { Triple(it.mediaTypeFilter, it.sortCategory, it.sortDirection) }.distinctUntilChanged(),
-        _watchedLimit
-    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit ->
-        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir)
+        _watchedLimit,
+        historyByVideoIdFlow
+    ) { rawVideos, query, (mediaType, sortCat, sortDir), limit, historyMap ->
+        val sorted = sortAndFilterVideos(rawVideos, query, mediaType, sortCat, sortDir, historyMap)
         sorted.take(limit)
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -229,15 +239,16 @@ class LibraryViewModel @Inject constructor(
         _uiState.map { it.selectedFolder }.distinctUntilChanged(),
         _searchQuery,
         _uiState.map { Triple(it.mediaTypeFilter, it.sortCategory, it.sortDirection) }.distinctUntilChanged(),
-        _folderVideosLimit
-    ) { selectedFolder, query, (mediaType, sortCat, sortDir), limit ->
-        selectedFolder to Triple(query, Triple(mediaType, sortCat, sortDir), limit)
-    }.flatMapLatest { (selectedFolder, params) ->
-        val (query, filters, limit) = params
+        _folderVideosLimit,
+        historyByVideoIdFlow
+    ) { selectedFolder, query, (mediaType, sortCat, sortDir), limit, historyMap ->
+        Triple(selectedFolder, query, Triple(Triple(mediaType, sortCat, sortDir), limit, historyMap))
+    }.flatMapLatest { (selectedFolder, query, params) ->
+        val (filters, limit, historyMap) = params
         val (mediaType, sortCat, sortDir) = filters
         if (selectedFolder != null) {
             videoFolderDao.getVideosInFolder(selectedFolder.id).map { raw ->
-                val sorted = sortAndFilterVideos(raw, query, mediaType, sortCat, sortDir)
+                val sorted = sortAndFilterVideos(raw, query, mediaType, sortCat, sortDir, historyMap)
                 sorted.take(limit)
             }
         } else {
@@ -245,53 +256,99 @@ class LibraryViewModel @Inject constructor(
                 flowOf(emptyList())
             } else {
                 videoFolderDao.searchVideosInAnyFolder(query).map { raw ->
-                    val sorted = sortAndFilterVideos(raw, query, mediaType, sortCat, sortDir)
+                    val sorted = sortAndFilterVideos(raw, query, mediaType, sortCat, sortDir, historyMap)
                     sorted.take(limit)
                 }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val rootFolders: StateFlow<List<FolderEntity>?> = combine(
-        folderDao.getRootFolders(),
-        _searchQuery,
-        _uiState.map { it.sortCategory to it.sortDirection }.distinctUntilChanged()
-    ) { folders, query, (sortCat, sortDir) ->
+    private data class FolderSortMeta(
+        val latestPublishedAt: Long?,
+        val latestWatchedAt: Long?,
+        val totalDurationSeconds: Long,
+        val totalSizeBytes: Long
+    )
+
+    private val folderSortMetaFlow: Flow<Map<Long, FolderSortMeta>> = combine(
+        videoFolderDao.getAllJoinsFlow(),
+        videoDao.getAllVideos(),
+        historyByVideoIdFlow
+    ) { joins, videos, historyMap ->
+        val videoMap = videos.associateBy { it.id }
+        joins.groupBy { it.folderId }.mapValues { (_, folderJoins) ->
+            var maxPublished: Long? = null
+            var maxWatched: Long? = null
+            var totalDuration = 0L
+            var totalSize = 0L
+            folderJoins.forEach { join ->
+                val v = videoMap[join.videoId] ?: return@forEach
+                val pub = UiUtils.parseUploadDate(v.uploadDate, v.addedAt)?.time
+                if (pub != null && (maxPublished == null || pub > maxPublished!!)) maxPublished = pub
+                val watched = listOfNotNull(v.lastPlayedAt, historyMap[v.id]?.playedAt).maxOrNull()
+                if (watched != null && (maxWatched == null || watched > maxWatched!!)) maxWatched = watched
+                totalDuration += v.durationSeconds
+                totalSize += if (v.localFilePath.isNotEmpty()) {
+                    try {
+                        val f = File(v.localFilePath)
+                        if (f.exists()) f.length() else (v.durationSeconds * 2500000L) / 8L
+                    } catch (_: Exception) {
+                        (v.durationSeconds * 2500000L) / 8L
+                    }
+                } else {
+                    (v.durationSeconds * 2500000L) / 8L
+                }
+            }
+            FolderSortMeta(maxPublished, maxWatched, totalDuration, totalSize)
+        }
+    }
+
+    private fun sortFolders(
+        folders: List<FolderEntity>,
+        query: String,
+        sortCat: SortCategory,
+        sortDir: SortDirection,
+        metaMap: Map<Long, FolderSortMeta>
+    ): List<FolderEntity> {
         var list = folders
         if (query.isNotBlank()) {
             list = list.filter { it.name.contains(query, ignoreCase = true) }
         }
+        val isAsc = sortDir == SortDirection.ASC
         val comparator: Comparator<FolderEntity> = when (sortCat) {
-            SortCategory.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-            SortCategory.DATE_ADDED, SortCategory.DATE_PUBLISHED, SortCategory.LAST_WATCHED -> compareBy { it.createdAt }
-            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            SortCategory.NAME -> if (isAsc) compareBy(String.CASE_INSENSITIVE_ORDER) { it.name } else compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            SortCategory.DATE_PUBLISHED -> UiUtils.nullsLastComparator(isAsc) { metaMap[it.id]?.latestPublishedAt ?: it.createdAt }
+            SortCategory.LAST_WATCHED -> UiUtils.nullsLastComparator(isAsc) { metaMap[it.id]?.latestWatchedAt ?: it.createdAt }
+            SortCategory.DATE_ADDED -> if (isAsc) compareBy { it.createdAt } else compareByDescending { it.createdAt }
+            SortCategory.DURATION -> if (isAsc) compareBy { metaMap[it.id]?.totalDurationSeconds ?: 0L } else compareByDescending { metaMap[it.id]?.totalDurationSeconds ?: 0L }
+            SortCategory.SIZE -> if (isAsc) compareBy { metaMap[it.id]?.totalSizeBytes ?: 0L } else compareByDescending { metaMap[it.id]?.totalSizeBytes ?: 0L }
         }
-        if (sortDir == SortDirection.ASC) list.sortedWith(comparator) else list.sortedWith(comparator.reversed())
+        return list.sortedWith(comparator)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val rootFolders: StateFlow<List<FolderEntity>?> = combine(
+        folderDao.getRootFolders(),
+        _searchQuery,
+        _uiState.map { it.sortCategory to it.sortDirection }.distinctUntilChanged(),
+        folderSortMetaFlow
+    ) { folders, query, (sortCat, sortDir), metaMap ->
+        sortFolders(folders, query, sortCat, sortDir, metaMap)
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val childFolders: StateFlow<List<FolderEntity>> = combine(
         _uiState.map { it.selectedFolder }.distinctUntilChanged(),
         _searchQuery,
-        _uiState.map { it.sortCategory to it.sortDirection }.distinctUntilChanged()
-    ) { selectedFolder, query, (sortCat, sortDir) ->
-        selectedFolder to Pair(query, sortCat to sortDir)
-    }.flatMapLatest { (selectedFolder, params) ->
-        val (query, sortParams) = params
-        val (sortCat, sortDir) = sortParams
+        _uiState.map { it.sortCategory to it.sortDirection }.distinctUntilChanged(),
+        folderSortMetaFlow
+    ) { selectedFolder, query, (sortCat, sortDir), metaMap ->
+        Triple(selectedFolder, query, Triple(sortCat, sortDir, metaMap))
+    }.flatMapLatest { (selectedFolder, query, params) ->
+        val (sortCat, sortDir, metaMap) = params
         if (selectedFolder != null) {
             folderDao.getChildFolders(selectedFolder.id).map { raw ->
-                var list = raw
-                if (query.isNotBlank()) {
-                    list = list.filter { it.name.contains(query, ignoreCase = true) }
-                }
-                val comparator: Comparator<FolderEntity> = when (sortCat) {
-                    SortCategory.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-                    SortCategory.DATE_ADDED, SortCategory.DATE_PUBLISHED, SortCategory.LAST_WATCHED -> compareBy { it.createdAt }
-                    else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-                }
-                if (sortDir == SortDirection.ASC) list.sortedWith(comparator) else list.sortedWith(comparator.reversed())
+                sortFolders(raw, query, sortCat, sortDir, metaMap)
             }
         } else {
             flowOf(emptyList())
@@ -393,6 +450,69 @@ class LibraryViewModel @Inject constructor(
     private val _fetchedStreams = MutableStateFlow<ExtractedVideoInfo?>(null)
     val fetchedStreams: StateFlow<ExtractedVideoInfo?> = _fetchedStreams
 
+    private val tabSortState = MutableStateFlow<Map<LibraryTab, Pair<SortCategory, SortDirection>>>(
+        LibraryTab.entries.associateWith { defaultSortFor(it) }
+    )
+
+    private fun defaultSortFor(tab: LibraryTab): Pair<SortCategory, SortDirection> = when (tab) {
+        LibraryTab.HISTORY -> SortCategory.LAST_WATCHED to SortDirection.DESC
+        LibraryTab.WATCHED -> SortCategory.DATE_PUBLISHED to SortDirection.DESC
+        LibraryTab.FAVORITES -> SortCategory.DATE_PUBLISHED to SortDirection.DESC
+        LibraryTab.FOLDERS -> SortCategory.NAME to SortDirection.ASC
+        LibraryTab.PLAYLISTS -> SortCategory.DATE_ADDED to SortDirection.DESC
+        LibraryTab.SUBSCRIPTIONS -> SortCategory.NAME to SortDirection.ASC
+    }
+
+    private fun parseSortMode(mode: String, tab: LibraryTab): Pair<SortCategory, SortDirection> {
+        val (defaultCat, defaultDir) = defaultSortFor(tab)
+        val upper = mode.trim().uppercase()
+        val dir = when {
+            upper.endsWith("_ASC") -> SortDirection.ASC
+            upper.endsWith("_DESC") -> SortDirection.DESC
+            else -> defaultDir
+        }
+        val rawCat = upper.removeSuffix("_ASC").removeSuffix("_DESC")
+        val cat = when (rawCat) {
+            "DATE_PUBLISHED" -> SortCategory.DATE_PUBLISHED
+            "LAST_WATCHED" -> SortCategory.LAST_WATCHED
+            "DATE_ADDED", "DATE" -> SortCategory.DATE_ADDED
+            "NAME", "TITLE" -> SortCategory.NAME
+            "DURATION" -> SortCategory.DURATION
+            "SIZE" -> SortCategory.SIZE
+            else -> defaultCat
+        }
+        return cat to dir
+    }
+
+    private fun persistTabSort(tab: LibraryTab, category: SortCategory, direction: SortDirection) {
+        val mode = "${category.name}_${direction.name}"
+        viewModelScope.launch {
+            when (tab) {
+                LibraryTab.HISTORY -> collectionsPreferences.setSortModeHistory(mode)
+                LibraryTab.WATCHED -> collectionsPreferences.setSortModeWatched(mode)
+                LibraryTab.FOLDERS -> collectionsPreferences.setSortModeFolders(mode)
+                LibraryTab.FAVORITES -> collectionsPreferences.setSortModeFavorites(mode)
+                LibraryTab.PLAYLISTS -> collectionsPreferences.setSortModePlaylists(mode)
+                LibraryTab.SUBSCRIPTIONS -> collectionsPreferences.setSortModeChannels(mode)
+            }
+        }
+    }
+
+    private fun observeTabSortPreference(tab: LibraryTab, flow: Flow<String>) {
+        viewModelScope.launch {
+            flow.collect { modeStr ->
+                val parsed = parseSortMode(modeStr, tab)
+                tabSortState.value = tabSortState.value + (tab to parsed)
+                if (_uiState.value.currentTab == tab) {
+                    _uiState.value = _uiState.value.copy(
+                        sortCategory = parsed.first,
+                        sortDirection = parsed.second
+                    )
+                }
+            }
+        }
+    }
+
     init {
         viewModelScope.launch {
             collectionsPreferences.viewMode.collect { modeStr ->
@@ -403,6 +523,12 @@ class LibraryViewModel @Inject constructor(
                 }
             }
         }
+        observeTabSortPreference(LibraryTab.HISTORY, collectionsPreferences.sortModeHistory)
+        observeTabSortPreference(LibraryTab.WATCHED, collectionsPreferences.sortModeWatched)
+        observeTabSortPreference(LibraryTab.FOLDERS, collectionsPreferences.sortModeFolders)
+        observeTabSortPreference(LibraryTab.FAVORITES, collectionsPreferences.sortModeFavorites)
+        observeTabSortPreference(LibraryTab.PLAYLISTS, collectionsPreferences.sortModePlaylists)
+        observeTabSortPreference(LibraryTab.SUBSCRIPTIONS, collectionsPreferences.sortModeChannels)
     }
 
     fun fetchStreamsFor(videoId: String) {
@@ -502,19 +628,25 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun setSort(category: SortCategory, direction: SortDirection) {
+        val currentTab = _uiState.value.currentTab
+        tabSortState.value = tabSortState.value + (currentTab to (category to direction))
         _uiState.value = _uiState.value.copy(sortCategory = category, sortDirection = direction)
+        persistTabSort(currentTab, category, direction)
     }
 
     fun toggleSort(category: SortCategory) {
+        val currentTab = _uiState.value.currentTab
         val currentCat = _uiState.value.sortCategory
         val currentDir = _uiState.value.sortDirection
-        if (currentCat == category) {
-            val newDir = if (currentDir == SortDirection.DESC) SortDirection.ASC else SortDirection.DESC
-            _uiState.value = _uiState.value.copy(sortDirection = newDir)
+        val (newCat, newDir) = if (currentCat == category) {
+            category to if (currentDir == SortDirection.DESC) SortDirection.ASC else SortDirection.DESC
         } else {
             val defaultDir = if (category == SortCategory.NAME) SortDirection.ASC else SortDirection.DESC
-            _uiState.value = _uiState.value.copy(sortCategory = category, sortDirection = defaultDir)
+            category to defaultDir
         }
+        tabSortState.value = tabSortState.value + (currentTab to (newCat to newDir))
+        _uiState.value = _uiState.value.copy(sortCategory = newCat, sortDirection = newDir)
+        persistTabSort(currentTab, newCat, newDir)
     }
 
     fun setTab(tab: LibraryTab) {
@@ -522,14 +654,11 @@ class LibraryViewModel @Inject constructor(
         _favoritesLimit.value = 10
         _folderVideosLimit.value = 10
         _watchedLimit.value = 10
-        val newSortCat = when (tab) {
-            LibraryTab.HISTORY -> if (_uiState.value.sortCategory == SortCategory.SIZE) SortCategory.LAST_WATCHED else _uiState.value.sortCategory
-            LibraryTab.PLAYLISTS, LibraryTab.SUBSCRIPTIONS -> if (_uiState.value.sortCategory == SortCategory.SIZE) SortCategory.DATE_ADDED else _uiState.value.sortCategory
-            else -> _uiState.value.sortCategory
-        }
+        val (savedCat, savedDir) = tabSortState.value[tab] ?: defaultSortFor(tab)
         _uiState.value = _uiState.value.copy(
             currentTab = tab,
-            sortCategory = newSortCat,
+            sortCategory = savedCat,
+            sortDirection = savedDir,
             selectedFolder = null,
             folderStack = emptyList(),
             isSelectionMode = false,
@@ -590,10 +719,12 @@ class LibraryViewModel @Inject constructor(
             val oldCount = existing.watchCount
             videoDao.setWatchCount(videoId, newCount)
             if (newCount > oldCount) {
+                val now = System.currentTimeMillis()
+                videoDao.updateLastPlayedAt(videoId, now)
                 historyDao.insertWatchSession(
                     com.example.silo.data.local.entity.WatchSessionEntity(
                         videoId = videoId,
-                        watchedAt = System.currentTimeMillis()
+                        watchedAt = now
                     )
                 )
             }
