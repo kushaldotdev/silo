@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -74,6 +75,7 @@ private fun FolderBadges(folders: List<FolderEntity>) {
         ) {
             val firstFolder = folders.first()
             Surface(
+                modifier = Modifier.weight(1f, fill = false),
                 shape = MediaNestShapes.Keycap,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -92,15 +94,14 @@ private fun FolderBadges(folders: List<FolderEntity>) {
                         text = firstFolder.name,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 70.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             if (folders.size > 1) {
                 var expanded by remember { mutableStateOf(false) }
-                Box {
+                Box(modifier = Modifier.wrapContentWidth()) {
                     Surface(
                         shape = MediaNestShapes.Keycap,
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -114,7 +115,9 @@ private fun FolderBadges(folders: List<FolderEntity>) {
                         ) {
                             Text(
                                 text = "+${folders.size - 1}",
-                                style = MaterialTheme.typography.labelSmall.tabular()
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -235,7 +238,7 @@ fun UnifiedVideoCard(
                             .align(Alignment.TopStart)
                             .padding(MediaNestSpacing.sm)
                             .background(
-                                color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
+                                color = Color.Black.copy(alpha = 0.65f),
                                 shape = MediaNestShapes.Keycap
                             )
                             .padding(MediaNestSpacing.xs),
@@ -257,7 +260,7 @@ fun UnifiedVideoCard(
                             .align(Alignment.BottomStart)
                             .padding(MediaNestSpacing.sm)
                             .background(
-                                color = MediaNestColors.PlayerSurface.copy(alpha = 0.6f),
+                                color = Color.Black.copy(alpha = 0.65f),
                                 shape = MediaNestShapes.Keycap
                             )
                             .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
@@ -288,7 +291,7 @@ fun UnifiedVideoCard(
                             .align(Alignment.BottomEnd)
                             .padding(MediaNestSpacing.sm)
                             .background(
-                                color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
+                                color = Color.Black.copy(alpha = 0.65f),
                                 shape = MediaNestShapes.Keycap
                             )
                             .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
@@ -317,12 +320,14 @@ fun UnifiedVideoCard(
             // Info Column
             Column(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
                     .padding(MediaNestSpacing.CardPaddingCompact)
                     .animateContentSize(
                         animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
                     )
             ) {
-                if (config.showFolderBadges) {
+                if (config.showFolderBadges && folders.isNotEmpty()) {
                     FolderBadges(folders)
                     Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
                 }
@@ -337,6 +342,7 @@ fun UnifiedVideoCard(
                         Text(
                             text = displayTitle,
                             style = MaterialTheme.typography.titleSmall,
+                            minLines = if (isTitleExpanded) 1 else 2,
                             maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
@@ -381,6 +387,7 @@ fun UnifiedVideoCard(
 
                 // Action 3-dot button (if selection mode is disabled)
                 if (!config.showSelectionCheckbox && config.showMoreButton) {
+                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -551,7 +558,7 @@ fun UnifiedVideoRow(
                                 .align(Alignment.TopStart)
                                 .padding(MediaNestSpacing.xs)
                                 .background(
-                                    color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
+                                    color = Color.Black.copy(alpha = 0.65f),
                                     shape = MediaNestShapes.Keycap
                                 )
                                 .padding(MediaNestSpacing.xxs),
@@ -573,7 +580,7 @@ fun UnifiedVideoRow(
                                 .align(Alignment.BottomStart)
                                 .padding(MediaNestSpacing.xs)
                                 .background(
-                                    color = MediaNestColors.PlayerSurface.copy(alpha = 0.6f),
+                                    color = Color.Black.copy(alpha = 0.65f),
                                     shape = MediaNestShapes.Keycap
                                 )
                                 .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs),
@@ -604,7 +611,7 @@ fun UnifiedVideoRow(
                                 .align(Alignment.BottomEnd)
                                 .padding(MediaNestSpacing.xs)
                                 .background(
-                                    color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
+                                    color = Color.Black.copy(alpha = 0.65f),
                                     shape = MediaNestShapes.Keycap
                                 )
                                 .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)

@@ -22,7 +22,7 @@ fun EndOfListIndicator(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "• You have reached the end of the list •",
+            text = "End of list",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center

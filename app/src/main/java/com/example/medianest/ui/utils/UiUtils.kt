@@ -204,7 +204,7 @@ object UiUtils {
     fun formatRelativeTime(date: Date, abbreviated: Boolean = true): String {
         val diffMs = System.currentTimeMillis() - date.time
         if (diffMs < 0) {
-            return "just now"
+            return if (abbreviated) "Just now" else "just now"
         }
         val diffSec = diffMs / 1000
         val diffMin = diffSec / 60
@@ -224,19 +224,15 @@ object UiUtils {
         val seconds = diffSec % 60
 
         if (abbreviated) {
-            val sb = StringBuilder()
-            if (years > 0) sb.append("${years}y ")
-            if (months > 0) sb.append("${months}mo ")
-            if (weeks > 0) sb.append("${weeks}w ")
-            if (days > 0) sb.append("${days}d ")
-            if (hours > 0) sb.append("${hours}h ")
-            if (minutes > 0) sb.append("${minutes}m ")
-            if (seconds > 0) sb.append("${seconds}s ")
-            
-            val result = sb.toString().trim()
-            if (result.isNotEmpty()) return result
-            
-            return "just now"
+            return when {
+                years > 0 -> "${years}y ago"
+                months > 0 -> "${months}mo ago"
+                weeks > 0 -> "${weeks}w ago"
+                days > 0 -> "${days}d ago"
+                hours > 0 -> "${hours}h ago"
+                minutes > 0 -> "${minutes}m ago"
+                else -> "Just now"
+            }
         } else {
             val parts = mutableListOf<String>()
             if (years > 0) {
