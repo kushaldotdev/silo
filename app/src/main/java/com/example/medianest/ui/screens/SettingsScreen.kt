@@ -2302,7 +2302,6 @@ fun SettingsScreen(
             }
 
             // VPS Sync Activity Log Card
-            var logExpanded by remember { mutableStateOf(false) }
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -2314,7 +2313,7 @@ fun SettingsScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_history),
                                 contentDescription = null,
-                                tint = MediaNestColors.Accent,
+                                tint = MediaNestColors.TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -2324,77 +2323,19 @@ fun SettingsScreen(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 ),
-                                color = MediaNestColors.TextPrimary
+                                color = MediaNestColors.TextSecondary
                             )
                         }
 
-                        Row {
-                            if (logExpanded && viewModel.syncLog.value.isNotEmpty()) {
-                                TextButton(onClick = { viewModel.clearSyncLog() }) {
-                                    Text("Clear", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.Destructive)
-                                }
-                            }
-                            TextButton(onClick = { logExpanded = !logExpanded }) {
-                                Text(
-                                    if (logExpanded) "Hide" else "Show",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MediaNestColors.Accent
-                                )
-                            }
-                        }
-                    }
-
-                    if (logExpanded) {
-                        Spacer(Modifier.height(8.dp))
-                        val log by viewModel.syncLog.collectAsStateWithLifecycle()
-                        if (log.isEmpty()) {
+                        TextButton(
+                            onClick = {},
+                            enabled = false
+                        ) {
                             Text(
-                                "No sync activity recorded yet.",
+                                "Show",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
-                        } else {
-                            LazyColumn(modifier = Modifier.fillMaxWidth().height(150.dp)) {
-                                items(log.take(50)) { entry ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            entry.formattedTime,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
-                                            modifier = Modifier.width(52.dp),
-                                            color = MediaNestColors.TextSecondary
-                                        )
-                                        val iconRes = when (entry.type) {
-                                            "error" -> R.drawable.ic_mn_warning
-                                            "push" -> R.drawable.ic_mn_cloud_up
-                                            "pull" -> R.drawable.ic_mn_cloud_down
-                                            "apply" -> R.drawable.ic_mn_edit
-                                            else -> R.drawable.ic_mn_info
-                                        }
-                                        val tint = when (entry.type) {
-                                            "error" -> MediaNestColors.Destructive
-                                            "apply" -> MediaNestColors.Success
-                                            else -> MediaNestColors.TextSecondary
-                                        }
-                                        Icon(
-                                            painter = painterResource(iconRes),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(12.dp),
-                                            tint = tint
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            (entry.table?.let { "[$it] " } ?: "") + entry.summary,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                            color = MediaNestColors.TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
