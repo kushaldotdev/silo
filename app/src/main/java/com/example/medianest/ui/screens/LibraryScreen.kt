@@ -34,8 +34,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -291,6 +298,27 @@ fun LibraryScreen(
                         uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null -> "Folder collection"
                         else -> "Organized media, playlists & history"
                     },
+                    titleContent = if (!uiState.isSelectionMode && uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null) {
+                        {
+                            Column(verticalArrangement = Arrangement.Center) {
+                                Text(
+                                    text = uiState.selectedFolder!!.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MediaNestColors.TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(MediaNestSpacing.xxs))
+                                Text(
+                                    text = "Folder collection",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MediaNestColors.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else null,
                     navigationIcon = when {
                         uiState.isSelectionMode -> {
                             {
@@ -372,9 +400,7 @@ fun LibraryScreen(
             val showSecondaryFilters = uiState.currentTab in listOf(
                 LibraryTab.HISTORY,
                 LibraryTab.FAVORITES,
-                LibraryTab.WATCHED,
-                LibraryTab.PLAYLISTS,
-                LibraryTab.SUBSCRIPTIONS
+                LibraryTab.WATCHED
             ) || (uiState.currentTab == LibraryTab.FOLDERS && (uiState.selectedFolder != null || !folderVideos.isNullOrEmpty()))
 
             val headerContent: @Composable () -> Unit = {
@@ -788,6 +814,7 @@ fun LibraryScreen(
                             viewMode = uiState.viewMode,
                             sortCategory = uiState.sortCategory,
                             sortDirection = uiState.sortDirection,
+                            onSortClick = { showSortBottomSheet = true },
                             fullTitles = fullTitles,
                             showFullTitlesToggle = false,
                             listState = tabListState,
@@ -807,6 +834,7 @@ fun LibraryScreen(
                             viewMode = uiState.viewMode,
                             sortCategory = uiState.sortCategory,
                             sortDirection = uiState.sortDirection,
+                            onSortClick = { showSortBottomSheet = true },
                             fullTitles = fullTitles,
                             showFullTitlesToggle = false,
                             listState = tabListState,
@@ -1448,7 +1476,37 @@ private fun LibraryHeaderBlock(
                 }
             },
             scrollState = tabScrollState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    val fadePx = 18.dp.toPx()
+                    if (tabScrollState.canScrollBackward && fadePx > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, Color.Black),
+                                startX = 0f,
+                                endX = fadePx
+                            ),
+                            topLeft = Offset.Zero,
+                            size = Size(fadePx, size.height),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
+                    if (tabScrollState.canScrollForward && fadePx > 0f && size.width > fadePx) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startX = size.width - fadePx,
+                                endX = size.width
+                            ),
+                            topLeft = Offset(size.width - fadePx, 0f),
+                            size = Size(fadePx, size.height),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
+                },
             contentPadding = PaddingValues(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
         )
 
@@ -1469,6 +1527,15 @@ private fun LibraryHeaderBlock(
             FullTitlesToggle(
                 checked = fullTitles,
                 onCheckedChange = onFullTitlesChange
+            )
+        }
+
+        if (currentTab == LibraryTab.FOLDERS && selectedFolder != null) {
+            FolderBreadcrumbs(
+                stack = folderStack,
+                onCrumbClick = onCrumbClick,
+                onNavigateBack = onNavigateBackFromFolder,
+                onCreateSubfolder = onCreateSubfolderClick
             )
         }
 
@@ -1536,26 +1603,19 @@ private fun LibraryHeaderBlock(
             }
         }
 
-        LibraryStatsLine(
-            tab = currentTab,
-            historyCount = historyStats.first,
-            historyWatchTimeMs = historyStats.second,
-            watchedCount = watchedCount,
-            favoritesCount = favoritesCount,
-            rootFoldersCount = rootFoldersCount,
-            childFoldersCount = childFoldersCount,
-            folderVideosCount = folderVideosCount,
-            selectedFolder = selectedFolder,
-            playlistsCount = playlistsCount,
-            channelsCount = channelsCount
-        )
-
-        if (currentTab == LibraryTab.FOLDERS && selectedFolder != null) {
-            FolderBreadcrumbs(
-                stack = folderStack,
-                onCrumbClick = onCrumbClick,
-                onNavigateBack = onNavigateBackFromFolder,
-                onCreateSubfolder = onCreateSubfolderClick
+        if (!(currentTab == LibraryTab.FOLDERS && selectedFolder == null)) {
+            LibraryStatsLine(
+                tab = currentTab,
+                historyCount = historyStats.first,
+                historyWatchTimeMs = historyStats.second,
+                watchedCount = watchedCount,
+                favoritesCount = favoritesCount,
+                rootFoldersCount = rootFoldersCount,
+                childFoldersCount = childFoldersCount,
+                folderVideosCount = folderVideosCount,
+                selectedFolder = selectedFolder,
+                playlistsCount = playlistsCount,
+                channelsCount = channelsCount
             )
         }
     }
@@ -1804,21 +1864,6 @@ private fun FolderBreadcrumbs(
             .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MediaNestIconButton(
-            onClick = onNavigateBack,
-            size = MediaNestIconButtonSize.Small,
-            contentDescription = "Back"
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_mn_back),
-                contentDescription = null,
-                tint = MediaNestColors.TextPrimary,
-                modifier = Modifier.size(MediaNestIconSize.Small)
-            )
-        }
-
-        Spacer(Modifier.width(MediaNestSpacing.sm))
-
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -1903,7 +1948,7 @@ private fun ContinueWatchingRow(
             )
             Spacer(Modifier.width(MediaNestSpacing.InlineGap))
             Text(
-                text = "Continue Watching",
+                text = "Continue watching",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold
                 ),
@@ -1936,7 +1981,7 @@ private fun ContinueWatchingCard(
     modifier: Modifier = Modifier
 ) {
     val posSeconds = positionMillis / 1000
-    val posLabel = if (posSeconds > 0) "Left off at ${UiUtils.formatDuration(posSeconds)}" else ""
+    val posLabel = if (posSeconds > 0) "Left off ${UiUtils.formatDuration(posSeconds)}" else ""
     val isAudio = video.mediaType.equals("AUDIO", ignoreCase = true)
 
     GlassCard(
@@ -2052,21 +2097,21 @@ private fun ContinueWatchingCard(
 
                 Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
-                val subtitle = buildString {
-                    if (video.channelName.isNotEmpty()) {
-                        append(video.channelName)
-                    }
-                    if (posLabel.isNotEmpty()) {
-                        if (isNotEmpty()) append(" • ")
-                        append(posLabel)
-                    }
+                if (video.channelName.isNotEmpty()) {
+                    Text(
+                        text = video.channelName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MediaNestColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                if (subtitle.isNotEmpty()) {
+                if (posLabel.isNotEmpty()) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MediaNestColors.TextSecondary,
+                        text = posLabel,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MediaNestColors.Accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2181,7 +2226,7 @@ private fun VideoListLayout(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "All Videos",
+                        text = "All videos",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -2272,7 +2317,7 @@ private fun VideoListLayout(
                 }
                 item {
                     Text(
-                        text = "All Videos",
+                        text = "All videos",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -2638,7 +2683,9 @@ private fun FolderContent(
                                 isSelected = selectedIds.contains(video.id),
                                 playbackProgressFraction = progressFraction,
                                 watchCount = video.watchCount,
-                                folders = videoFolderMap[video.id] ?: emptyList(),
+                                folders = (videoFolderMap[video.id] ?: emptyList()).let { list ->
+                                    if (selectedFolder != null) list.filterNot { it.id == selectedFolder.id } else list
+                                },
                                 mediaType = video.mediaType,
                                 config = VideoCardConfig(
                                     showFavoriteButton = !isSelectionMode,
@@ -2757,7 +2804,9 @@ private fun FolderContent(
                                 isSelected = selectedIds.contains(video.id),
                                 playbackProgressFraction = progressFraction,
                                 watchCount = video.watchCount,
-                                folders = videoFolderMap[video.id] ?: emptyList(),
+                                folders = (videoFolderMap[video.id] ?: emptyList()).let { list ->
+                                    if (selectedFolder != null) list.filterNot { it.id == selectedFolder.id } else list
+                                },
                                 mediaType = video.mediaType,
                                 config = VideoCardConfig(
                                     showFavoriteButton = !isSelectionMode,
@@ -2923,9 +2972,9 @@ private fun FolderCard(
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = MediaNestColors.TextPrimary,
-                maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             // Item Count and Size Badge

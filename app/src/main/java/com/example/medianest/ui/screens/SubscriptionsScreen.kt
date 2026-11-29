@@ -67,8 +67,10 @@ import com.example.medianest.ui.components.EndOfListIndicator
 import com.example.medianest.ui.components.FullTitlesToggle
 import com.example.medianest.ui.components.LoadingState
 import com.example.medianest.ui.components.LocalFullTitles
+import com.example.medianest.ui.components.MediaNestChip
 import com.example.medianest.ui.components.MediaNestSnackbarHost
 import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
 import com.example.medianest.ui.theme.MediaNestSizes
 import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.utils.UiUtils
@@ -86,6 +88,7 @@ fun SubscriptionsScreen(
     viewMode: ViewMode = ViewMode.LIST,
     sortCategory: SortCategory = SortCategory.DATE_ADDED,
     sortDirection: SortDirection = SortDirection.DESC,
+    onSortClick: (() -> Unit)? = null,
     onSubscriptionClick: (String, String) -> Unit,
     viewModel: SubscriptionsViewModel = hiltViewModel(LocalContext.current as ComponentActivity),
     subscriptionsPreferences: SubscriptionsPreferences? = null,
@@ -150,15 +153,31 @@ fun SubscriptionsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         val controlsRow: @Composable () -> Unit = {
-            // Header filter / full titles toggle row
+            val hasLeadingControl = onSortClick != null || showFullTitlesToggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = MediaNestSpacing.xs),
-                horizontalArrangement = if (showFullTitlesToggle) Arrangement.SpaceBetween else Arrangement.End,
+                horizontalArrangement = if (hasLeadingControl) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showFullTitlesToggle) {
+                if (onSortClick != null) {
+                    val sortDirectionSymbol = if (sortDirection == SortDirection.ASC) "↑" else "↓"
+                    MediaNestChip(
+                        label = "${sortCategory.label} $sortDirectionSymbol",
+                        selected = false,
+                        onClick = onSortClick,
+                        shape = MediaNestShapes.Chip,
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_sort),
+                                contentDescription = "Sort",
+                                tint = MediaNestColors.TextSecondary,
+                                modifier = Modifier.size(MediaNestIconSize.Small)
+                            )
+                        }
+                    )
+                } else if (showFullTitlesToggle) {
                     FullTitlesToggle(
                         checked = effectiveFullTitles,
                         onCheckedChange = { checked ->
@@ -212,7 +231,11 @@ fun SubscriptionsScreen(
                 item { controlsRow() }
                 item {
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "No results found" else "No subscriptions yet",
+                        text = when {
+                            searchQuery.isNotEmpty() -> "No results found"
+                            sourceType.equals("playlist", ignoreCase = true) -> "No saved playlists"
+                            else -> "No subscribed channels"
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -255,18 +278,8 @@ fun SubscriptionsScreen(
                         onUnsubscribe = { pendingUnsubscribe = sub },
                         onCopyLink = { copySubscriptionLink(sub) },
                         onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
+                        isGrid = true,
                         fullTitles = effectiveFullTitles
-                    )
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        text = "Automatically downloads new uploads",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = MediaNestSpacing.sm),
-                        textAlign = TextAlign.Center
                     )
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -301,18 +314,8 @@ fun SubscriptionsScreen(
                         onUnsubscribe = { pendingUnsubscribe = sub },
                         onCopyLink = { copySubscriptionLink(sub) },
                         onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
+                        isGrid = false,
                         fullTitles = effectiveFullTitles
-                    )
-                }
-                item {
-                    Text(
-                        text = "Automatically downloads new uploads",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = MediaNestSpacing.sm),
-                        textAlign = TextAlign.Center
                     )
                 }
                 item {
@@ -381,38 +384,97 @@ private fun SubscriptionCard(
     onUnsubscribe: () -> Unit,
     onCopyLink: () -> Unit = {},
     onClick: () -> Unit,
+    isGrid: Boolean = false,
     fullTitles: Boolean = LocalFullTitles.current
 ) {
     var isTitleExpanded by remember(fullTitles) { mutableStateOf(fullTitles) }
+    val avatarModel = if (subscription.sourceType == "playlist") {
+        UiUtils.upgradePlaylistThumbnail(subscription.thumbnailUrl)
+    } else {
+        UiUtils.upgradeAvatarUrl(subscription.thumbnailUrl)
+    }
+
+    val actionButtons: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onCopyLink,
+                modifier = Modifier.size(MediaNestSizes.RowDefault)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mn_copy),
+                    contentDescription = "Copy link",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(MediaNestIconSize.Default)
+                )
+            }
+            IconButton(
+                onClick = onUnsubscribe,
+                modifier = Modifier.size(MediaNestSizes.RowDefault)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mn_trash),
+                    contentDescription = if (subscription.sourceType == "playlist") "Delete playlist" else "Unsubscribe",
+                    tint = MediaNestColors.Destructive,
+                    modifier = Modifier.size(MediaNestIconSize.Default)
+                )
+            }
+        }
+    }
 
     GlassCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ChannelOrPlaylistAvatar(
-                    model = if (subscription.sourceType == "playlist") {
-                        UiUtils.upgradePlaylistThumbnail(subscription.thumbnailUrl)
-                    } else {
-                        UiUtils.upgradeAvatarUrl(subscription.thumbnailUrl)
-                    },
-                    name = subscription.name,
-                    isPlaylist = subscription.sourceType == "playlist",
-                    size = 52.dp
+            if (isGrid) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    ChannelOrPlaylistAvatar(
+                        model = avatarModel,
+                        name = subscription.name,
+                        isPlaylist = subscription.sourceType == "playlist",
+                        size = 52.dp
+                    )
+                    actionButtons()
+                }
+                Spacer(Modifier.height(MediaNestSpacing.sm))
+                Text(
+                    text = subscription.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.width(MediaNestSpacing.GroupGap))
-                Column(modifier = Modifier.weight(1f)) {
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ChannelOrPlaylistAvatar(
+                        model = avatarModel,
+                        name = subscription.name,
+                        isPlaylist = subscription.sourceType == "playlist",
+                        size = 52.dp
+                    )
+                    Spacer(Modifier.width(MediaNestSpacing.GroupGap))
                     Text(
                         text = subscription.name,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { isTitleExpanded = !isTitleExpanded }
                     )
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
+                    actionButtons()
                 }
             }
             Spacer(Modifier.height(MediaNestSpacing.ItemGap))
@@ -422,71 +484,41 @@ private fun SubscriptionCard(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
             Spacer(Modifier.height(MediaNestSpacing.xs))
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
-                    ) {
-                        Text(
-                            "Auto-download",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        MediaNestSwitch(
-                            checked = subscription.autoDownload,
-                            onCheckedChange = { onAutoDownloadChange(it, subscription.audioOnly) },
-                            label = "Auto-download"
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
-                    ) {
-                        Text(
-                            "Audio only",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        MediaNestSwitch(
-                            checked = subscription.audioOnly,
-                            onCheckedChange = { onAutoDownloadChange(subscription.autoDownload, it) },
-                            label = "Audio only"
-                        )
-                    }
+                    Text(
+                        "Auto-download",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    MediaNestSwitch(
+                        checked = subscription.autoDownload,
+                        onCheckedChange = { onAutoDownloadChange(it, subscription.audioOnly) },
+                        label = "Auto-download"
+                    )
                 }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = onCopyLink,
-                        modifier = Modifier.size(MediaNestSizes.RowDefault)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_copy),
-                            contentDescription = "Copy link",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(MediaNestIconSize.Default)
-                        )
-                    }
-                    IconButton(
-                        onClick = onUnsubscribe,
-                        modifier = Modifier.size(MediaNestSizes.RowDefault)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_trash),
-                            contentDescription = if (subscription.sourceType == "playlist") "Delete playlist" else "Unsubscribe",
-                            tint = MediaNestColors.Destructive,
-                            modifier = Modifier.size(MediaNestIconSize.Default)
-                        )
-                    }
+                    Text(
+                        "Audio only",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    MediaNestSwitch(
+                        checked = subscription.audioOnly,
+                        onCheckedChange = { onAutoDownloadChange(subscription.autoDownload, it) },
+                        label = "Audio only"
+                    )
                 }
             }
         }
