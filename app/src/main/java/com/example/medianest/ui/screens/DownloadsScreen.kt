@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,7 +64,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -98,8 +96,12 @@ import com.example.medianest.ui.components.MediaNestSortOption
 import com.example.medianest.ui.components.MediaNestTopAppBar
 import com.example.medianest.ui.components.NotificationBellAction
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
 import com.example.medianest.ui.theme.MediaNestSemanticColors
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.DownloadsViewModel
 import com.example.medianest.ui.viewmodel.PendingRestartConfirmation
@@ -709,9 +711,12 @@ fun DownloadsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.GroupGap),
+                contentPadding = PaddingValues(
+                    top = MediaNestSpacing.ScreenVertical,
+                    bottom = MediaNestSpacing.ListBottomClearance
+                )
             ) {
                 // -----------------------------------------------------------------
                 // Top Header & Controls Toolbar
@@ -719,7 +724,7 @@ fun DownloadsScreen(
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -727,7 +732,7 @@ fun DownloadsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Sort Bottom Sheet Trigger
@@ -745,7 +750,7 @@ fun DownloadsScreen(
                                             ),
                                             contentDescription = "Sort",
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(14.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Small)
                                         )
                                     }
                                 )
@@ -761,7 +766,7 @@ fun DownloadsScreen(
                                             painter = painterResource(R.drawable.ic_mn_sliders),
                                             contentDescription = "Max concurrent",
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(14.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Small)
                                         )
                                     }
                                 )
@@ -780,7 +785,7 @@ fun DownloadsScreen(
                             if (hasPauseable || hasResumeable) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (hasPauseable) {
@@ -794,7 +799,7 @@ fun DownloadsScreen(
                                                     painter = painterResource(R.drawable.ic_mn_pause),
                                                     contentDescription = null,
                                                     tint = MediaNestColors.TextSecondary,
-                                                    modifier = Modifier.size(14.dp)
+                                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                                 )
                                             }
                                         )
@@ -811,7 +816,7 @@ fun DownloadsScreen(
                                                     painter = painterResource(R.drawable.ic_mn_play),
                                                     contentDescription = null,
                                                     tint = MediaNestColors.Accent,
-                                                    modifier = Modifier.size(14.dp)
+                                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                                 )
                                             }
                                         )
@@ -836,10 +841,10 @@ fun DownloadsScreen(
                                 painter = painterResource(R.drawable.ic_mn_download),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                             )
                         },
-                        modifier = Modifier.padding(top = 40.dp)
+                        modifier = Modifier.padding(top = MediaNestSpacing.section)
                     )
                 }
             } else if (!currentDlList.isNullOrEmpty()) {
@@ -871,13 +876,13 @@ fun DownloadsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(top = MediaNestSpacing.xs),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Text(
                                 text = "Active Queue",
@@ -891,12 +896,16 @@ fun DownloadsScreen(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(MediaNestColors.AccentDeep)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .padding(
+                                        horizontal = MediaNestSpacing.sm,
+                                        vertical = MediaNestSpacing.xxs
+                                    )
                             ) {
                                 Text(
                                     text = "${activeDownloads.size}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
                                     color = MediaNestColors.TextPrimary
                                 )
                             }
@@ -933,8 +942,8 @@ fun DownloadsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = if (activeDownloads.isNotEmpty()) 8.dp else 0.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(top = if (activeDownloads.isNotEmpty()) MediaNestSpacing.sm else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -943,7 +952,7 @@ fun DownloadsScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                             ) {
                                 Text(
                                     text = "Completed Downloads",
@@ -957,12 +966,16 @@ fun DownloadsScreen(
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .background(MediaNestColors.Raised)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .padding(
+                                            horizontal = MediaNestSpacing.sm,
+                                            vertical = MediaNestSpacing.xxs
+                                        )
                                 ) {
                                     Text(
                                         text = "${completedDownloads.size}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
                                         color = MediaNestColors.TextSecondary
                                     )
                                 }
@@ -982,14 +995,14 @@ fun DownloadsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_checkbox),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                         }
 
                         // Segmented Filter Bar: All / Video / Audio
                         MediaNestFilterRow(
-                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = MediaNestSpacing.xxs)
                         ) {
                             MediaNestChip(
                                 label = "All",
@@ -1006,7 +1019,7 @@ fun DownloadsScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_video),
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 },
                                 onClick = { completedFilter = CompletedMediaFilter.VIDEO }
@@ -1020,7 +1033,7 @@ fun DownloadsScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_music),
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 },
                                 onClick = { completedFilter = CompletedMediaFilter.AUDIO }
@@ -1037,18 +1050,21 @@ fun DownloadsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MediaNestShapes.Card,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Border)
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(
+                                            horizontal = MediaNestSpacing.CardPaddingCompact,
+                                            vertical = MediaNestSpacing.sm
+                                        ),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                                     ) {
                                         val allSelected = selectedBatchIds.size == filteredCompleted.size && filteredCompleted.isNotEmpty()
                                         MediaNestButton(
@@ -1062,14 +1078,14 @@ fun DownloadsScreen(
 
                                         Text(
                                             text = "${selectedBatchIds.size} selected",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
                                             color = MediaNestColors.TextPrimary
                                         )
                                     }
 
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                                     ) {
                                         MediaNestButton(
                                             text = "Delete",
@@ -1081,7 +1097,7 @@ fun DownloadsScreen(
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_mn_trash),
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(12.dp)
+                                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                                 )
                                             }
                                         )
@@ -1104,7 +1120,7 @@ fun DownloadsScreen(
                                     ),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.EmptyState)
                                 )
                             }
                         )
@@ -1154,7 +1170,7 @@ fun DownloadsScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp)
+                .padding(bottom = MediaNestSpacing.lg)
         )
     }
 
@@ -1204,13 +1220,13 @@ fun DownloadsScreen(
             title = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_sliders),
                         contentDescription = null,
                         tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Action)
                     )
                     Text(
                         text = "Max Concurrent Downloads",
@@ -1221,14 +1237,14 @@ fun DownloadsScreen(
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                 ) {
                     Text(
                         text = "Select maximum number of downloads running simultaneously:",
                         style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.xs))
                     (1..5).forEach { count ->
                         val isSelected = uiState.maxConcurrent == count
                         Surface(
@@ -1241,18 +1257,21 @@ fun DownloadsScreen(
                                 },
                             shape = MediaNestShapes.Card,
                             color = if (isSelected) MediaNestColors.AccentDeep else MediaNestColors.Card,
-                            border = if (isSelected) null else BorderStroke(1.dp, MediaNestColors.Border)
+                            border = if (isSelected) null else BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(
+                                        horizontal = MediaNestSpacing.CardPadding,
+                                        vertical = MediaNestSpacing.md
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "$count concurrent download${if (count > 1) "s" else ""}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                    style = MaterialTheme.typography.bodyMedium.tabular().copy(
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary
                                     )
@@ -1262,7 +1281,7 @@ fun DownloadsScreen(
                                         painter = painterResource(R.drawable.ic_mn_check),
                                         contentDescription = "Selected",
                                         tint = MediaNestColors.Accent,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Default)
                                     )
                                 }
                             }
@@ -1325,7 +1344,7 @@ fun DownloadsScreen(
                     )
                 } else {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         MediaNestButton(
@@ -1384,7 +1403,7 @@ fun DownloadsScreen(
             },
             confirmButton = {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     MediaNestButton(
@@ -1499,8 +1518,8 @@ private fun BulkPrepProgressCard(
         shape = MediaNestShapes.Card
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1510,11 +1529,11 @@ private fun BulkPrepProgressCard(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(MediaNestSizes.RowCompact)
                             .clip(CircleShape)
                             .background(MediaNestColors.Raised),
                         contentAlignment = Alignment.Center
@@ -1523,7 +1542,7 @@ private fun BulkPrepProgressCard(
                             painter = painterResource(R.drawable.ic_mn_download),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -1538,13 +1557,13 @@ private fun BulkPrepProgressCard(
                         )
                         Text(
                             text = "$statusLabel · $processed / $total",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
                             color = MediaNestColors.TextSecondary
                         )
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
 
                 MediaNestButton(
                     text = "Cancel",
@@ -1591,8 +1610,8 @@ private fun DownloadStatsCard(
         shape = MediaNestShapes.Card
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
         ) {
             // Header Row: Chart icon + Title + Total size
             Row(
@@ -1602,11 +1621,11 @@ private fun DownloadStatsCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(MediaNestSizes.RowCompact)
                             .clip(CircleShape)
                             .background(MediaNestColors.Raised),
                         contentAlignment = Alignment.Center
@@ -1615,7 +1634,7 @@ private fun DownloadStatsCard(
                             painter = painterResource(R.drawable.ic_mn_chart),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                     Text(
@@ -1629,7 +1648,7 @@ private fun DownloadStatsCard(
 
                 Text(
                     text = "$totalCount items · ${formatBytes(totalBytes)}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MediaNestColors.TextSecondary
                 )
             }
@@ -1639,7 +1658,7 @@ private fun DownloadStatsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (downloadingCount > 0) {
@@ -1698,7 +1717,7 @@ private fun DownloadStatsCard(
                     )
                     Text(
                         text = formatBytes(completedBytes),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                         color = MediaNestColors.TextPrimary
                     )
                 }
@@ -1718,12 +1737,11 @@ private fun StatusStatPill(
         modifier = Modifier
             .clip(CircleShape)
             .background(backgroundColor)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs)
     ) {
         Text(
             text = "$label · $count",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
             color = contentColor
         )
     }
@@ -1763,8 +1781,8 @@ private fun ActiveDownloadCard(
         shape = MediaNestShapes.Card
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
         ) {
             // Header Row: Drag Handle + Thumbnail + Title/Metadata
             Row(
@@ -1774,7 +1792,7 @@ private fun ActiveDownloadCard(
                 // Drag handle with draggable modifier
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(MediaNestSizes.RowCompact)
                         .draggable(
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { delta ->
@@ -1795,11 +1813,11 @@ private fun ActiveDownloadCard(
                         painter = painterResource(R.drawable.ic_mn_grip),
                         contentDescription = "Reorder Drag Handle",
                         tint = MediaNestColors.TextSecondary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
 
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(MediaNestSpacing.xs))
 
                 // Clickable Content Area
                 Row(
@@ -1812,7 +1830,7 @@ private fun ActiveDownloadCard(
                     Box(
                         modifier = Modifier
                             .size(112.dp, 64.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MediaNestShapes.Control)
                             .background(MediaNestColors.Raised)
                     ) {
                         AsyncImage(
@@ -1830,16 +1848,16 @@ private fun ActiveDownloadCard(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(3.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .padding(MediaNestSpacing.xs)
+                                .clip(MediaNestShapes.Keycap)
                                 .background(MediaNestColors.GlassStrong)
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                         ) {
                             Icon(
                                 painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                                 contentDescription = null,
                                 tint = if (isAudio) MediaNestColors.ProgressAudio else MediaNestColors.Accent,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
 
@@ -1855,10 +1873,10 @@ private fun ActiveDownloadCard(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(3.dp)
+                                    .padding(MediaNestSpacing.xs)
                                     .clip(CircleShape)
                                     .background(MediaNestColors.GlassStrong)
-                                    .padding(3.dp)
+                                    .padding(MediaNestSpacing.xxs)
                             ) {
                                 Icon(
                                     painter = painterResource(statusIcon),
@@ -1868,7 +1886,7 @@ private fun ActiveDownloadCard(
                                         DownloadStatus.FAILED -> MediaNestColors.Destructive
                                         else -> MediaNestColors.TextSecondary
                                     },
-                                    modifier = Modifier.size(10.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         }
@@ -1878,27 +1896,26 @@ private fun ActiveDownloadCard(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(3.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .padding(MediaNestSpacing.xs)
+                                    .clip(MediaNestShapes.Keycap)
                                     .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                             ) {
                                 Text(
                                     text = UiUtils.formatDuration(durationSeconds),
-                                    color = MediaNestColors.TextPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = MediaNestColors.TextPrimary
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.md))
 
                     // Title & Quality Information
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                     ) {
                         Text(
                             text = download.title.ifEmpty { effectiveQuality },
@@ -1913,28 +1930,26 @@ private fun ActiveDownloadCard(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = MediaNestShapes.Keycap,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Border)
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                             ) {
                                 Text(
                                     text = effectiveQuality,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.Accent,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                                 )
                             }
 
                             if (download.errorMessage == "file_missing") {
                                 Text(
                                     text = "Source missing",
-                                    fontSize = 11.sp,
-                                    color = MediaNestColors.Destructive,
-                                    fontWeight = FontWeight.Medium
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MediaNestColors.Destructive
                                 )
                             }
                         }
@@ -1950,7 +1965,7 @@ private fun ActiveDownloadCard(
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_copy),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
@@ -1972,7 +1987,7 @@ private fun ActiveDownloadCard(
 
             HorizontalDivider(
                 modifier = Modifier.fillMaxWidth(),
-                thickness = 0.5.dp,
+                thickness = MediaNestSizes.Hairline,
                 color = MediaNestColors.Border
             )
 
@@ -1993,11 +2008,11 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_pause),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         MediaNestButton(
                             text = "Cancel",
                             onClick = { onDeleteClick(download) },
@@ -2007,7 +2022,7 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_close),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2023,11 +2038,11 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_play),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         MediaNestButton(
                             text = "Restart",
                             onClick = { onRestartClick(download) },
@@ -2037,11 +2052,11 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_refresh),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         MediaNestButton(
                             text = "Delete",
                             onClick = { onDeleteClick(download) },
@@ -2051,7 +2066,7 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_trash),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2067,11 +2082,11 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_refresh),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         MediaNestButton(
                             text = "Delete",
                             onClick = { onDeleteClick(download) },
@@ -2081,7 +2096,7 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_trash),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2097,11 +2112,11 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_refresh),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         MediaNestButton(
                             text = "Delete",
                             onClick = { onDeleteClick(download) },
@@ -2111,7 +2126,7 @@ private fun ActiveDownloadCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_trash),
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2128,11 +2143,11 @@ private fun ActiveDownloadCard(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_refresh),
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 }
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                             MediaNestButton(
                                 text = "Delete",
                                 onClick = { onDeleteClick(download) },
@@ -2142,7 +2157,7 @@ private fun ActiveDownloadCard(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_trash),
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 }
                             )
@@ -2206,8 +2221,8 @@ private fun CompletedDownloadCard(
         shape = MediaNestShapes.Card
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
         ) {
             // Upper Content Row
             Row(
@@ -2219,13 +2234,13 @@ private fun CompletedDownloadCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterVertically)
-                            .size(24.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .size(MediaNestSizes.IconBox)
+                            .clip(MediaNestShapes.Keycap)
                             .background(if (isSelected) MediaNestColors.Accent else MediaNestColors.Raised)
                             .border(
-                                1.dp,
+                                MediaNestSizes.Hairline,
                                 if (isSelected) MediaNestColors.Accent else MediaNestColors.Border,
-                                RoundedCornerShape(6.dp)
+                                MediaNestShapes.Keycap
                             )
                             .clickable { onToggleSelect(download.id) },
                         contentAlignment = Alignment.Center
@@ -2235,11 +2250,11 @@ private fun CompletedDownloadCard(
                                 painter = painterResource(R.drawable.ic_mn_check),
                                 contentDescription = "Selected",
                                 tint = MediaNestColors.OnAccent,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.md))
                 }
 
                 // Clickable Content Area
@@ -2253,7 +2268,7 @@ private fun CompletedDownloadCard(
                     Box(
                         modifier = Modifier
                             .size(112.dp, 64.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MediaNestShapes.Control)
                             .background(MediaNestColors.Raised)
                     ) {
                         AsyncImage(
@@ -2271,16 +2286,16 @@ private fun CompletedDownloadCard(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(3.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .padding(MediaNestSpacing.xs)
+                                .clip(MediaNestShapes.Keycap)
                                 .background(MediaNestColors.GlassStrong)
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                         ) {
                             Icon(
                                 painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                                 contentDescription = null,
                                 tint = if (isAudio) MediaNestColors.ProgressAudio else MediaNestColors.Accent,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
 
@@ -2288,16 +2303,16 @@ private fun CompletedDownloadCard(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(3.dp)
+                                .padding(MediaNestSpacing.xs)
                                 .clip(CircleShape)
                                 .background(MediaNestColors.GlassStrong)
-                                .padding(3.dp)
+                                .padding(MediaNestSpacing.xxs)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_check_circle),
                                 contentDescription = "Completed",
                                 tint = MediaNestColors.Success,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
 
@@ -2306,16 +2321,15 @@ private fun CompletedDownloadCard(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(3.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .padding(MediaNestSpacing.xs)
+                                    .clip(MediaNestShapes.Keycap)
                                     .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                             ) {
                                 Text(
                                     text = UiUtils.formatDuration(durationSeconds),
-                                    color = MediaNestColors.TextPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = MediaNestColors.TextPrimary
                                 )
                             }
                         }
@@ -2325,26 +2339,26 @@ private fun CompletedDownloadCard(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(3.dp)
+                                    .height(MediaNestSpacing.xxs)
                                     .align(Alignment.BottomCenter)
                                     .background(MediaNestColors.ProgressTrack)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(progressFraction)
-                                        .height(3.dp)
+                                        .height(MediaNestSpacing.xxs)
                                         .background(MediaNestColors.YouTubeRed)
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.md))
 
                     // Title & Metadata
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                     ) {
                         Text(
                             text = download.title.ifEmpty { effectiveQuality },
@@ -2359,26 +2373,25 @@ private fun CompletedDownloadCard(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = MediaNestShapes.Keycap,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Border)
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                             ) {
                                 Text(
                                     text = effectiveQuality,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.Accent,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                                 )
                             }
 
                             if (download.fileSizeBytes > 0L) {
                                 Text(
                                     text = formatBytes(download.fileSizeBytes),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = MediaNestColors.TextSecondary
                                 )
                             }
@@ -2387,9 +2400,8 @@ private fun CompletedDownloadCard(
                         if (positionMillis > 0) {
                             Text(
                                 text = "Left off at ${UiUtils.formatDuration(positionMillis / 1000L)}",
-                                fontSize = 11.sp,
-                                color = MediaNestColors.Accent,
-                                fontWeight = FontWeight.Medium
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Medium),
+                                color = MediaNestColors.Accent
                             )
                         }
                     }
@@ -2398,7 +2410,7 @@ private fun CompletedDownloadCard(
 
             HorizontalDivider(
                 modifier = Modifier.fillMaxWidth(),
-                thickness = 0.5.dp,
+                thickness = MediaNestSizes.Hairline,
                 color = MediaNestColors.Border
             )
 
@@ -2427,7 +2439,7 @@ private fun CompletedDownloadCard(
                                     if (showPause) R.drawable.ic_mn_pause else R.drawable.ic_mn_play
                                 ),
                                 contentDescription = null,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
                     )
@@ -2436,7 +2448,7 @@ private fun CompletedDownloadCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Extract Audio Button (for video files without extracted audio)
@@ -2451,15 +2463,15 @@ private fun CompletedDownloadCard(
                             leadingIcon = {
                                 if (isExtracting) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(12.dp),
-                                        strokeWidth = 1.5.dp,
+                                        modifier = Modifier.size(MediaNestSpacing.md),
+                                        strokeWidth = MediaNestSpacing.xxs,
                                         color = MediaNestColors.Accent
                                     )
                                 } else {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_music),
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 }
                             }
@@ -2476,7 +2488,7 @@ private fun CompletedDownloadCard(
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_copy),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
 
@@ -2490,7 +2502,7 @@ private fun CompletedDownloadCard(
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_trash),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.medianest.BuildConfig
@@ -57,7 +55,11 @@ import com.example.medianest.ui.components.NotificationBellAction
 import com.example.medianest.ui.components.MnNoteBox
 import com.example.medianest.ui.components.NoteBoxVariant
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.ExportImportState
 import com.example.medianest.ui.viewmodel.ExportImportViewModel
@@ -221,8 +223,11 @@ fun SettingsScreen(
                     focusManager.clearFocus()
                 }
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(
+                    horizontal = MediaNestSpacing.ScreenHorizontal,
+                    vertical = MediaNestSpacing.md
+                ),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.GroupGap)
         ) {
             // =========================================================================
             // 1. DOWNLOADS & NETWORK
@@ -235,8 +240,8 @@ fun SettingsScreen(
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     MnNoteBox(
                         title = "Downloads & Storage Rules",
@@ -254,22 +259,19 @@ fun SettingsScreen(
                             painter = painterResource(R.drawable.ic_mn_folder),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Download Location",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
 
                     Text(
                         "Directory where video and audio files are stored locally.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
 
@@ -284,13 +286,13 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_folder_add),
                                     contentDescription = "Choose Folder",
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Action)
                                 )
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = customTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MediaNestShapes.Card
                     )
 
                     MediaNestButton(
@@ -341,15 +343,12 @@ fun SettingsScreen(
                             painter = painterResource(R.drawable.ic_mn_video),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Default Download Quality",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
@@ -368,7 +367,7 @@ fun SettingsScreen(
                                     painter = painterResource(if (resolutionExpanded) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             },
                             modifier = Modifier
@@ -378,7 +377,7 @@ fun SettingsScreen(
                                     enabled = true
                                 ),
                             colors = customTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             singleLine = true
                         )
                         ExposedDropdownMenu(
@@ -419,22 +418,19 @@ fun SettingsScreen(
                             painter = painterResource(R.drawable.ic_mn_sliders),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Max Concurrent Downloads",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
 
                     Text(
                         "Number of simultaneous background network download streams (1–5).",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
 
@@ -457,7 +453,7 @@ fun SettingsScreen(
                                     painter = painterResource(if (maxConcurrentExpanded) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             },
                             modifier = Modifier
@@ -467,7 +463,7 @@ fun SettingsScreen(
                                     enabled = true
                                 ),
                             colors = customTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             singleLine = true
                         )
                         ExposedDropdownMenu(
@@ -515,8 +511,8 @@ fun SettingsScreen(
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     MnNoteBox(
                         title = "Display & Playback Preferences",
@@ -550,26 +546,23 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_youtube),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "Show YouTube Shorts",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xxs))
                             Text(
                                 "Include short-form videos in subscriptions and channel feeds",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
                         MediaNestSwitch(
                             checked = showShorts,
                             onCheckedChange = { checked ->
@@ -601,31 +594,28 @@ fun SettingsScreen(
                                     painter = painterResource(if (isGrid) R.drawable.ic_mn_grid else R.drawable.ic_mn_list),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "Collections Layout",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xxs))
                             Text(
                                 "Default view for media collections (${if (isGrid) "Grid" else "List"})",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
 
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                         ) {
                             MediaNestChip(
                                 label = "Grid",
@@ -672,27 +662,24 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_video),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "Always Show Full Titles",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xxs))
                             Text(
                                 "Display complete video titles without 2-line truncation",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
 
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
 
                         MediaNestSwitch(
                             checked = fullTitles,
@@ -730,26 +717,23 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_watched),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "Auto-mark as Watched",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xxs))
                             Text(
                                 "Automatically mark videos as watched when ≤ 2 minutes remain (at least 80% for short videos).",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
                         MediaNestSwitch(
                             checked = autoMarkWatched,
                             onCheckedChange = { checked ->
@@ -780,7 +764,7 @@ fun SettingsScreen(
                 onClick = onNavigateToStatistics
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -790,8 +774,8 @@ fun SettingsScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(MediaNestSizes.RowDefault)
+                                .clip(MediaNestShapes.Control)
                                 .background(MediaNestColors.AccentDeep),
                             contentAlignment = Alignment.Center
                         ) {
@@ -799,22 +783,19 @@ fun SettingsScreen(
                                 painter = painterResource(R.drawable.ic_mn_chart),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
                         Column {
                             Text(
                                 "App Statistics",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
-                                ),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = MediaNestColors.TextPrimary
                             )
                             Text(
                                 "Storage usage meters, watch metrics & library breakdown",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
@@ -824,7 +805,7 @@ fun SettingsScreen(
                         painter = painterResource(R.drawable.ic_mn_chevron_right),
                         contentDescription = "Navigate",
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
                 }
             }
@@ -832,21 +813,18 @@ fun SettingsScreen(
             // Backup & Restore Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     Text(
                         "Backup & Restore",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MediaNestColors.TextPrimary
                     )
 
                     Text(
                         "Export complete database records and media files into a ZIP archive, or restore from a previously exported archive.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
 
@@ -877,7 +855,7 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_cloud_up),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -893,7 +871,7 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_cloud_down),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -924,39 +902,39 @@ fun SettingsScreen(
                                     )
                                     Text(
                                         "${(s.progress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                                         color = MediaNestColors.Accent
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xs))
                                 LinearProgressIndicator(
                                     progress = { s.progress },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                        .height(MediaNestSpacing.sm)
+                                        .clip(MediaNestShapes.Keycap),
                                     color = MediaNestColors.Accent,
                                     trackColor = MediaNestColors.ProgressTrack
                                 )
                             }
                             is ExportImportState.Success -> {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MediaNestShapes.Control,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Success.copy(alpha = 0.5f)),
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Success.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_check_circle),
                                             contentDescription = null,
                                             tint = MediaNestColors.Success,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                         Text(
                                             s.message,
                                             style = MaterialTheme.typography.bodySmall,
@@ -965,13 +943,13 @@ fun SettingsScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(MediaNestSizes.IconBox)
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_close),
                                                 contentDescription = "Close",
                                                 tint = MediaNestColors.TextSecondary,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Small)
                                             )
                                         }
                                     }
@@ -979,22 +957,22 @@ fun SettingsScreen(
                             }
                             is ExportImportState.Error -> {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MediaNestShapes.Control,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Destructive.copy(alpha = 0.5f)),
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Destructive.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_warning),
                                             contentDescription = null,
                                             tint = MediaNestColors.Destructive,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                         Text(
                                             s.message,
                                             style = MaterialTheme.typography.bodySmall,
@@ -1003,13 +981,13 @@ fun SettingsScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(MediaNestSizes.IconBox)
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_close),
                                                 contentDescription = "Close",
                                                 tint = MediaNestColors.Destructive,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Small)
                                             )
                                         }
                                     }
@@ -1029,7 +1007,7 @@ fun SettingsScreen(
                             iconPainter = painterResource(R.drawable.ic_mn_warning)
                         ) {
                             Text(
-                                "Found $missingCount completed video record(s) with missing files on storage disk. Click below to re-queue them for background download. Tip: Do NOT run 'Repair Library' first, as it will clear database references to missing files!"
+                                "Found $missingCount completed video record(s) with missing files on storage disk. Click below to re-queue them for background download. Tip: Do NOT run 'Repair Library' first, as it will clear database references to missing files."
                             )
                         }
                         Spacer(Modifier.height(4.dp))
@@ -1043,7 +1021,7 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_download),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -1054,10 +1032,7 @@ fun SettingsScreen(
                     // Auto-Backup Settings
                     Text(
                         "Auto-Backup Settings",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        ),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MediaNestColors.TextPrimary
                     )
 
@@ -1083,7 +1058,7 @@ fun SettingsScreen(
                                     painter = painterResource(if (autoIntervalExpanded) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             },
                             modifier = Modifier
@@ -1093,7 +1068,7 @@ fun SettingsScreen(
                                     enabled = true
                                 ),
                             colors = customTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             singleLine = true
                         )
                         ExposedDropdownMenu(
@@ -1153,9 +1128,9 @@ fun SettingsScreen(
                                 Surface(
                                     shape = CircleShape,
                                     color = MediaNestColors.Success,
-                                    modifier = Modifier.size(8.dp)
+                                    modifier = Modifier.size(MediaNestSpacing.sm)
                                 ) {}
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "Auto-Backup: Active",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -1165,7 +1140,7 @@ fun SettingsScreen(
                             if (nextBackupTime != null && nextBackupTime!! > 0) {
                                 Text(
                                     "Next: in $countdownText",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = MediaNestColors.TextSecondary
                                 )
                             }
@@ -1175,37 +1150,37 @@ fun SettingsScreen(
                     // Local Backups List
                     val localBackups by viewModel.localBackups.collectAsStateWithLifecycle()
                     if (localBackups.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.xs))
                         Text(
                             "Local Backups Log (Max 3 retained):",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                             localBackups.forEach { backup ->
                                 val isFull = backup.name.startsWith("backup_full_")
                                 val backupType = if (isFull) "Full Backup" else "Metadata"
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MediaNestShapes.Control,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Border),
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(10.dp),
+                                        modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             painter = painterResource(if (isFull) R.drawable.ic_mn_video else R.drawable.ic_mn_file),
                                             contentDescription = null,
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Action)
                                         )
-                                        Spacer(Modifier.width(10.dp))
+                                        Spacer(Modifier.width(MediaNestSpacing.md))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = backup.name,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                                 color = MediaNestColors.TextPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1215,7 +1190,7 @@ fun SettingsScreen(
                                             }
                                             Text(
                                                 text = "$formattedTime • $backupType • ${viewModel.formatSize(backup.sizeBytes)}",
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                                                style = MaterialTheme.typography.labelSmall.tabular(),
                                                 color = MediaNestColors.TextSecondary
                                             )
                                         }
@@ -1233,7 +1208,7 @@ fun SettingsScreen(
                                                 painter = painterResource(R.drawable.ic_mn_history),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.Accent,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Small)
                                             )
                                         }
                                         MediaNestIconButton(
@@ -1249,7 +1224,7 @@ fun SettingsScreen(
                                                 painter = painterResource(R.drawable.ic_mn_trash),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.Destructive,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Small)
                                             )
                                         }
                                     }
@@ -1263,30 +1238,27 @@ fun SettingsScreen(
             // Library Repair Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_repair),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Library Repair",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
 
                     Text(
                         "Scan storage directories on disk and repair broken file references. Fixes corrupted metadata paths and eliminates orphan entries.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
 
@@ -1314,7 +1286,7 @@ fun SettingsScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_repair),
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
                     )
@@ -1332,7 +1304,7 @@ fun SettingsScreen(
                     if (isRepairState) {
                         when (val s = state) {
                             is ExportImportState.InProgress -> {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xxs))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1344,98 +1316,102 @@ fun SettingsScreen(
                                     )
                                     Text(
                                         "${(s.progress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                                         color = MediaNestColors.Accent
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xs))
                                 LinearProgressIndicator(
                                     progress = { s.progress },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                        .height(MediaNestSpacing.sm)
+                                        .clip(MediaNestShapes.Keycap),
                                     color = MediaNestColors.Accent,
                                     trackColor = MediaNestColors.ProgressTrack
                                 )
                             }
                             is ExportImportState.Success -> {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MediaNestShapes.Control,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Success.copy(alpha = 0.5f)),
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Success.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
+                                    Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_check_circle),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.Success,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Default)
                                             )
-                                            Spacer(Modifier.width(8.dp))
+                                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                             Text(
                                                 s.message,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MediaNestColors.TextPrimary,
                                                 modifier = Modifier.weight(1f)
                                             )
                                             IconButton(
                                                 onClick = { viewModel.resetState() },
-                                                modifier = Modifier.size(24.dp)
+                                                modifier = Modifier.size(MediaNestSizes.IconBox)
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_mn_close),
                                                     contentDescription = "Dismiss",
                                                     tint = MediaNestColors.TextSecondary,
-                                                    modifier = Modifier.size(14.dp)
+                                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                                 )
                                             }
                                         }
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(MediaNestSpacing.xs))
                                         TextButton(
                                             onClick = { showRepairDetailsDialog = true },
                                             modifier = Modifier.align(Alignment.End)
                                         ) {
-                                            Text("Show Details", color = MediaNestColors.Accent, fontSize = 12.sp)
+                                            Text(
+                                                "Show Details",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MediaNestColors.Accent
+                                            )
                                         }
                                     }
                                 }
                             }
                             is ExportImportState.Error -> {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MediaNestShapes.Control,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Destructive.copy(alpha = 0.5f)),
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Destructive.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_warning),
                                             contentDescription = null,
                                             tint = MediaNestColors.Destructive,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                         Text(
                                             s.message,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MediaNestColors.Destructive,
                                             modifier = Modifier.weight(1f)
                                         )
                                         IconButton(
                                             onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(MediaNestSizes.IconBox)
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_close),
                                                 contentDescription = "Dismiss",
                                                 tint = MediaNestColors.Destructive,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Small)
                                             )
                                         }
                                     }
@@ -1450,30 +1426,27 @@ fun SettingsScreen(
             // Broken Media Cleaner Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_trash),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Broken Media Cleaner",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
 
                     Text(
                         "Identify and remove incomplete downloads or residual orphaned files consuming disk space.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MediaNestColors.TextSecondary
                     )
 
@@ -1489,15 +1462,15 @@ fun SettingsScreen(
                         leadingIcon = {
                             if (isScanningOrphans) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Small),
                                     color = MediaNestColors.Accent,
-                                    strokeWidth = 2.dp
+                                    strokeWidth = MediaNestSpacing.xxs
                                 )
                             } else {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_search),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         }
@@ -1506,37 +1479,37 @@ fun SettingsScreen(
                     if (hasScannedOrphans && !isScanningOrphans) {
                         if (orphanFiles.isEmpty()) {
                             Row(
-                                modifier = Modifier.padding(top = 4.dp),
+                                modifier = Modifier.padding(top = MediaNestSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_check_circle),
                                     contentDescription = null,
                                     tint = MediaNestColors.Success,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
-                                    "No broken files found. Storage is clean!",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    "No broken files found. Storage is clean.",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MediaNestColors.Success
                                 )
                             }
                         } else {
                             val totalSize = orphanFiles.sumOf { it.sizeBytes }
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MediaNestShapes.Control,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Destructive.copy(alpha = 0.5f)),
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Destructive.copy(alpha = 0.5f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
                                     Text(
                                         text = "Found ${orphanFiles.size} broken files (${viewModel.formatOrphanSize(totalSize)})",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.bodyMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
                                         color = MediaNestColors.Destructive
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.sm))
                                     MediaNestButton(
                                         text = "View & Clean Broken Files",
                                         onClick = { showBrokenFilesDialog = true },
@@ -1577,8 +1550,8 @@ fun SettingsScreen(
             // About MediaNest Info Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     MnNoteBox(
                         title = "About MediaNest",
@@ -1593,8 +1566,8 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(MediaNestSizes.RowDefault)
+                                .clip(MediaNestShapes.Control)
                                 .background(MediaNestColors.AccentDeep),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1602,36 +1575,33 @@ fun SettingsScreen(
                                 painter = painterResource(R.drawable.ic_mn_info),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Action)
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.md))
                         Column {
                             Text(
                                 "MediaNest",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MediaNestColors.TextPrimary
                             )
                             Text(
                                 "Version $currentAppVersion • By Kushal",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MediaNestColors.Accent
                             )
                         }
                     }
 
-                    HorizontalDivider(color = MediaNestColors.Border, thickness = 1.dp)
+                    HorizontalDivider(color = MediaNestColors.Border, thickness = MediaNestSizes.Hairline)
 
                     // In-App Notifications Hub Nav Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MediaNestShapes.Control)
                             .clickable(onClick = onNavigateToNotifications)
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = MediaNestSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1641,8 +1611,8 @@ fun SettingsScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(MediaNestSizes.RowDefault)
+                                    .clip(MediaNestShapes.Control)
                                     .background(MediaNestColors.AccentDeep),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1650,22 +1620,19 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_bell),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Action)
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.md))
                             Column {
                                 Text(
                                     "In-App Notifications",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp
-                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
                                 Text(
                                     "Download completions, background sync alerts & updates",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MediaNestColors.TextSecondary
                                 )
                             }
@@ -1675,7 +1642,7 @@ fun SettingsScreen(
                             painter = painterResource(R.drawable.ic_mn_chevron_right),
                             contentDescription = "Navigate",
                             tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
                 }
@@ -1684,23 +1651,20 @@ fun SettingsScreen(
             // App Updates Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_refresh),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         Text(
                             "Software Updates",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MediaNestColors.TextPrimary
                         )
                     }
@@ -1727,7 +1691,7 @@ fun SettingsScreen(
                                     painter = painterResource(if (autoCheckExpanded) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             },
                             modifier = Modifier
@@ -1737,7 +1701,7 @@ fun SettingsScreen(
                                     enabled = true
                                 ),
                             colors = customTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             singleLine = true
                         )
                         ExposedDropdownMenu(
@@ -1780,7 +1744,7 @@ fun SettingsScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_refresh),
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                         }
                     )
@@ -1793,22 +1757,22 @@ fun SettingsScreen(
                                 } else {
                                     "Auto-check is off. Check manually anytime."
                                 },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MediaNestColors.TextSecondary
                             )
                         }
                         is UpdateState.Checking -> {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = MediaNestSpacing.xs),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Default),
                                     color = MediaNestColors.Accent,
-                                    strokeWidth = 2.dp
+                                    strokeWidth = MediaNestSpacing.xxs
                                 )
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.md))
                                 Text(
                                     "Checking GitHub releases...",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1818,33 +1782,33 @@ fun SettingsScreen(
                         }
                         is UpdateState.UpdateAvailable -> {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MediaNestShapes.Control,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Accent),
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Accent),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
                                     Text(
                                         "New Version Available: v${s.latestVersion}",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                                         color = MediaNestColors.Accent
                                     )
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.xs))
                                     Text(
                                         s.changelog,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MediaNestColors.TextSecondary,
                                         maxLines = 5,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.sm))
                                     if (BuildConfig.DEBUG) {
                                         Text(
                                             text = "Debug build active: Updates cannot be auto-installed. Please update via Android Studio / Gradle.",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = MediaNestColors.TextSecondary
                                         )
-                                        Spacer(Modifier.height(6.dp))
+                                        Spacer(Modifier.height(MediaNestSpacing.sm))
                                         TextButton(
                                             onClick = { viewModel.resetUpdateState() },
                                             modifier = Modifier.align(Alignment.End)
@@ -1854,7 +1818,7 @@ fun SettingsScreen(
                                     } else {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                                         ) {
                                             MediaNestButton(
                                                 text = "Download & Install",
@@ -1875,16 +1839,16 @@ fun SettingsScreen(
                         }
                         is UpdateState.NoUpdateAvailable -> {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = MediaNestSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_check_circle),
                                     contentDescription = null,
                                     tint = MediaNestColors.Success,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     "You are on the latest version.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1892,7 +1856,11 @@ fun SettingsScreen(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { viewModel.resetUpdateState() }) {
-                                    Text("Dismiss", color = MediaNestColors.TextSecondary, fontSize = 12.sp)
+                                    Text(
+                                        "Dismiss",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MediaNestColors.TextSecondary
+                                    )
                                 }
                             }
                         }
@@ -1904,24 +1872,32 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text("Downloading update...", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.Accent)
-                                    Text("$progressPercent%", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = MediaNestColors.Accent)
+                                    Text(
+                                        "$progressPercent%",
+                                        style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                        color = MediaNestColors.Accent
+                                    )
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.sm))
                                 LinearProgressIndicator(
                                     progress = { s.progress },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                        .height(MediaNestSpacing.sm)
+                                        .clip(MediaNestShapes.Keycap),
                                     color = MediaNestColors.Accent,
                                     trackColor = MediaNestColors.ProgressTrack
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.sm))
                                 TextButton(
                                     onClick = { viewModel.cancelUpdateDownload() },
                                     modifier = Modifier.align(Alignment.End)
                                 ) {
-                                    Text("Cancel Download", color = MediaNestColors.Destructive, fontSize = 12.sp)
+                                    Text(
+                                        "Cancel Download",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MediaNestColors.Destructive
+                                    )
                                 }
                             }
                         }
@@ -1932,14 +1908,14 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MediaNestColors.Success
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.sm))
                                 MediaNestButton(
                                     text = "Install Update",
                                     onClick = { viewModel.installUpdate() },
                                     variant = MediaNestButtonVariant.Primary,
                                     fullWidth = true
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xs))
                                 TextButton(
                                     onClick = { viewModel.resetUpdateState() },
                                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -1950,33 +1926,33 @@ fun SettingsScreen(
                         }
                         is UpdateState.Error -> {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MediaNestShapes.Control,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Destructive.copy(alpha = 0.5f)),
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Destructive.copy(alpha = 0.5f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_warning),
                                             contentDescription = null,
                                             tint = MediaNestColors.Destructive,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                         Text(
                                             "Update check failed",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MediaNestColors.Destructive
                                         )
                                     }
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.xs))
                                     Text(
                                         s.message,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MediaNestColors.TextSecondary
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.sm))
                                     MediaNestButton(
                                         text = "Try Again",
                                         onClick = { viewModel.checkForUpdates() },
@@ -1998,13 +1974,13 @@ fun SettingsScreen(
                 title = "VPS Sync & Cloud",
                 iconRes = R.drawable.ic_mn_cloud,
                 subtitle = "Cross-device synchronization (Beta — coming soon)",
-                badge = "BETA · COMING SOON"
+                badge = "Beta · Coming soon"
             )
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     MnNoteBox(
                         title = "VPS Cloud Sync · Beta (Coming Soon)",
@@ -2028,7 +2004,7 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = customTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MediaNestShapes.Card
                     )
 
                     OutlinedTextField(
@@ -2040,7 +2016,7 @@ fun SettingsScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                         colors = customTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MediaNestShapes.Card
                     )
 
                     Row(
@@ -2058,7 +2034,7 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_device),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2074,7 +2050,7 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_cloud_up),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         )
@@ -2104,7 +2080,7 @@ fun SettingsScreen(
                                     painter = painterResource(if (intervalExpanded) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
                                     contentDescription = null,
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             },
                             modifier = Modifier
@@ -2114,7 +2090,7 @@ fun SettingsScreen(
                                     enabled = false
                                 ),
                             colors = customTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             singleLine = true
                         )
                         ExposedDropdownMenu(
@@ -2158,23 +2134,23 @@ fun SettingsScreen(
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(MediaNestIconSize.Small),
                                         color = MediaNestColors.Accent,
-                                        strokeWidth = 2.dp
+                                        strokeWidth = MediaNestSpacing.xxs
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                     Text(
                                         "Syncing with VPS...",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MediaNestColors.Accent
                                     )
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.sm))
                                 LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp)),
+                                        .height(MediaNestSpacing.xs)
+                                        .clip(MediaNestShapes.Keycap),
                                     color = MediaNestColors.Accent,
                                     trackColor = MediaNestColors.ProgressTrack
                                 )
@@ -2186,9 +2162,9 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_check_circle),
                                     contentDescription = null,
                                     tint = MediaNestColors.Success,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     s.message,
                                     style = MaterialTheme.typography.bodySmall,
@@ -2202,9 +2178,9 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_warning),
                                     contentDescription = null,
                                     tint = MediaNestColors.Destructive,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Text(
                                     s.message,
                                     style = MaterialTheme.typography.bodySmall,
@@ -2223,13 +2199,13 @@ fun SettingsScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_history),
                                 contentDescription = null,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(MediaNestIconSize.Small),
                                 tint = MediaNestColors.TextSecondary
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(MediaNestSpacing.InlineGap))
                             Text(
                                 "Last synced: $date",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MediaNestColors.TextSecondary
                             )
                         }
@@ -2249,22 +2225,19 @@ fun SettingsScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_device),
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Small),
                                     tint = MediaNestColors.TextSecondary
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(MediaNestSpacing.InlineGap))
                                 Column {
                                     Text(
                                         "Device ID",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
-                                        ),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                         color = MediaNestColors.TextPrimary
                                     )
                                     Text(
                                         deviceId,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
                                         color = MediaNestColors.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -2293,7 +2266,7 @@ fun SettingsScreen(
                                     painter = painterResource(R.drawable.ic_mn_copy),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         }
@@ -2303,7 +2276,7 @@ fun SettingsScreen(
 
             // VPS Sync Activity Log Card
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(MediaNestSpacing.CardPadding)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2314,15 +2287,12 @@ fun SettingsScreen(
                                 painter = painterResource(R.drawable.ic_mn_history),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                             Text(
                                 "Sync Activity Log",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = MediaNestColors.TextSecondary
                             )
                         }
@@ -2341,7 +2311,7 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(MediaNestSpacing.ListBottomClearance))
         }
     }
 
@@ -2355,16 +2325,16 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_warning),
                         contentDescription = null,
                         tint = MediaNestColors.Destructive,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Nav)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                     Text("Unsupported Location")
                 }
             },
@@ -2396,14 +2366,14 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Export Backup Options") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Choose backup contents to package:", style = MaterialTheme.typography.bodyMedium, color = MediaNestColors.TextSecondary)
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MediaNestShapes.Control,
                         color = if (!selectedOption) MediaNestColors.Raised else Color.Transparent,
                         border = BorderStroke(1.dp, if (!selectedOption) MediaNestColors.Accent else MediaNestColors.Border),
                         modifier = Modifier
@@ -2424,14 +2394,14 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = MediaNestColors.TextPrimary)
+                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MediaNestColors.TextPrimary)
                                 Text("Database, folders, and preferences (~$formattedMetadataSize)", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.TextSecondary)
                             }
                         }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MediaNestShapes.Control,
                         color = if (selectedOption) MediaNestColors.Raised else Color.Transparent,
                         border = BorderStroke(1.dp, if (selectedOption) MediaNestColors.Accent else MediaNestColors.Border),
                         modifier = Modifier
@@ -2452,7 +2422,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Full Backup", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = MediaNestColors.TextPrimary)
+                                Text("Full Backup", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MediaNestColors.TextPrimary)
                                 Text("Database + all downloaded video and audio files (~$formattedFullSize)", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.TextSecondary)
                             }
                         }
@@ -2468,7 +2438,7 @@ fun SettingsScreen(
                     },
                     enabled = sizes != null
                 ) {
-                    Text("Export", color = MediaNestColors.Accent, fontWeight = FontWeight.Bold)
+                    Text("Export", color = MediaNestColors.Accent, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -2489,14 +2459,14 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Import Options") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("This archive contains media files. Choose restore mode:", style = MaterialTheme.typography.bodyMedium, color = MediaNestColors.TextSecondary)
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MediaNestShapes.Control,
                         color = if (selectedOption) MediaNestColors.Raised else Color.Transparent,
                         border = BorderStroke(1.dp, if (selectedOption) MediaNestColors.Accent else MediaNestColors.Border),
                         modifier = Modifier
@@ -2517,14 +2487,14 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Full Restore", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = MediaNestColors.TextPrimary)
+                                Text("Full Restore", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MediaNestColors.TextPrimary)
                                 Text("Restore database, settings, and extract media files", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.TextSecondary)
                             }
                         }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MediaNestShapes.Control,
                         color = if (!selectedOption) MediaNestColors.Raised else Color.Transparent,
                         border = BorderStroke(1.dp, if (!selectedOption) MediaNestColors.Accent else MediaNestColors.Border),
                         modifier = Modifier
@@ -2545,7 +2515,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = MediaNestColors.TextPrimary)
+                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MediaNestColors.TextPrimary)
                                 Text("Restore database and settings, skipping media extractions", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.TextSecondary)
                             }
                         }
@@ -2559,7 +2529,7 @@ fun SettingsScreen(
                         viewModel.resetImportInspection()
                     }
                 ) {
-                    Text("Restore", color = MediaNestColors.Accent, fontWeight = FontWeight.Bold)
+                    Text("Restore", color = MediaNestColors.Accent, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -2577,25 +2547,25 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Moving Downloaded Files") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text("Relocating files to new storage directory. Please do not exit.", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Current file: ${s.currentFile}", style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MediaNestColors.TextSecondary)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.md))
+                    Text("Current file: ${s.currentFile}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MediaNestColors.TextSecondary)
+                    Spacer(Modifier.height(MediaNestSpacing.sm))
                     LinearProgressIndicator(
                         progress = { s.progress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                            .height(MediaNestSpacing.sm)
+                            .clip(MediaNestShapes.Keycap),
                         color = MediaNestColors.Accent,
                         trackColor = MediaNestColors.ProgressTrack
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Moved ${s.movedCount} of ${s.totalCount} files", style = MaterialTheme.typography.bodySmall, color = MediaNestColors.Accent)
+                    Spacer(Modifier.height(MediaNestSpacing.sm))
+                    Text("Moved ${s.movedCount} of ${s.totalCount} files", style = MaterialTheme.typography.bodySmall.tabular(), color = MediaNestColors.Accent)
                 }
             },
             confirmButton = {
@@ -2615,7 +2585,7 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Restore Local Backup") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2649,7 +2619,7 @@ fun SettingsScreen(
                         viewModel.restoreFromLocalBackup(backup, restoreMedia)
                     }
                 ) {
-                    Text("Restore", color = MediaNestColors.Accent, fontWeight = FontWeight.Bold)
+                    Text("Restore", color = MediaNestColors.Accent, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -2667,7 +2637,7 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Delete Local Backup") },
             text = {
                 Text("Are you sure you want to delete ${backup.name}? This backup file cannot be recovered.")
@@ -2679,7 +2649,7 @@ fun SettingsScreen(
                         viewModel.deleteLocalBackup(backup)
                     }
                 ) {
-                    Text("Delete", color = MediaNestColors.Destructive, fontWeight = FontWeight.Bold)
+                    Text("Delete", color = MediaNestColors.Destructive, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -2698,7 +2668,7 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = { Text("Library Repair Details") },
             text = {
                 if (details.isEmpty()) {
@@ -2708,19 +2678,19 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 300.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                     ) {
                         items(details) { detail ->
                             if (detail.isEmpty()) {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.sm))
                             } else {
                                 val isHeader = !detail.startsWith(" ")
                                 Text(
                                     text = detail,
                                     style = if (isHeader) {
-                                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
                                     } else {
-                                        MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = MediaNestColors.TextSecondary)
+                                        MaterialTheme.typography.bodySmall.tabular().copy(color = MediaNestColors.TextSecondary)
                                     }
                                 )
                             }
@@ -2742,15 +2712,15 @@ fun SettingsScreen(
             containerColor = MediaNestColors.Card,
             titleContentColor = MediaNestColors.TextPrimary,
             textContentColor = MediaNestColors.TextSecondary,
-            shape = RoundedCornerShape(16.dp),
+            shape = MediaNestShapes.Hero,
             title = {
                 val totalSize = orphanFiles.sumOf { it.sizeBytes }
                 Column {
-                    Text("Broken Files Found", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                    Spacer(Modifier.height(2.dp))
+                    Text("Broken Files Found", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                    Spacer(Modifier.height(MediaNestSpacing.xxs))
                     Text(
                         text = "${orphanFiles.size} files • Total: ${viewModel.formatOrphanSize(totalSize)}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MediaNestColors.Destructive
                     )
                 }
@@ -2775,17 +2745,17 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 280.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                     ) {
                         items(orphanFiles) { orphan ->
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = MediaNestShapes.Control,
                                 color = MediaNestColors.Raised,
-                                border = BorderStroke(1.dp, MediaNestColors.Border),
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(MediaNestSpacing.sm),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -2848,7 +2818,7 @@ private fun SettingsSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 2.dp),
+            .padding(top = MediaNestSpacing.sm, bottom = MediaNestSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -2858,8 +2828,8 @@ private fun SettingsSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(MediaNestSizes.RowCompact)
+                    .clip(MediaNestShapes.Control)
                     .background(MediaNestColors.Raised),
                 contentAlignment = Alignment.Center
             ) {
@@ -2867,24 +2837,20 @@ private fun SettingsSectionHeader(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        letterSpacing = (-0.2).sp
-                    ),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MediaNestColors.TextPrimary
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MediaNestColors.TextSecondary
                     )
                 }
@@ -2892,18 +2858,18 @@ private fun SettingsSectionHeader(
         }
         if (badge != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MediaNestShapes.Chip,
                 color = MediaNestColors.Raised,
-                border = BorderStroke(1.dp, MediaNestColors.Border)
+                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
             ) {
                 Text(
                     text = badge,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MediaNestColors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(
+                        horizontal = MediaNestSpacing.sm,
+                        vertical = MediaNestSpacing.xxs
+                    )
                 )
             }
         }

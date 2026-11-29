@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,8 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.medianest.R
 import com.example.medianest.data.local.entity.AppNotificationEntity
@@ -56,6 +53,11 @@ import com.example.medianest.ui.components.MediaNestChip
 import com.example.medianest.ui.components.MediaNestFilterRow
 import com.example.medianest.ui.components.MediaNestTopAppBar
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.NotificationsViewModel
 import java.util.Date
@@ -147,7 +149,7 @@ fun NotificationsScreen(
                             painter = painterResource(R.drawable.ic_mn_check),
                             contentDescription = "Mark all read",
                             tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Action)
                         )
                     }
                     IconButton(
@@ -157,7 +159,7 @@ fun NotificationsScreen(
                             painter = painterResource(R.drawable.ic_mn_trash),
                             contentDescription = "Clear all",
                             tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Action)
                         )
                     }
                 }
@@ -172,7 +174,10 @@ fun NotificationsScreen(
         ) {
             // Filter Pills Row
             MediaNestFilterRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(
+                    horizontal = MediaNestSpacing.ScreenHorizontal,
+                    vertical = MediaNestSpacing.sm
+                )
             ) {
                 FILTER_OPTIONS.forEach { option ->
                     MediaNestChip(
@@ -187,7 +192,7 @@ fun NotificationsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
                     contentAlignment = Alignment.Center
                 ) {
                     EmptyState(
@@ -202,7 +207,7 @@ fun NotificationsScreen(
                                 painter = painterResource(R.drawable.ic_mn_bell),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestIconSize.EmptyState)
                             )
                         }
                     )
@@ -212,30 +217,33 @@ fun NotificationsScreen(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(
+                        horizontal = MediaNestSpacing.ScreenHorizontal,
+                        vertical = MediaNestSpacing.sm
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                 ) {
                     item {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .padding(
+                                    horizontal = MediaNestSpacing.xs,
+                                    vertical = MediaNestSpacing.xxs
+                                ),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "Showing ${displayedList.size} of ${notifications.size}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MediaNestColors.TextSecondary,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = MediaNestColors.TextSecondary
                             )
                             if (unreadCount > 0) {
                                 Text(
                                     text = "$unreadCount unread",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MediaNestColors.Accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
+                                    style = MaterialTheme.typography.labelMedium.tabular(),
+                                    color = MediaNestColors.Accent
                                 )
                             }
                         }
@@ -263,7 +271,7 @@ fun NotificationsScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = MediaNestSpacing.sm),
                                 contentAlignment = Alignment.Center
                             ) {
                                 MediaNestButton(
@@ -315,36 +323,36 @@ private fun NotificationCard(
             .testTag("notification_card_${notification.id}")
             .alpha(notificationCardAlpha(notification.isRead)),
         onClick = onItemClick,
-        shape = RoundedCornerShape(14.dp)
+        shape = MediaNestShapes.Card
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(MediaNestSpacing.CardPaddingCompact),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
         ) {
             // Event Type Icon Container
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(MediaNestSpacing.section)
+                    .clip(MediaNestShapes.Control)
                     .background(MediaNestColors.Raised)
-                    .border(1.dp, MediaNestColors.Border, RoundedCornerShape(10.dp)),
+                    .border(MediaNestSizes.Hairline, MediaNestColors.Border, MediaNestShapes.Control),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Action)
                 )
             }
 
             // Notification Details
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -354,8 +362,7 @@ private fun NotificationCard(
                     Text(
                         text = notification.title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = if (!notification.isRead) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 14.sp
+                            fontWeight = if (!notification.isRead) FontWeight.SemiBold else FontWeight.Medium
                         ),
                         color = MediaNestColors.TextPrimary,
                         maxLines = 1,
@@ -363,23 +370,18 @@ private fun NotificationCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(MediaNestSpacing.InlineGap))
 
                     Text(
                         text = UiUtils.formatRelativeTime(Date(notification.timestamp)),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.5.sp
-                        ),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MediaNestColors.TextSecondary
                     )
                 }
 
                 Text(
                     text = notification.message,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MediaNestColors.TextSecondary,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
@@ -388,12 +390,9 @@ private fun NotificationCard(
                 if (!notification.targetVideoId.isNullOrBlank() || notification.targetDownloadId != null) {
                     Text(
                         text = "Tap to view →",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MediaNestColors.Accent,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = MediaNestSpacing.xxs)
                     )
                 }
             }
@@ -402,7 +401,7 @@ private fun NotificationCard(
             if (!notification.isRead) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(MediaNestSpacing.sm)
                         .clip(CircleShape)
                         .background(MediaNestColors.Accent)
                         .align(Alignment.CenterVertically)

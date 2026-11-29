@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +18,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.example.medianest.R
@@ -30,7 +28,11 @@ import com.example.medianest.ui.components.MediaNestButtonSize
 import com.example.medianest.ui.components.MediaNestButtonVariant
 import com.example.medianest.ui.components.MediaNestTopAppBar
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.viewmodel.StatisticsUiState
 import com.example.medianest.ui.viewmodel.StatisticsViewModel
 import com.example.medianest.ui.viewmodel.TopVideoStat
@@ -76,8 +78,11 @@ fun StatisticsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(
+                        horizontal = MediaNestSpacing.ScreenHorizontal,
+                        vertical = MediaNestSpacing.sm
+                    ),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.GroupGap)
             ) {
                 // =====================================================================
                 // HERO STORAGE & OVERVIEW METER BANNER
@@ -85,8 +90,8 @@ fun StatisticsScreen(
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -96,8 +101,8 @@ fun StatisticsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .size(MediaNestSizes.RowDefault)
+                                            .clip(MediaNestShapes.Control)
                                             .background(MediaNestColors.AccentDeep),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -105,41 +110,37 @@ fun StatisticsScreen(
                                             painter = painterResource(R.drawable.ic_mn_chart),
                                             contentDescription = null,
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Action)
                                         )
                                     }
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(MediaNestSpacing.md))
                                     Column {
                                         Text(
                                             "Overview & Storage",
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 15.sp,
-                                                letterSpacing = (-0.2).sp
-                                            ),
+                                            style = MaterialTheme.typography.titleMedium,
                                             color = MediaNestColors.TextPrimary
                                         )
                                         Text(
                                             "Total Disk Footprint",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = MediaNestColors.TextSecondary
                                         )
                                     }
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MediaNestShapes.Chip,
                                     color = MediaNestColors.Raised,
-                                    border = BorderStroke(1.dp, MediaNestColors.Border)
+                                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                                 ) {
                                     Text(
                                         text = formatBytes(uiState.totalDownloadBytes),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
-                                        ),
+                                        style = MaterialTheme.typography.labelMedium.tabular(),
                                         color = MediaNestColors.Accent,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(
+                                            horizontal = MediaNestSpacing.md,
+                                            vertical = MediaNestSpacing.xs
+                                        )
                                     )
                                 }
                             }
@@ -181,14 +182,14 @@ fun StatisticsScreen(
                 // 1. OVERALL ENGAGEMENT & LIBRARY OVERVIEW
                 // =====================================================================
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                         StatSectionHeader(
                             iconRes = R.drawable.ic_mn_video,
                             title = "Library Overview",
                             badge = "${uiState.totalTracked} tracked items"
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -207,7 +208,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -226,7 +227,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -251,14 +252,14 @@ fun StatisticsScreen(
                 // 2. ENGAGEMENT & WATCH METRICS
                 // =====================================================================
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                         StatSectionHeader(
                             iconRes = R.drawable.ic_mn_history,
                             title = "Watch Metrics",
                             badge = "${uiState.sessionsThisWeek} sessions this week"
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -277,7 +278,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -302,14 +303,14 @@ fun StatisticsScreen(
                 // 3. STORAGE DETAILS & BREAKDOWN
                 // =====================================================================
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                         StatSectionHeader(
                             iconRes = R.drawable.ic_mn_download,
                             title = "Storage Details",
                             badge = "${formatBytes(uiState.totalDownloadBytes)} on disk"
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -328,7 +329,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -357,8 +358,8 @@ fun StatisticsScreen(
                         // Storage breakdown progress bars card
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+                                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                             ) {
                                 val totalBytes = uiState.totalDownloadBytes.coerceAtLeast(1L)
                                 StatBarRow(
@@ -373,7 +374,11 @@ fun StatisticsScreen(
                                     total = totalBytes,
                                     color = MediaNestColors.ProgressAudio
                                 )
-                                HorizontalDivider(color = MediaNestColors.Border, thickness = 1.dp, modifier = Modifier.padding(vertical = 2.dp))
+                                HorizontalDivider(
+                                    color = MediaNestColors.Border,
+                                    thickness = MediaNestSizes.Hairline,
+                                    modifier = Modifier.padding(vertical = MediaNestSpacing.xxs)
+                                )
                                 StatTextRow("Completed on disk", formatBytes(uiState.completedBytes))
                                 StatTextRow("Total download footprint", formatBytes(uiState.totalDownloadBytes))
                             }
@@ -385,14 +390,14 @@ fun StatisticsScreen(
                 // 4. DOWNLOAD HEALTH
                 // =====================================================================
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                         StatSectionHeader(
                             iconRes = R.drawable.ic_mn_check_circle,
                             title = "Download Health",
                             badge = "${uiState.downloadSuccessRate}% success rate"
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -411,7 +416,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -436,14 +441,14 @@ fun StatisticsScreen(
                 // 5. LINK EXTRACTION & FOLDERS
                 // =====================================================================
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
                         StatSectionHeader(
                             iconRes = R.drawable.ic_mn_playlist,
                             title = "Link Extraction & Folders",
                             badge = "${uiState.totalExtractedLinks} extracted links"
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -462,7 +467,7 @@ fun StatisticsScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             StatCard(
@@ -508,12 +513,12 @@ fun StatisticsScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(24.dp),
+                                    .padding(MediaNestSpacing.xxl),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(MediaNestIconSize.EmptyState)
                                         .clip(CircleShape)
                                         .background(MediaNestColors.Raised),
                                     contentAlignment = Alignment.Center
@@ -522,16 +527,16 @@ fun StatisticsScreen(
                                         painter = painterResource(R.drawable.ic_mn_star),
                                         contentDescription = null,
                                         tint = MediaNestColors.Accent,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Nav)
                                     )
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.md))
                                 Text(
                                     "No playback history yet",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MediaNestColors.TextPrimary
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xs))
                                 Text(
                                     "Play some videos to populate your top content analytics.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -548,7 +553,9 @@ fun StatisticsScreen(
                     if (uiState.topVideos.size > topVideosLimit) {
                         item {
                             Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = MediaNestSpacing.xs),
                                 contentAlignment = Alignment.Center
                             ) {
                                 MediaNestButton(
@@ -578,8 +585,8 @@ fun StatisticsScreen(
                         )
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+                                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                             ) {
                                 val total = uiState.resolutionMap.values.sum().coerceAtLeast(1)
                                 uiState.resolutionMap.entries.sortedByDescending { it.value }.forEach { (quality, count) ->
@@ -607,8 +614,8 @@ fun StatisticsScreen(
                         )
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+                                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                             ) {
                                 val sortedChannels = remember(uiState.channelMap) {
                                     uiState.channelMap.entries.sortedByDescending { it.value }
@@ -644,8 +651,8 @@ fun StatisticsScreen(
                         )
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact),
+                                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                             ) {
                                 val sortedFolders = remember(uiState.folderMap) {
                                     uiState.folderMap.entries.sortedByDescending { it.value }
@@ -670,7 +677,7 @@ fun StatisticsScreen(
                 }
 
                 item {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.SectionGap))
                 }
             }
         }
@@ -687,13 +694,13 @@ fun TopVideoCard(video: TopVideoStat, rank: Int) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(MediaNestSpacing.CardPaddingCompact),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 96.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(width = 96.dp, height = 56.dp)
+                    .clip(MediaNestShapes.Control)
                     .background(MediaNestColors.Raised)
             ) {
                 if (!video.thumbnailUrl.isNullOrBlank()) {
@@ -709,8 +716,8 @@ fun TopVideoCard(video: TopVideoStat, rank: Int) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(3.dp),
-                    shape = RoundedCornerShape(4.dp),
+                        .padding(MediaNestSpacing.xs),
+                    shape = MediaNestShapes.Keycap,
                     color = MediaNestColors.Background.copy(alpha = 0.85f)
                 ) {
                     Icon(
@@ -719,82 +726,85 @@ fun TopVideoCard(video: TopVideoStat, rank: Int) {
                         ),
                         contentDescription = null,
                         modifier = Modifier
-                            .size(12.dp)
-                            .padding(1.dp),
+                            .size(MediaNestIconSize.Small)
+                            .padding(MediaNestSpacing.xxs),
                         tint = MediaNestColors.Accent
                     )
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "#$rank",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                     color = MediaNestColors.Accent
                 )
                 Text(
                     video.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    ),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MediaNestColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     video.channelName,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MediaNestColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(MediaNestSpacing.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = MediaNestShapes.Keycap,
                         color = MediaNestColors.AccentDeep
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(
+                                horizontal = MediaNestSpacing.xs,
+                                vertical = MediaNestSpacing.xxs
+                            ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_eye),
                                 contentDescription = null,
-                                modifier = Modifier.size(11.dp),
+                                modifier = Modifier.size(MediaNestIconSize.Small),
                                 tint = MediaNestColors.Accent
                             )
-                            Spacer(Modifier.width(3.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.xs))
                             Text(
                                 "${video.watchCount} plays",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MediaNestColors.Accent
                             )
                         }
                     }
                     if (video.totalWatchTimeMillis > 0L) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = MediaNestShapes.Keycap,
                             color = MediaNestColors.Raised,
-                            border = BorderStroke(1.dp, MediaNestColors.Border)
+                            border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = MediaNestSpacing.xs,
+                                    vertical = MediaNestSpacing.xxs
+                                ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_history),
                                     contentDescription = null,
-                                    modifier = Modifier.size(11.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Small),
                                     tint = MediaNestColors.TextSecondary
                                 )
-                                Spacer(Modifier.width(3.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.xs))
                                 Text(
                                     formatWatchTime(video.totalWatchTimeMillis),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = MediaNestColors.TextSecondary
                                 )
                             }
@@ -815,7 +825,7 @@ fun StatSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 2.dp),
+            .padding(top = MediaNestSpacing.sm, bottom = MediaNestSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -825,8 +835,8 @@ fun StatSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(MediaNestSizes.RowCompact)
+                    .clip(MediaNestShapes.Control)
                     .background(MediaNestColors.Raised),
                 contentAlignment = Alignment.Center
             ) {
@@ -834,34 +844,30 @@ fun StatSectionHeader(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    letterSpacing = (-0.2).sp
-                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MediaNestColors.TextPrimary
             )
         }
         if (badge != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MediaNestShapes.Chip,
                 color = MediaNestColors.Raised,
-                border = BorderStroke(1.dp, MediaNestColors.Border)
+                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
             ) {
                 Text(
                     text = badge,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = MediaNestColors.TextSecondary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(
+                        horizontal = MediaNestSpacing.sm,
+                        vertical = MediaNestSpacing.xxs
+                    )
                 )
             }
         }
@@ -877,7 +883,7 @@ fun StatCard(
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -885,20 +891,17 @@ fun StatCard(
             ) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MediaNestColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(MediaNestSpacing.xs))
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .size(MediaNestSizes.IconBox)
+                        .clip(MediaNestShapes.Keycap)
                         .background(MediaNestColors.Raised),
                     contentAlignment = Alignment.Center
                 ) {
@@ -906,27 +909,23 @@ fun StatCard(
                         painter = painterResource(iconRes),
                         contentDescription = null,
                         tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(MediaNestSpacing.sm))
             Text(
                 value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.3).sp
-                ),
+                style = MaterialTheme.typography.titleLarge.tabular().copy(fontWeight = FontWeight.SemiBold),
                 color = MediaNestColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xxs))
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = MediaNestColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -952,25 +951,22 @@ fun StatBarRow(
         ) {
             Text(
                 label,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                style = MaterialTheme.typography.bodySmall,
                 color = MediaNestColors.TextSecondary
             )
             Text(
                 "$pct%",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
+                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
                 color = MediaNestColors.TextPrimary
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(MediaNestSpacing.xs))
         LinearProgressIndicator(
             progress = { (pct / 100f).coerceIn(0f, 1f) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
+                .height(MediaNestSpacing.sm)
+                .clip(MediaNestShapes.Keycap),
             color = color,
             trackColor = MediaNestColors.ProgressTrack
         )
@@ -982,25 +978,22 @@ fun StatTextRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = MediaNestSpacing.xxs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+            style = MaterialTheme.typography.bodySmall,
             color = MediaNestColors.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
         Text(
             value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
-            ),
+            style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
             color = MediaNestColors.TextPrimary
         )
     }
@@ -1020,8 +1013,8 @@ private fun StorageBreakdownBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .height(MediaNestSpacing.sm)
+            .clip(MediaNestShapes.Keycap)
             .background(MediaNestColors.ProgressTrack)
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -1062,23 +1055,20 @@ private fun StorageLegendItem(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(MediaNestSpacing.sm)
                 .clip(CircleShape)
                 .background(color)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(MediaNestSpacing.sm))
         Column {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                style = MaterialTheme.typography.labelSmall,
                 color = MediaNestColors.TextSecondary
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
-                ),
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MediaNestColors.TextPrimary
             )
         }
