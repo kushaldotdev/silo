@@ -12,6 +12,7 @@ import com.example.silo.data.backup.ExistingLibrarySummary
 import com.example.silo.data.backup.ExportOptions
 import com.example.silo.data.backup.ImportPreviewInfo
 import com.example.silo.data.backup.LibraryRepair
+import com.example.silo.data.backup.MissingDownloadAction
 import com.example.silo.data.backup.RepairDiagnosis
 import com.example.silo.data.backup.RepairResult
 import com.example.silo.data.backup.RepairSelection
@@ -475,6 +476,11 @@ class ExportImportViewModel @Inject constructor(
                     diagnosis = diagnosis,
                     selection = RepairSelection(
                         fixMovedPaths = diagnosis.reconnectableVideos.isNotEmpty(),
+                        missingDownloadAction = if (diagnosis.missingDownloads.isNotEmpty()) {
+                            MissingDownloadAction.REDOWNLOAD
+                        } else {
+                            MissingDownloadAction.SKIP
+                        },
                         clearMissingOffline = diagnosis.missingPathVideos.isNotEmpty() || diagnosis.missingPathDownloads.isNotEmpty(),
                         removeOrphanFiles = false
                     )
@@ -490,6 +496,24 @@ class ExportImportViewModel @Inject constructor(
         _repairUiState.value = current.copy(selection = selection)
     }
 
+    fun deleteSingleRepairOrphan(filePath: String) {
+        val current = _repairUiState.value as? LibraryRepairUiState.Review ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val file = File(filePath)
+                if (file.exists()) {
+                    file.delete()
+                }
+                val remaining = current.diagnosis.orphanFiles.filter { it.absolutePath != filePath }
+                val updatedDiagnosis = current.diagnosis.copy(
+                    orphanFiles = remaining,
+                    orphanBytes = remaining.sumOf { it.length() }
+                )
+                _repairUiState.value = current.copy(diagnosis = updatedDiagnosis)
+            } catch (_: Exception) { }
+        }
+    }
+
     fun applySelectedRepairs() {
         val current = _repairUiState.value as? LibraryRepairUiState.Review ?: return
         _repairUiState.value = LibraryRepairUiState.Applying(0f)
@@ -497,6 +521,10 @@ class ExportImportViewModel @Inject constructor(
             try {
                 val result = libraryRepair.applyRepair(current.diagnosis, current.selection) { progress ->
                     _repairUiState.value = LibraryRepairUiState.Applying(progress)
+                }
+                if (result.redownloadsQueued > 0) {
+                    val intent = Intent(appContext, com.example.silo.service.DownloadService::class.java)
+                    appContext.startForegroundService(intent)
                 }
                 _repairUiState.value = LibraryRepairUiState.Done(result)
                 refreshBackupPreview()

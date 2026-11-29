@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.silo.data.local.dao.DownloadDao
 import com.example.silo.data.local.dao.VideoDao
 import com.example.silo.data.local.entity.DownloadEntity
+import com.example.silo.data.local.entity.DownloadStatus
 import com.example.silo.data.local.entity.VideoEntity
 import com.example.silo.data.preferences.DownloadPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,10 +15,17 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class MissingDownloadAction {
+    REDOWNLOAD,
+    MARK_ONLINE_ONLY,
+    SKIP
+}
+
 data class RepairResult(
     val filesFound: Int = 0,
     val pathsFixed: Int = 0,
     val pathsCleared: Int = 0,
+    val redownloadsQueued: Int = 0,
     val orphansRemoved: Int = 0,
     val errors: List<String> = emptyList(),
     val details: List<String> = emptyList()
@@ -26,6 +34,7 @@ data class RepairResult(
 data class RepairDiagnosis(
     val filesFound: Int = 0,
     val reconnectableVideos: List<Pair<VideoEntity, File>> = emptyList(),
+    val missingDownloads: List<DownloadEntity> = emptyList(),
     val missingPathVideos: List<VideoEntity> = emptyList(),
     val missingPathDownloads: List<DownloadEntity> = emptyList(),
     val orphanFiles: List<File> = emptyList(),
@@ -34,6 +43,7 @@ data class RepairDiagnosis(
 ) {
     val hasIssues: Boolean
         get() = reconnectableVideos.isNotEmpty() ||
+            missingDownloads.isNotEmpty() ||
             missingPathVideos.isNotEmpty() ||
             missingPathDownloads.isNotEmpty() ||
             orphanFiles.isNotEmpty()
@@ -41,6 +51,7 @@ data class RepairDiagnosis(
 
 data class RepairSelection(
     val fixMovedPaths: Boolean = true,
+    val missingDownloadAction: MissingDownloadAction = MissingDownloadAction.REDOWNLOAD,
     val clearMissingOffline: Boolean = true,
     val removeOrphanFiles: Boolean = false
 )
@@ -93,7 +104,7 @@ class LibraryRepair @Inject constructor(
             progress(0.35f)
 
             val reconnectable = mutableListOf<Pair<VideoEntity, File>>()
-            val missingVideos = mutableListOf<VideoEntity>()
+            val stalePathVideos = mutableListOf<VideoEntity>()
             val videos = videoDao.getAllVideos().first()
             for (video in videos) {
                 val matchingFile = mediaFiles.entries.find { (name, _) ->
@@ -104,23 +115,39 @@ class LibraryRepair @Inject constructor(
                         reconnectable.add(video to matchingFile)
                         details.add("  • Reconnect '${video.title}' -> ${matchingFile.name}")
                     }
-                } else if (video.localFilePath.isNotEmpty()) {
-                    missingVideos.add(video)
-                    details.add("  • Missing file for '${video.title}'")
+                } else if (video.localFilePath.isNotEmpty() && !File(video.localFilePath).exists()) {
+                    stalePathVideos.add(video)
+                    details.add("  • Missing file for video '${video.title}'")
                 }
             }
             progress(0.65f)
 
+            val reconnectableVideoIds = reconnectable.map { it.first.id }.toSet()
             val missingDownloads = mutableListOf<DownloadEntity>()
+            val stalePathDownloads = mutableListOf<DownloadEntity>()
             val downloads = downloadDao.getAllDownloads().first()
             for (download in downloads) {
-                if (download.filePath.isNotEmpty() && !File(download.filePath).exists()) {
+                val fileMissing = download.filePath.isEmpty() || !File(download.filePath).exists()
+                val isCompletedOrBackupMissing = download.status == DownloadStatus.COMPLETED ||
+                    (download.status == DownloadStatus.FAILED && download.errorMessage == "Media file not found in backup")
+
+                if (isCompletedOrBackupMissing &&
+                    download.format != "audio_extracted" &&
+                    fileMissing &&
+                    download.videoId !in reconnectableVideoIds
+                ) {
                     missingDownloads.add(download)
-                    details.add("  • Missing download file for '${download.title}'")
+                    details.add("  • Missing download '${download.title}' (can re-download)")
+                } else if (download.filePath.isNotEmpty() && !File(download.filePath).exists()) {
+                    stalePathDownloads.add(download)
+                    details.add("  • Stale download path for '${download.title}'")
                 }
             }
 
-            // Determine registered paths AFTER potential reconnections
+            // Exclude videos already covered by missingDownloads from stalePathVideos
+            val missingDownloadVideoIds = missingDownloads.map { it.videoId }.toSet()
+            val filteredStaleVideos = stalePathVideos.filter { it.id !in missingDownloadVideoIds }
+
             val registeredPaths = mutableSetOf<String>()
             videos.forEach { video ->
                 val reconnected = reconnectable.find { it.first.id == video.id }?.second
@@ -148,8 +175,9 @@ class LibraryRepair @Inject constructor(
             RepairDiagnosis(
                 filesFound = mediaFiles.size,
                 reconnectableVideos = reconnectable,
-                missingPathVideos = missingVideos,
-                missingPathDownloads = missingDownloads,
+                missingDownloads = missingDownloads,
+                missingPathVideos = filteredStaleVideos,
+                missingPathDownloads = stalePathDownloads,
                 orphanFiles = orphans,
                 orphanBytes = orphanBytes,
                 details = details
@@ -167,6 +195,7 @@ class LibraryRepair @Inject constructor(
             val details = mutableListOf<String>()
             var pathsFixed = 0
             var pathsCleared = 0
+            var redownloadsQueued = 0
             var orphansRemoved = 0
 
             progress(0.15f)
@@ -181,7 +210,55 @@ class LibraryRepair @Inject constructor(
                     errors.add("Video reconnect failed: ${e.message}")
                 }
             }
-            progress(0.5f)
+            progress(0.45f)
+
+            if (diagnosis.missingDownloads.isNotEmpty()) {
+                try {
+                    when (selection.missingDownloadAction) {
+                        MissingDownloadAction.REDOWNLOAD -> {
+                            for (download in diagnosis.missingDownloads) {
+                                downloadDao.update(
+                                    download.copy(
+                                        status = DownloadStatus.QUEUED,
+                                        filePath = "",
+                                        progress = 0f,
+                                        errorMessage = null,
+                                        retryCount = 0
+                                    )
+                                )
+                                val video = videoDao.getVideoById(download.videoId)
+                                if (video != null && video.localFilePath.isNotEmpty()) {
+                                    videoDao.update(video.copy(localFilePath = ""))
+                                }
+                                redownloadsQueued++
+                                details.add("  • Queued re-download for '${download.title}'")
+                            }
+                        }
+                        MissingDownloadAction.MARK_ONLINE_ONLY -> {
+                            for (download in diagnosis.missingDownloads) {
+                                downloadDao.update(
+                                    download.copy(
+                                        status = DownloadStatus.CANCELED,
+                                        filePath = "",
+                                        progress = 0f,
+                                        errorMessage = null
+                                    )
+                                )
+                                val video = videoDao.getVideoById(download.videoId)
+                                if (video != null && video.localFilePath.isNotEmpty()) {
+                                    videoDao.update(video.copy(localFilePath = ""))
+                                }
+                                pathsCleared++
+                                details.add("  • Marked '${download.title}' as online-only")
+                            }
+                        }
+                        MissingDownloadAction.SKIP -> Unit
+                    }
+                } catch (e: Exception) {
+                    errors.add("Missing downloads update failed: ${e.message}")
+                }
+            }
+            progress(0.65f)
 
             if (selection.clearMissingOffline) {
                 try {
@@ -192,13 +269,13 @@ class LibraryRepair @Inject constructor(
                     }
                     for (download in diagnosis.missingPathDownloads) {
                         downloadDao.update(download.copy(filePath = ""))
-                        details.add("  • Cleared missing download path for '${download.title}'")
+                        details.add("  • Cleared stale download path for '${download.title}'")
                     }
                 } catch (e: Exception) {
                     errors.add("Clearing missing links failed: ${e.message}")
                 }
             }
-            progress(0.8f)
+            progress(0.85f)
 
             if (selection.removeOrphanFiles) {
                 for (file in diagnosis.orphanFiles) {
@@ -222,6 +299,7 @@ class LibraryRepair @Inject constructor(
                 filesFound = diagnosis.filesFound,
                 pathsFixed = pathsFixed,
                 pathsCleared = pathsCleared,
+                redownloadsQueued = redownloadsQueued,
                 orphansRemoved = orphansRemoved,
                 errors = errors,
                 details = details
@@ -235,6 +313,7 @@ class LibraryRepair @Inject constructor(
             diagnosis = diagnosis,
             selection = RepairSelection(
                 fixMovedPaths = true,
+                missingDownloadAction = MissingDownloadAction.SKIP,
                 clearMissingOffline = true,
                 removeOrphanFiles = true
             )

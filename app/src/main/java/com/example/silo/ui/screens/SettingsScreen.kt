@@ -64,6 +64,7 @@ import com.example.silo.ui.theme.SiloSpacing
 import com.example.silo.ui.theme.tabular
 import com.example.silo.ui.utils.UiUtils
 import com.example.silo.data.backup.BackupJobState
+import com.example.silo.data.backup.MissingDownloadAction
 import com.example.silo.service.BackupService
 import com.example.silo.ui.viewmodel.ExportImportState
 import com.example.silo.ui.viewmodel.LibraryRepairUiState
@@ -1354,36 +1355,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Missing Files Redownload Callout & Button
-                    val missingCount by viewModel.missingDownloadsCount.collectAsStateWithLifecycle()
-                    if (missingCount > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        MnNoteBox(
-                            title = "Missing Media Files Detected",
-                            variant = NoteBoxVariant.WARNING,
-                            iconPainter = painterResource(R.drawable.ic_mn_warning)
-                        ) {
-                            Text(
-                                "Found $missingCount completed video record(s) with missing files on storage disk. Click below to re-queue them for background download. Tip: Do NOT run 'Repair Library' first, as it will clear database references to missing files."
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        SiloButton(
-                            text = "Download Missing Files ($missingCount)",
-                            onClick = { viewModel.redownloadMissingFiles() },
-                            enabled = state !is ExportImportState.InProgress,
-                            variant = SiloButtonVariant.Deep,
-                            fullWidth = true,
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_download),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SiloIconSize.Small)
-                                )
-                            }
-                        )
-                    }
-
                     HorizontalDivider(color = SiloColors.Border, thickness = 1.dp)
 
                     // Auto-Backup Settings
@@ -1600,10 +1571,12 @@ fun SettingsScreen(
                 }
             }
 
-            // Library Repair Card (Step-by-Step, beginner-friendly)
+            // Unified Library Health & Repair Card (Step-by-Step)
+            val missingCount by viewModel.missingDownloadsCount.collectAsStateWithLifecycle()
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 var showRepairHelp by remember { mutableStateOf(false) }
                 var showReviewTechnicalDetails by remember { mutableStateOf(false) }
+                var showOrphanFileList by remember { mutableStateOf(false) }
 
                 val currentStep = when (repairUiState) {
                     is LibraryRepairUiState.Idle, is LibraryRepairUiState.Checking, is LibraryRepairUiState.Error -> 1
@@ -1629,7 +1602,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(SiloSpacing.InlineGap))
                             Text(
-                                "Library Repair",
+                                "Library Health & Repair",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = SiloColors.TextPrimary
                             )
@@ -1649,7 +1622,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        "Videos won't play offline or files were moved? Check your library first — nothing is changed until you confirm.",
+                        "Missing files, moved folders, or leftover files taking up space? Check everything in one place — nothing changes until you confirm.",
                         style = MaterialTheme.typography.bodySmall,
                         color = SiloColors.TextSecondary
                     )
@@ -1698,10 +1671,21 @@ fun SettingsScreen(
 
                     when (val rState = repairUiState) {
                         is LibraryRepairUiState.Idle -> {
+                            if (missingCount > 0) {
+                                MnNoteBox(
+                                    title = "$missingCount Missing File(s) Detected",
+                                    variant = NoteBoxVariant.WARNING,
+                                    iconPainter = painterResource(R.drawable.ic_mn_warning)
+                                ) {
+                                    Text("$missingCount downloaded video(s) don't have files on storage. Tap below to re-download or clean them up.")
+                                }
+                            }
+
                             SiloButton(
                                 text = "Check Library Health",
                                 onClick = {
                                     showReviewTechnicalDetails = false
+                                    showOrphanFileList = false
                                     viewModel.checkLibraryHealth()
                                 },
                                 enabled = !isBackupBusy,
@@ -1739,13 +1723,13 @@ fun SettingsScreen(
 
                             if (showRepairHelp) {
                                 MnNoteBox(
-                                    title = "What Library Repair Checks",
+                                    title = "What Library Health Checks",
                                     variant = NoteBoxVariant.STANDARD,
                                     iconPainter = painterResource(R.drawable.ic_mn_info)
                                 ) {
-                                    Text("1. Check: Safely scans your folders without changing anything.")
+                                    Text("1. Check: Scans your library and storage folders without changing anything.")
                                     Spacer(Modifier.height(4.dp))
-                                    Text("2. Choose: Shows any moved, missing, or leftover files so you decide what to fix.")
+                                    Text("2. Choose: Shows missing downloads, moved files, or leftover files so you pick how to handle each.")
                                     Spacer(Modifier.height(4.dp))
                                     Text("3. Done: Applies only the fixes you selected.")
                                 }
@@ -1802,7 +1786,7 @@ fun SettingsScreen(
                                         )
                                         Spacer(Modifier.width(SiloSpacing.InlineGap))
                                         Text(
-                                            "Everything looks good! Scanned ${diagnosis.filesFound} file(s) — no broken links found.",
+                                            "Everything looks good! Scanned ${diagnosis.filesFound} file(s) — no issues found.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = SiloColors.TextPrimary
                                         )
@@ -1816,11 +1800,84 @@ fun SettingsScreen(
                                 )
                             } else {
                                 Text(
-                                    "Choose what you want to fix:",
+                                    "Choose how to fix the issues found:",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = SiloColors.TextPrimary
                                 )
 
+                                // 1. Missing downloaded files (re-download or mark online-only)
+                                if (diagnosis.missingDownloads.isNotEmpty()) {
+                                    Surface(
+                                        shape = SiloShapes.Control,
+                                        color = SiloColors.Raised,
+                                        border = BorderStroke(SiloSizes.Hairline, SiloColors.Accent.copy(alpha = 0.35f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                "Missing downloaded files (${diagnosis.missingDownloads.size})",
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = SiloColors.TextPrimary
+                                            )
+                                            Text(
+                                                "These videos are in your download list, but the files are missing from storage.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = SiloColors.TextSecondary
+                                            )
+                                            listOf(
+                                                MissingDownloadAction.REDOWNLOAD to "Re-download from internet",
+                                                MissingDownloadAction.MARK_ONLINE_ONLY to "Mark as online-only (don't download)"
+                                            ).forEach { (action, label) ->
+                                                val selected = selection.missingDownloadAction == action
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            viewModel.updateRepairSelection(
+                                                                selection.copy(missingDownloadAction = action)
+                                                            )
+                                                        }
+                                                        .padding(vertical = 2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    RadioButton(
+                                                        selected = selected,
+                                                        onClick = {
+                                                            viewModel.updateRepairSelection(
+                                                                selection.copy(missingDownloadAction = action)
+                                                            )
+                                                        },
+                                                        colors = RadioButtonDefaults.colors(
+                                                            selectedColor = SiloColors.Accent,
+                                                            unselectedColor = SiloColors.TextSecondary
+                                                        ),
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Column {
+                                                        Text(
+                                                            label,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = if (selected) SiloColors.TextPrimary else SiloColors.TextSecondary
+                                                        )
+                                                        if (action == MissingDownloadAction.MARK_ONLINE_ONLY && selected) {
+                                                            Text(
+                                                                "Keeps your videos & download list intact (marked Canceled so you can re-download anytime later) and clears the missing file warning.",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = SiloColors.TextSecondary
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 2. Moved videos
                                 if (diagnosis.reconnectableVideos.isNotEmpty()) {
                                     Surface(
                                         shape = SiloShapes.Control,
@@ -1862,8 +1919,9 @@ fun SettingsScreen(
                                     }
                                 }
 
-                                val missingCountTotal = diagnosis.missingPathVideos.size + diagnosis.missingPathDownloads.size
-                                if (missingCountTotal > 0) {
+                                // 3. Stale offline badges (non-download videos)
+                                val staleCountTotal = diagnosis.missingPathVideos.size + diagnosis.missingPathDownloads.size
+                                if (staleCountTotal > 0) {
                                     Surface(
                                         shape = SiloShapes.Control,
                                         color = SiloColors.Raised,
@@ -1883,12 +1941,12 @@ fun SettingsScreen(
                                         ) {
                                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                                 Text(
-                                                    "Clear missing offline badges ($missingCountTotal)",
+                                                    "Clear stale offline badges ($staleCountTotal)",
                                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                                     color = SiloColors.TextPrimary
                                                 )
                                                 Text(
-                                                    "Files are missing from storage. Clearing lets you stream or re-download them.",
+                                                    "Files are no longer on storage. Clearing removes the broken offline badge.",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = SiloColors.TextSecondary
                                                 )
@@ -1898,49 +1956,114 @@ fun SettingsScreen(
                                                 onCheckedChange = {
                                                     viewModel.updateRepairSelection(selection.copy(clearMissingOffline = it))
                                                 },
-                                                label = "Clear missing offline badges"
+                                                label = "Clear stale offline badges"
                                             )
                                         }
                                     }
                                 }
 
+                                // 4. Leftover / unlinked files (replaces Broken Media Cleaner)
                                 if (diagnosis.orphanFiles.isNotEmpty()) {
                                     Surface(
                                         shape = SiloShapes.Control,
                                         color = SiloColors.Raised,
                                         border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.35f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                viewModel.updateRepairSelection(
-                                                    selection.copy(removeOrphanFiles = !selection.removeOrphanFiles)
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        viewModel.updateRepairSelection(
+                                                            selection.copy(removeOrphanFiles = !selection.removeOrphanFiles)
+                                                        )
+                                                    },
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                    Text(
+                                                        "Delete leftover unlinked files (${diagnosis.orphanFiles.size})",
+                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                        color = SiloColors.Destructive
+                                                    )
+                                                    Text(
+                                                        "Frees ${BackupService.formatBytes(diagnosis.orphanBytes)} of unused files not in your library.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = SiloColors.TextSecondary
+                                                    )
+                                                }
+                                                SiloSwitch(
+                                                    checked = selection.removeOrphanFiles,
+                                                    onCheckedChange = {
+                                                        viewModel.updateRepairSelection(selection.copy(removeOrphanFiles = it))
+                                                    },
+                                                    label = "Delete leftover unlinked files"
                                                 )
                                             }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { showOrphanFileList = !showOrphanFileList },
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
                                                 Text(
-                                                    "Delete leftover unlinked files (${diagnosis.orphanFiles.size})",
-                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                                    color = SiloColors.Destructive
-                                                )
-                                                Text(
-                                                    "Frees ${BackupService.formatBytes(diagnosis.orphanBytes)} of unused files not in your library.",
+                                                    if (showOrphanFileList) "Hide leftover files" else "Inspect leftover files",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = SiloColors.TextSecondary
                                                 )
+                                                Icon(
+                                                    painter = painterResource(if (showOrphanFileList) R.drawable.ic_mn_chevron_up else R.drawable.ic_mn_chevron_down),
+                                                    contentDescription = null,
+                                                    tint = SiloColors.TextSecondary,
+                                                    modifier = Modifier.size(SiloIconSize.Small)
+                                                )
                                             }
-                                            SiloSwitch(
-                                                checked = selection.removeOrphanFiles,
-                                                onCheckedChange = {
-                                                    viewModel.updateRepairSelection(selection.copy(removeOrphanFiles = it))
-                                                },
-                                                label = "Delete leftover unlinked files"
-                                            )
+
+                                            if (showOrphanFileList) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    diagnosis.orphanFiles.forEach { file ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                                Text(
+                                                                    file.name,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = SiloColors.TextPrimary,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    BackupService.formatBytes(file.length()),
+                                                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                                                    color = SiloColors.TextSecondary
+                                                                )
+                                                            }
+                                                            SiloIconButton(
+                                                                onClick = { viewModel.deleteSingleRepairOrphan(file.absolutePath) },
+                                                                size = SiloIconButtonSize.Small,
+                                                                contentDescription = "Delete file"
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.ic_mn_trash),
+                                                                    contentDescription = null,
+                                                                    tint = SiloColors.Destructive,
+                                                                    modifier = Modifier.size(SiloIconSize.Small)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1994,7 +2117,8 @@ fun SettingsScreen(
                                 }
 
                                 val hasAnySelected = (selection.fixMovedPaths && diagnosis.reconnectableVideos.isNotEmpty()) ||
-                                    (selection.clearMissingOffline && missingCountTotal > 0) ||
+                                    (selection.missingDownloadAction != MissingDownloadAction.SKIP && diagnosis.missingDownloads.isNotEmpty()) ||
+                                    (selection.clearMissingOffline && staleCountTotal > 0) ||
                                     (selection.removeOrphanFiles && diagnosis.orphanFiles.isNotEmpty())
 
                                 Row(
@@ -2074,7 +2198,7 @@ fun SettingsScreen(
                                         )
                                     }
                                     Text(
-                                        "Reconnected ${res.pathsFixed} video(s) • Cleared ${res.pathsCleared} missing badge(s) • Removed ${res.orphansRemoved} leftover file(s)",
+                                        "Reconnected ${res.pathsFixed} • Queued ${res.redownloadsQueued} re-download(s) • Cleared ${res.pathsCleared} • Removed ${res.orphansRemoved} leftover file(s)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = SiloColors.TextSecondary
                                     )
@@ -2128,107 +2252,6 @@ fun SettingsScreen(
                                     TextButton(onClick = { viewModel.resetRepairFlow() }) {
                                         Text("Retry", color = SiloColors.Accent)
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Broken Media Cleaner Card
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(SiloSpacing.CardPadding),
-                    verticalArrangement = Arrangement.spacedBy(SiloSpacing.md)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_trash),
-                            contentDescription = null,
-                            tint = SiloColors.Accent,
-                            modifier = Modifier.size(SiloIconSize.Default)
-                        )
-                        Spacer(Modifier.width(SiloSpacing.InlineGap))
-                        Text(
-                            "Broken Media Cleaner",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = SiloColors.TextPrimary
-                        )
-                    }
-
-                    Text(
-                        "Identify and remove incomplete downloads or residual orphaned files consuming disk space.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SiloColors.TextSecondary
-                    )
-
-                    SiloButton(
-                        text = if (isScanningOrphans) "Scanning..." else "Scan for Broken Files",
-                        onClick = {
-                            viewModel.scanOrphanFiles()
-                            hasScannedOrphans = true
-                        },
-                        enabled = !isScanningOrphans,
-                        variant = SiloButtonVariant.Deep,
-                        fullWidth = true,
-                        leadingIcon = {
-                            if (isScanningOrphans) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(SiloIconSize.Small),
-                                    color = SiloColors.Accent,
-                                    strokeWidth = SiloSpacing.xxs
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_search),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SiloIconSize.Small)
-                                )
-                            }
-                        }
-                    )
-
-                    if (hasScannedOrphans && !isScanningOrphans) {
-                        if (orphanFiles.isEmpty()) {
-                            Row(
-                                modifier = Modifier.padding(top = SiloSpacing.xs),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_check_circle),
-                                    contentDescription = null,
-                                    tint = SiloColors.Success,
-                                    modifier = Modifier.size(SiloIconSize.Small)
-                                )
-                                Spacer(Modifier.width(SiloSpacing.InlineGap))
-                                Text(
-                                    "No broken files found. Storage is clean.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SiloColors.Success
-                                )
-                            }
-                        } else {
-                            val totalSize = orphanFiles.sumOf { it.sizeBytes }
-                            Surface(
-                                shape = SiloShapes.Control,
-                                color = SiloColors.Raised,
-                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(SiloSpacing.CardPaddingCompact)) {
-                                    Text(
-                                        text = "Found ${orphanFiles.size} broken files (${viewModel.formatOrphanSize(totalSize)})",
-                                        style = MaterialTheme.typography.bodyMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
-                                        color = SiloColors.Destructive
-                                    )
-                                    Spacer(Modifier.height(SiloSpacing.sm))
-                                    SiloButton(
-                                        text = "View & Clean Broken Files",
-                                        onClick = { showBrokenFilesDialog = true },
-                                        variant = SiloButtonVariant.DangerSolid,
-                                        size = SiloButtonSize.Small,
-                                        fullWidth = true
-                                    )
                                 }
                             }
                         }
