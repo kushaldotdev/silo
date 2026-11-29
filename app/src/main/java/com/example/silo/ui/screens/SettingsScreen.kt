@@ -2215,13 +2215,19 @@ fun SettingsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        TextButton(onClick = { showRepairDetailsDialog = true }) {
-                                            Text(
-                                                "Technical Log",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = SiloColors.TextSecondary
-                                            )
-                                        }
+                                        SiloButton(
+                                            text = "Technical Log",
+                                            onClick = { showRepairDetailsDialog = true },
+                                            variant = SiloButtonVariant.Secondary,
+                                            size = SiloButtonSize.Small,
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_mn_file),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(SiloIconSize.Small)
+                                                )
+                                            }
+                                        )
                                         SiloButton(
                                             text = "Done",
                                             onClick = { viewModel.resetRepairFlow() },

@@ -952,7 +952,6 @@ fun DownloadsScreen(
                         fullTitles = fullTitles
                     )
                 }
-                item { EndOfListIndicator() }
             }
 
             // -----------------------------------------------------------------
