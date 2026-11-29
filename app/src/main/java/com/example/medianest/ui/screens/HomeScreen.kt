@@ -1487,7 +1487,7 @@ fun HomeTopBar(
     modifier: Modifier = Modifier
 ) {
     MediaNestTopAppBar(
-        title = "MediaNest",
+        title = "Silo",
         subtitle = "Offline Media Hub",
         modifier = modifier,
         titleContent = {
@@ -1497,14 +1497,14 @@ fun HomeTopBar(
             ) {
                 Image(
                     painter = painterResource(R.mipmap.ic_launcher_foreground),
-                    contentDescription = "MediaNest Icon",
+                    contentDescription = "Silo Icon",
                     modifier = Modifier
                         .size(MediaNestSpacing.section)
                         .clip(MediaNestShapes.Control)
                 )
                 Column {
                     Text(
-                        text = "MediaNest",
+                        text = "Silo",
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = MediaNestColors.TextPrimary
@@ -1740,7 +1740,7 @@ fun HeroExtractionPanel(
                         )
                         Spacer(Modifier.height(MediaNestSpacing.xs))
                         Text(
-                            text = "MediaNest",
+                            text = "Silo",
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MediaNestColors.TextPrimary

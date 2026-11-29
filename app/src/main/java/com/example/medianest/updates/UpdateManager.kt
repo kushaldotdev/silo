@@ -215,7 +215,7 @@ class UpdateManager @Inject constructor(
 
         val request = Request.Builder()
             .url("https://api.github.com/repos/kushaldotdev/media-nest/releases/latest")
-            .header("User-Agent", "MediaNest-App")
+            .header("User-Agent", "Silo-App")
             .build()
 
         return try {

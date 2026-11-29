@@ -130,7 +130,7 @@ fun SettingsScreen(
         try {
             File(
                 android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-                "MediaNest"
+                "Silo"
             ).absolutePath
         } catch (_: Exception) {
             File(context.getExternalFilesDir(null) ?: context.filesDir, "MediaNest").absolutePath
@@ -1592,7 +1592,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
                     MnNoteBox(
-                        title = "About MediaNest",
+                        title = "About Silo",
                         variant = NoteBoxVariant.STANDARD,
                         iconPainter = painterResource(R.drawable.ic_mn_info)
                     ) {
@@ -1619,7 +1619,7 @@ fun SettingsScreen(
                         Spacer(Modifier.width(MediaNestSpacing.md))
                         Column {
                             Text(
-                                "MediaNest",
+                                "Silo",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MediaNestColors.TextPrimary
                             )
@@ -2472,7 +2472,7 @@ fun SettingsScreen(
                     onClick = {
                         exportIncludeMedia = selectedOption
                         showExportDialog = false
-                        exportLauncher.launch(if (selectedOption) "MediaNest_Backup.zip" else "MediaNest_Metadata_Backup.zip")
+                        exportLauncher.launch(if (selectedOption) "Silo_Backup.zip" else "Silo_Metadata_Backup.zip")
                     },
                     enabled = sizes != null
                 ) {

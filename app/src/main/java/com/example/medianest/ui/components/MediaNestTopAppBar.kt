@@ -293,7 +293,7 @@ private fun MediaNestTopAppBarPreview() {
 private fun MediaNestTopAppBarRootPreview() {
     MediaNestTheme {
         MediaNestTopAppBar(
-            title = "MediaNest",
+            title = "Silo",
             subtitle = null,
             actions = {
                 MediaNestAppBarAction(
