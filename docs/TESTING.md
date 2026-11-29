@@ -90,10 +90,15 @@ scripts/android-env-check.sh    # prints KVM, JDK, SDK, AVD, disk, network reach
 10 GB and the emulator wants ~2 GB. Build **first**, stop the daemons, **then** boot:
 
 ```bash
-./gradlew :app:assembleDebug
-./gradlew --stop
+scripts/dev/build.sh --abi x86_64 --offline  # fast emulator APK (or NEST_ABI=x86_64)
+scripts/dev/build.sh --all-abis              # universal APK (required for arm64-v8a phones)
+./gradlew --stop                             # only needed if emulator runs inside this VM
 scripts/dev/emulator.sh up      # boots on Windows host in WSL, or nest_api36 locally on Linux
 ```
+
+Note: an `x86_64`-filtered APK (`NEST_ABI=x86_64` / `--abi x86_64`) will **not** install on an
+`arm64-v8a` phone — use `--all-abis` or `--abi arm64-v8a` for physical devices. These flags also
+work with `scripts/nest.sh up`.
 
 If you need them concurrent, raise `memory=` in `C:\Users\<you>\.wslconfig` (14 GB is
 comfortable) and `wsl --shutdown` to apply. Say which machine got which treatment.
@@ -117,6 +122,7 @@ corrupt snapshot from restoring a half-dead system.
 ### Drive with interactive `@refs`, don't guess coordinates
 
 ```bash
+scripts/ad.sh prep-emulator            # disable animations for faster --settle (idempotent)
 scripts/ad.sh launch                   # auto-bridges ADB_SERVER_SOCKET + targets booted serial
 scripts/ad.sh click @e24 --settle
 scripts/ad.sh snapshot -i
@@ -127,8 +133,10 @@ scripts/ad.sh close
 
 Rules that save time:
 
+- Run `scripts/ad.sh prep-emulator` if animations were left on (disables window/transition/animator scales so `--settle` finishes faster).
 - Always keep `@e*` refs fresh: after any `--settle` mutation that changes the screen, use the
   newly issued `@e*~s...` refs from the diff or run `scripts/ad.sh snapshot -i`.
+- Avoid `scroll bottom` near the bottom gesture bar (prefer `scroll down 0.5`), and omit `--settle` on intermediate scrolls — only pass `--settle` on the final scroll or tap when you need the settled diff.
 - If a system surface covers the app (e.g., `"System UI isn't responding"` or permission
   prompt), run `scripts/ad.sh alert dismiss` (or tap `Allow`/`Wait`).
 - The bottom nav in this app is `MediaNestBottomNavigation` driven by
@@ -138,12 +146,15 @@ Rules that save time:
 
 ### Prefer the intent over the tap where an intent exists
 
-`MainActivity` handles deep-link intents — these are more stable than pixel taps and worth
-using to jump straight to a screen:
+`MainActivity` handles deep-link intents — these are more stable and faster than pixel taps for
+jumping straight to a root tab:
 
 ```bash
 scripts/ad.sh jump downloads
 scripts/ad.sh jump updates
+scripts/ad.sh jump settings
+scripts/ad.sh jump collections
+scripts/ad.sh jump home
 ```
 
 Note the debug applicationId suffix: the debug variant installs as

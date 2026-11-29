@@ -140,6 +140,9 @@ fun MainScreen() {
         val pendingRestart by PendingRestartConfirmation.pendingRestart.collectAsStateWithLifecycle()
         val pendingNavigateToDownloads by PendingRestartConfirmation.navigateToDownloads.collectAsStateWithLifecycle()
         val pendingNavigateToUpdates by PendingRestartConfirmation.navigateToUpdates.collectAsStateWithLifecycle()
+        val pendingNavigateToSettings by PendingRestartConfirmation.navigateToSettings.collectAsStateWithLifecycle()
+        val pendingNavigateToCollections by PendingRestartConfirmation.navigateToCollections.collectAsStateWithLifecycle()
+        val pendingNavigateToHome by PendingRestartConfirmation.navigateToHome.collectAsStateWithLifecycle()
 
         LaunchedEffect(pendingRestart) {
             if (pendingRestart != null) {
@@ -156,6 +159,24 @@ fun MainScreen() {
             if (pendingNavigateToUpdates) {
                 navController.navigateToNotificationTab(BottomNavItem.Settings.route)
                 PendingRestartConfirmation.consumeNavigateToUpdates()
+            }
+        }
+        LaunchedEffect(pendingNavigateToSettings) {
+            if (pendingNavigateToSettings) {
+                navController.navigateToNotificationTab(BottomNavItem.Settings.route)
+                PendingRestartConfirmation.consumeNavigateToSettings()
+            }
+        }
+        LaunchedEffect(pendingNavigateToCollections) {
+            if (pendingNavigateToCollections) {
+                navController.navigateToNotificationTab(BottomNavItem.Collections.route)
+                PendingRestartConfirmation.consumeNavigateToCollections()
+            }
+        }
+        LaunchedEffect(pendingNavigateToHome) {
+            if (pendingNavigateToHome) {
+                navController.navigateToNotificationTab(BottomNavItem.Home.route)
+                PendingRestartConfirmation.consumeNavigateToHome()
             }
         }
 

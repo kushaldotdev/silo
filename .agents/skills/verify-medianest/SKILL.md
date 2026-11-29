@@ -88,17 +88,18 @@ Harness = `scripts/ad.sh`, a thin wrapper that pins `agent-device` to the booted
 (`@e12`, `@e12~s4`) or `key=value` selectors — never coordinates unless the tree is empty.
 
 ```bash
+scripts/ad.sh prep-emulator              # disable animations for faster --settle (idempotent)
 scripts/ad.sh launch                     # open the app, returns the initial @e* refs
 scripts/ad.sh snapshot -i                # fresh interactive tree when refs went stale
 scripts/ad.sh click @e24 --settle        # tap a ref; prints the resulting UI diff
 scripts/ad.sh click 'label="Downloads"' --settle
 scripts/ad.sh fill 'label="Search or paste URL..."' "https://youtu.be/…" --settle
-scripts/ad.sh scroll bottom --settle     # or: scroll down 0.5 --settle (amount = viewport fraction, ≤0.8)
-                                        # pixels: scroll down --pixels 400 --settle
+scripts/ad.sh scroll down 0.5            # omit --settle on intermediate scrolls; avoid `scroll bottom` near bottom gesture bar
+                                         # final scroll: scroll down 0.5 --settle  (or: --pixels 400 --settle)
 scripts/ad.sh wait text "Active Queue"   # named expectation instead of a sleep
 scripts/ad.sh is visible 'label="Offline Media Hub"'
 scripts/ad.sh back --settle              # back from a root destination exits to the launcher
-scripts/ad.sh jump downloads             # deep link; also: jump updates
+scripts/ad.sh jump downloads             # deep link: downloads | updates | settings | collections | home
 scripts/ad.sh screenshot artifacts/.../screens/01-home.png
 scripts/ad.sh record start artifacts/.../run.mp4  ;  scripts/ad.sh record stop
 scripts/ad.sh logs path                  # where agent-device keeps session app logs
@@ -107,16 +108,18 @@ scripts/ad.sh close                      # end the session
 
 Selector rules that cost runs when ignored:
 
-- `--settle` is for `click/fill/press/longpress/scroll/back` only — never `open`, `snapshot`, `close`.
-- Refs go stale after any mutation. Continue from the diff that `--settle` printed; `snapshot -i`
-  only when the diff lacks the next target.
+- `--settle` is for `click/fill/press/longpress/scroll/back` only — never `open`, `snapshot`, `close`. Omit `--settle` on intermediate scrolls to save settle wait time.
+- Avoid `scroll bottom` near the bottom gesture bar (it can trigger system navigation); use `scroll down 0.5` instead.
+- Use `snapshot -i` to get interactive elements and fresh `@e*` refs whenever the `--settle` diff lacks your next target.
 - Text matches the **whole** field, case- and whitespace-insensitive: `label="sign in"` does not
   match `Sign In Now`. Use `find text "Sign" click` for partials.
 - Compose `IconButton`s often carry no `text` — match `content-desc` (it surfaces as `label=`) first, or use the `@eN` ref from `snapshot -i`.
 - Compose `Switch` controls surface in `snapshot -i` as `@eN [group] "<label>" [checked|unchecked]`: an outer clickable `[group]` holds `[checked]` / `[unchecked]` while a child `[group]` holds `label="<label>"` (`checked=false`). Neither switch-role selectors nor `is checked 'role=group label="X"'` nor `is checked @eN` work (`is` requires a selector expression). Take the switch's `@eN` ref from `snapshot -i`, run `click @eN --settle`, and read the `- [checked] / + [unchecked]` diff (or re-snapshot `-i`).
 - `PillTabRow` tabs and `FilterChip` pills surface as `[group]` nodes rather than a tab role; select them by `@eN` ref from `snapshot -i` (and bring off-screen pills into view with `scripts/ad.sh swipe 950 288 150 288` — no `--settle` and no 5th duration arg, both return `INVALID_ARGS`).
 - Deep links beat taps where they exist: `MainActivity` handles
-  `com.example.medianest.ACTION_NAVIGATE_DOWNLOADS` and `…ACTION_NAVIGATE_UPDATES` (`scripts/ad.sh jump`).
+  `com.example.medianest.ACTION_NAVIGATE_DOWNLOADS`, `…ACTION_NAVIGATE_UPDATES`,
+  `…ACTION_NAVIGATE_SETTINGS`, `…ACTION_NAVIGATE_COLLECTIONS`, and `…ACTION_NAVIGATE_HOME`
+  (`scripts/ad.sh jump`).
 
 Real labels in this app (from source, not guessed): `Home`, `Downloads`, `Collections`,
 `Settings`, `Search or paste URL...`, `History`, `Offline Media Hub`, `Active Queue`,
@@ -211,11 +214,11 @@ must survive teardown. Scratch state lives in `~/.cache/medianest/` and is safe 
 
 | Script | Purpose |
 | --- | --- |
-| `scripts/nest.sh {up,status,down,clean}` | build + boot + install, idempotent |
-| `scripts/ad.sh {launch,jump …}` / `scripts/ad.sh <agent-device args>` | drive the UI; auto-bridges WSL adb and pins the serial |
+| `scripts/nest.sh {up,status,down,clean}` | build + boot + install, idempotent (`--abi x86_64`, `--all-abis`, `--offline`, `NEST_ABI=x86_64`) |
+| `scripts/ad.sh {launch,jump …,prep-emulator}` / `scripts/ad.sh <agent-device args>` | drive the UI; auto-bridges WSL adb and pins the serial |
 | `.agents/skills/verify-medianest/scripts/nest-state.sh {doctor,db-pull,db-query,db-count,db-push-sql,pref-dump,pref-get,pref-bool,logcat-clear,crash-check,evidence-dir}` | persisted state + crash gate + evidence dirs |
 | `scripts/android-env-check.sh` | read-only readiness probe |
-| `scripts/dev/build.sh [--force|clean]` | build only |
+| `scripts/dev/build.sh [--force|clean] [--abi <abi>|--all-abis] [--offline]` | build only (note: `x86_64` APK won't install on `arm64-v8a` phones) |
 | `scripts/dev/emulator.sh {up,down,status}` | boot/stop the AVD (host AVD under WSL) |
 | `scripts/dev/install.sh [--force|--uninstall]` | install only (push + `pm install`, not streamed) |
 | `scripts/phone.sh` | real device over Wi-Fi or USB |

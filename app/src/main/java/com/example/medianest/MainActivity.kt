@@ -57,6 +57,15 @@ class MainActivity : ComponentActivity() {
         } else if (intent?.action == "com.example.medianest.ACTION_NAVIGATE_UPDATES") {
             PendingRestartConfirmation.requestNavigateToUpdates()
             intent.action = null
+        } else if (intent?.action == "com.example.medianest.ACTION_NAVIGATE_SETTINGS") {
+            PendingRestartConfirmation.requestNavigateToSettings()
+            intent.action = null
+        } else if (intent?.action == "com.example.medianest.ACTION_NAVIGATE_COLLECTIONS") {
+            PendingRestartConfirmation.requestNavigateToCollections()
+            intent.action = null
+        } else if (intent?.action == "com.example.medianest.ACTION_NAVIGATE_HOME") {
+            PendingRestartConfirmation.requestNavigateToHome()
+            intent.action = null
         }
     }
 }

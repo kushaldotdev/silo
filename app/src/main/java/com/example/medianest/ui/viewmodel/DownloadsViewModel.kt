@@ -458,6 +458,15 @@ object PendingRestartConfirmation {
     private val _navigateToUpdates = MutableStateFlow(false)
     val navigateToUpdates: StateFlow<Boolean> = _navigateToUpdates.asStateFlow()
 
+    private val _navigateToSettings = MutableStateFlow(false)
+    val navigateToSettings: StateFlow<Boolean> = _navigateToSettings.asStateFlow()
+
+    private val _navigateToCollections = MutableStateFlow(false)
+    val navigateToCollections: StateFlow<Boolean> = _navigateToCollections.asStateFlow()
+
+    private val _navigateToHome = MutableStateFlow(false)
+    val navigateToHome: StateFlow<Boolean> = _navigateToHome.asStateFlow()
+
     fun requestRestart(downloadId: Long) {
         _pendingRestart.value = PendingRestartRequest(
             downloadId = downloadId,
@@ -495,5 +504,29 @@ object PendingRestartConfirmation {
 
     fun consumeNavigateToUpdates() {
         _navigateToUpdates.value = false
+    }
+
+    fun requestNavigateToSettings() {
+        _navigateToSettings.value = true
+    }
+
+    fun consumeNavigateToSettings() {
+        _navigateToSettings.value = false
+    }
+
+    fun requestNavigateToCollections() {
+        _navigateToCollections.value = true
+    }
+
+    fun consumeNavigateToCollections() {
+        _navigateToCollections.value = false
+    }
+
+    fun requestNavigateToHome() {
+        _navigateToHome.value = true
+    }
+
+    fun consumeNavigateToHome() {
+        _navigateToHome.value = false
     }
 }

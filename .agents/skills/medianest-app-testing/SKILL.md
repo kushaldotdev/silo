@@ -17,9 +17,12 @@ The app **launched on an emulator, real controls were driven, the screen changed
 
 ```bash
 scripts/android-env-check.sh          # read-only readiness probe
-scripts/nest.sh up                    # build (if changed) + boot Windows host AVD + install APK
+scripts/nest.sh up --abi x86_64 --offline  # fast emulator build (or NEST_ABI=x86_64); use --all-abis for arm64-v8a phones
+scripts/ad.sh prep-emulator           # disable animations for faster --settle
 scripts/ad.sh launch                  # open com.example.medianest.debug via agent-device (auto-bridges ADB)
 ```
+
+> **ABI note:** An `x86_64`-filtered APK (`NEST_ABI=x86_64` / `--abi x86_64`) will **not** install on an `arm64-v8a` phone — pass `--all-abis` or `--abi arm64-v8a` when targeting a physical device.
 
 * **Live view:** The Windows host emulator window (`Android Emulator - nest_hw:5554`) opens directly on your Windows desktop so you can watch and interact with it alongside your agent.
 * **Agent driving (`scripts/ad.sh` → `agent-device`):** Use `scripts/ad.sh` so WSL `ADB_SERVER_SOCKET` and `--platform android --serial` are always wired automatically:
@@ -30,9 +33,11 @@ scripts/ad.sh click @e24 --settle
 scripts/ad.sh snapshot -i
 scripts/ad.sh wait text "Downloads"
 scripts/ad.sh screenshot /tmp/screen.png
-scripts/ad.sh jump downloads          # or: jump updates (MainActivity deep links)
+scripts/ad.sh jump downloads          # or: updates | settings | collections | home
 scripts/ad.sh close
 ```
+
+* Fast-driving tips: use `scripts/ad.sh prep-emulator` to turn off animations, avoid `scroll bottom` near the bottom gesture bar (prefer `scroll down 0.5`), omit `--settle` on intermediate scrolls, and use `snapshot -i` for interactive elements.
 
 * Keep `refs` fresh: after any `--settle` action that changes the screen, use the newly issued `@e*~s...` refs from the diff or run `scripts/ad.sh snapshot -i`.
 * If a system surface blocks the app (e.g., `"System UI isn't responding"` or permission prompt), dismiss it with `scripts/ad.sh alert dismiss` or tap `Allow`/`Wait` before continuing.

@@ -20,6 +20,17 @@ EMU_OPTS=(-avd "$NEST_AVD" -no-window -no-audio -no-boot-anim
           -gpu swiftshader_indirect -memory "$NEST_RAM" -partition-size 6144
           -netdelay none -netspeed full)
 
+disable_animations() {
+  local serial="${1:-$(nest_device_serial)}" s
+  for s in window transition animator; do
+    if [ -n "$serial" ]; then
+      adb -s "$serial" shell settings put global "${s}_animation_scale" 0 >/dev/null 2>&1 || true
+    else
+      adb shell settings put global "${s}_animation_scale" 0 >/dev/null 2>&1 || true
+    fi
+  done
+}
+
 wait_boot() {
   local limit="${1:-180}" i=0
   adb start-server >/dev/null 2>&1
@@ -33,9 +44,7 @@ wait_boot() {
   # pm must answer before installs/taps are meaningful
   until adb shell pm path android >/dev/null 2>&1; do sleep 1; done
   # animations off = uiautomator stops failing with "could not get idle state"
-  for s in window transition animator; do
-    adb shell settings put global ${s}_animation_scale 0 >/dev/null 2>&1
-  done
+  disable_animations
   adb shell input keyevent 82 >/dev/null 2>&1   # dismiss keyguard
   ok "booted $(nest_device_serial)"
 }
@@ -43,6 +52,7 @@ wait_boot() {
 case "$ACTION" in
   up)
     if nest_is_booted; then
+      disable_animations
       ok "already booted ($(nest_device_serial)) — nothing to do"
       exit 0
     fi

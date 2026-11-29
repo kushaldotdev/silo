@@ -123,12 +123,15 @@ phone while WSL borrows its adb server, or needs `usbipd-win`.
 | Command | Does |
 | --- | --- |
 | `scripts/ad.sh launch` | launches app via `agent-device` and returns initial `@e*` refs |
-| `scripts/ad.sh jump downloads\|updates` | deep-links straight to Downloads or Updates |
+| `scripts/ad.sh prep-emulator` | disables window/transition/animator animations (faster `--settle`) |
+| `scripts/ad.sh jump downloads\|updates\|settings\|collections\|home` | deep-links straight to a root tab |
 | `scripts/ad.sh click @e24 --settle` | taps element, waits for UI settle, prints diff |
 | `scripts/ad.sh snapshot -i` | captures interactive UI tree with fresh `@e*` refs |
 | `scripts/ad.sh wait text "Downloads"` | waits for expected text without fixed sleeps |
 | `scripts/ad.sh screenshot <path>` | captures screenshot evidence |
 | `scripts/ad.sh close` | closes the driving session |
+
+Fast-driving tips: run `scripts/ad.sh prep-emulator` once per boot, use `jump` instead of tapping bottom-nav tabs, avoid `scroll bottom` near the bottom gesture bar (prefer `scroll down 0.5`), omit `--settle` on intermediate scrolls, and use `snapshot -i` for interactive elements.
 
 **Live view.** The Windows host emulator window (`Android Emulator - nest_hw:5554`) opens
 directly on your Windows desktop so you can watch and interact with the app in real time.
@@ -237,10 +240,16 @@ Build **natively in WSL** on ext4 (`~/projects/media-nest`). Do not shell out to
 
 ```bash
 scripts/dev/build.sh            # incremental debug APK (skips Gradle when sources are unchanged)
+scripts/dev/build.sh --abi x86_64 --offline  # fast emulator build (or NEST_ABI=x86_64)
+scripts/dev/build.sh --all-abis # universal APK (required for arm64-v8a phones)
 scripts/dev/build.sh --force    # always run Gradle
 scripts/dev/build.sh clean      # clean then build
 scripts/dev/fast-test.sh <Test> # incremental unit test loop
 ```
+
+`NEST_ABI=x86_64` / `--abi <abi>` / `--all-abis` / `--offline` also work with `scripts/nest.sh up`.
+Downside: an `x86_64`-filtered APK will **not** install on an `arm64-v8a` phone without `--all-abis`
+or `--abi arm64-v8a`.
 
 Requires `JAVA_HOME` = JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`) and `local.properties`
 pointing at `sdk.dir=/home/kushal/Android/Sdk`; `build.sh` sets both and writes logs to
