@@ -72,6 +72,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
 import com.example.medianest.data.preferences.CollectionsPreferences
+import com.example.medianest.data.preferences.ThemePreferences
 import com.example.medianest.ui.components.LocalFullTitles
 import com.example.medianest.ui.navigation.AppNavigation
 import com.example.medianest.ui.navigation.BottomNavItem
@@ -123,7 +124,11 @@ private fun android.content.Context.findActivity(): androidx.activity.ComponentA
 
 @Composable
 fun MainScreen() {
-    MediaNestTheme {
+    val rootContext = LocalContext.current
+    val themePrefs = remember(rootContext) { ThemePreferences(rootContext.applicationContext) }
+    val activeTheme by themePrefs.themeOption.collectAsStateWithLifecycle(initialValue = ThemePreferences.DEFAULT_THEME)
+
+    MediaNestTheme(themeOption = activeTheme) {
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = navBackStackEntry?.destination

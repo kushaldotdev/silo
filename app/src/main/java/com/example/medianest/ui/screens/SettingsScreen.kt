@@ -39,6 +39,8 @@ import com.example.medianest.data.preferences.CollectionsPreferences
 import com.example.medianest.data.preferences.DownloadPreferences
 import com.example.medianest.data.preferences.PlaybackPreferences
 import com.example.medianest.data.preferences.SubscriptionsPreferences
+import com.example.medianest.data.preferences.ThemePreferences
+import com.example.medianest.ui.theme.MediaNestThemeOption
 import com.example.medianest.data.sync.SyncLogEntry
 import com.example.medianest.data.sync.SyncState
 import com.example.medianest.ui.components.GlassCard
@@ -90,6 +92,10 @@ fun SettingsScreen(
     val subscriptionsPreferences = remember { SubscriptionsPreferences(applicationContext) }
     val collectionsPreferences = remember { CollectionsPreferences(applicationContext) }
     val playbackPreferences = remember { PlaybackPreferences(applicationContext) }
+    val themePreferences = remember { ThemePreferences(applicationContext) }
+    val activeTheme by themePreferences.themeOption.collectAsStateWithLifecycle(
+        initialValue = ThemePreferences.DEFAULT_THEME
+    )
     val scrollState = rememberScrollState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -229,6 +235,38 @@ fun SettingsScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.GroupGap)
         ) {
+            // =========================================================================
+            // 0. APPEARANCE (THEME & LIVE PREVIEW)
+            // =========================================================================
+            SettingsSectionHeader(
+                title = "Appearance",
+                iconRes = R.drawable.ic_mn_sliders,
+                subtitle = "Theme palette & live preview"
+            )
+
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(MediaNestSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                ) {
+                    ThemeLivePreviewCard(theme = activeTheme)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)) {
+                        MediaNestThemeOption.entries.forEach { option ->
+                            ThemeOptionRow(
+                                option = option,
+                                selected = option == activeTheme,
+                                onSelect = {
+                                    coroutineScope.launch {
+                                        themePreferences.setTheme(option)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             // =========================================================================
             // 1. DOWNLOADS & NETWORK
             // =========================================================================
@@ -2953,4 +2991,240 @@ private fun getPathFromUri(context: Context, uri: Uri): String? {
         if (idx != -1) return docId.substring(idx)
     } catch (_: Exception) { }
     return null
+}
+
+@Composable
+private fun ThemeLivePreviewCard(theme: MediaNestThemeOption) {
+    val p = theme.palette
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MediaNestShapes.Hero,
+        color = p.background,
+        border = BorderStroke(MediaNestSizes.Hairline, p.border)
+    ) {
+        Column(
+            modifier = Modifier.padding(MediaNestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Preview · ${theme.displayName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = p.textSecondary
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(MediaNestShapes.Keycap)
+                        .background(p.navigationActive)
+                        .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs)
+                ) {
+                    Text(
+                        text = "Active",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.accent
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MediaNestShapes.Card,
+                color = p.card,
+                border = BorderStroke(MediaNestSizes.Hairline, p.border)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(MediaNestSpacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 64.dp, height = 40.dp)
+                            .clip(MediaNestShapes.Control)
+                            .background(p.thumbnailPlaceholder)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(p.progressTrack)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.65f)
+                                    .fillMaxHeight()
+                                    .background(p.accent)
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
+                    ) {
+                        Text(
+                            text = "Offline Media Card",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = p.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "1080p · 42 MB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textSecondary,
+                            maxLines = 1
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(MediaNestShapes.Control)
+                            .background(p.accent)
+                            .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs)
+                    ) {
+                        Text(
+                            text = "Play",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.onAccent
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MediaNestShapes.Control)
+                    .background(p.navigationBar)
+                    .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(MediaNestSpacing.sm)
+                            .clip(CircleShape)
+                            .background(p.accent)
+                    )
+                    Text(
+                        text = "Navigation bar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.textPrimary
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(MediaNestSpacing.sm)
+                            .clip(CircleShape)
+                            .background(p.success)
+                    )
+                    Text(
+                        text = "Synced",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.success
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionRow(
+    option: MediaNestThemeOption,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    val p = option.palette
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MediaNestShapes.Card)
+            .clickable { onSelect() },
+        shape = MediaNestShapes.Card,
+        color = if (selected) MediaNestColors.Raised else MediaNestColors.Background,
+        border = BorderStroke(
+            width = MediaNestSizes.Hairline,
+            color = if (selected) MediaNestColors.Accent else MediaNestColors.Border
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MediaNestSpacing.CardPaddingCompact),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Color palette swatch preview
+            Row(
+                modifier = Modifier
+                    .clip(MediaNestShapes.Control)
+                    .background(p.background)
+                    .padding(MediaNestSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(MediaNestSpacing.md)
+                        .clip(CircleShape)
+                        .background(p.card)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(MediaNestSpacing.md)
+                        .clip(CircleShape)
+                        .background(p.raised)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(MediaNestSpacing.md)
+                        .clip(CircleShape)
+                        .background(p.accent)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
+            ) {
+                Text(
+                    text = option.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MediaNestColors.TextPrimary
+                )
+                Text(
+                    text = option.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MediaNestColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (selected) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mn_check),
+                    contentDescription = "Selected",
+                    tint = MediaNestColors.Accent,
+                    modifier = Modifier.size(MediaNestIconSize.Default)
+                )
+            }
+        }
+    }
 }
