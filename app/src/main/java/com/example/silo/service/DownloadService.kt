@@ -1553,8 +1553,12 @@ class DownloadService : Service() {
                 if (download.filePath.isNotEmpty()) {
                     File(download.filePath).delete()
                 }
-                val outputDir = getOutputDir(download)
-                DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
+                DownloadPathResolver.deleteOwnedFilesSafely(
+                    download,
+                    filesDir,
+                    listOf("mp4", "webm", "m4a", "ogg", "mp3"),
+                    includeOutputs = true
+                )
 
                 updateDownloadStatus(id, DownloadStatus.CANCELED, download.progress)
                 pausedDownloads.remove(id)
@@ -1610,18 +1614,15 @@ class DownloadService : Service() {
                 activeJobs[id]?.join()
 
                 val download = repository.getDownloadById(id) ?: return
-                val outputDir = getOutputDir(download)
-                if (deleteFiles) {
-                    if (download.filePath.isNotEmpty()) File(download.filePath).delete()
-                    DownloadPathResolver.deleteOwnedFiles(
-                        download,
-                        outputDir,
-                        listOf("mp4", "webm", "m4a", "ogg", "mp3")
-                    )
-                } else {
-                    DownloadPathResolver.tempVideoFile(download, outputDir).delete()
-                    DownloadPathResolver.tempAudioFile(download, outputDir).delete()
+                if (deleteFiles && download.filePath.isNotEmpty()) {
+                    File(download.filePath).delete()
                 }
+                DownloadPathResolver.deleteOwnedFilesSafely(
+                    download,
+                    filesDir,
+                    listOf("mp4", "webm", "m4a", "ogg", "mp3"),
+                    includeOutputs = deleteFiles
+                )
 
                 repository.delete(download)
 
@@ -1822,8 +1823,12 @@ class DownloadService : Service() {
                if (download.filePath.isNotEmpty()) {
                    File(download.filePath).delete()
                }
-                 val outputDir = getOutputDir(download)
-                 DownloadPathResolver.deleteOwnedFiles(download, outputDir, listOf("mp4", "webm", "m4a", "ogg", "mp3"))
+                 DownloadPathResolver.deleteOwnedFilesSafely(
+                     download,
+                     filesDir,
+                     listOf("mp4", "webm", "m4a", "ogg", "mp3"),
+                     includeOutputs = true
+                 )
 
                 updateDownloadStatus(download.id, DownloadStatus.CANCELED, download.progress)
            }

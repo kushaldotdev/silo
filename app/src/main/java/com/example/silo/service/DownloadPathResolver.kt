@@ -46,6 +46,31 @@ object DownloadPathResolver {
         }
     }
 
+    /**
+     * Deletes temp and optionally output files for [entity] when its `downloadUuid` is valid.
+     * Returns `false` without throwing if `downloadUuid` is malformed so cancel/delete flows
+     * can still clean up explicit file paths and database rows.
+     */
+    fun deleteOwnedFilesSafely(
+        entity: DownloadEntity,
+        filesDir: File,
+        extensions: Iterable<String> = emptyList(),
+        includeOutputs: Boolean = true
+    ): Boolean {
+        if (!isValidUuid(entity.downloadUuid)) return false
+        val outputDir = resolveOutputDir(entity, filesDir)
+        if (includeOutputs) {
+            deleteOwnedFiles(entity, outputDir, extensions)
+        } else {
+            tempVideoFile(entity, outputDir).delete()
+            tempAudioFile(entity, outputDir).delete()
+        }
+        return true
+    }
+
+    fun isValidUuid(value: String): Boolean =
+        runCatching { requireValidUuid(value) }.isSuccess
+
     fun validatePathUnderRoot(file: File, root: File): File {
         val canonicalFile = file.canonicalFile
         val canonicalRoot = root.canonicalFile
