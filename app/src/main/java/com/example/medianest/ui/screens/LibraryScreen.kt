@@ -2091,7 +2091,7 @@ private fun ContinueWatchingCard(
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = MediaNestColors.TextPrimary,
-                    maxLines = 2,
+                    maxLines = if (LocalFullTitles.current) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -2973,7 +2973,7 @@ private fun FolderCard(
                 ),
                 color = MediaNestColors.TextPrimary,
                 minLines = 2,
-                maxLines = 2,
+                maxLines = if (LocalFullTitles.current) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
 

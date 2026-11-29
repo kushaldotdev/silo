@@ -448,9 +448,11 @@ private fun SubscriptionCard(
                     text = subscription.name,
                     style = MaterialTheme.typography.titleMedium,
                     minLines = 2,
-                    maxLines = 2,
+                    maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isTitleExpanded = !isTitleExpanded }
                 )
             } else {
                 Row(
