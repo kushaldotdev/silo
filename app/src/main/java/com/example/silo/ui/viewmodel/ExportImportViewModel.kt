@@ -4,9 +4,16 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.silo.data.backup.BackupJobState
+import com.example.silo.data.backup.BackupManager
+import com.example.silo.data.backup.BackupPreviewInfo
 import com.example.silo.data.backup.BackupRepository
+import com.example.silo.data.backup.ExistingLibrarySummary
+import com.example.silo.data.backup.ExportOptions
+import com.example.silo.data.backup.ImportPreviewInfo
 import com.example.silo.data.backup.LibraryRepair
 import com.example.silo.data.backup.RestoreRepository
+import com.example.silo.service.BackupService
 import com.example.silo.data.preferences.DevicePreferences
 import com.example.silo.data.sync.SyncManager
 import com.example.silo.data.sync.SyncRepository
@@ -52,7 +59,7 @@ sealed class ExportImportState {
 
 sealed class ImportInspectionState {
     data object Idle : ImportInspectionState()
-    data class NeedsChoice(val uri: Uri) : ImportInspectionState()
+    data class NeedsConfirmation(val uri: Uri, val preview: ImportPreviewInfo) : ImportInspectionState()
 }
 
 sealed class MigrationState {
@@ -81,6 +88,7 @@ data class OrphanFile(
 class ExportImportViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val restoreRepository: RestoreRepository,
+    private val backupManager: BackupManager,
     private val libraryRepair: LibraryRepair,
     private val devicePreferences: DevicePreferences,
     private val downloadPreferences: DownloadPreferences,
@@ -96,6 +104,17 @@ class ExportImportViewModel @Inject constructor(
 
     private val _state = MutableStateFlow<ExportImportState>(ExportImportState.Idle)
     val state: StateFlow<ExportImportState> = _state
+
+    val backupJobState: StateFlow<BackupJobState> = backupManager.state
+
+    private val _exportOptions = MutableStateFlow(ExportOptions())
+    val exportOptions: StateFlow<ExportOptions> = _exportOptions
+
+    private val _backupPreview = MutableStateFlow<BackupPreviewInfo?>(null)
+    val backupPreview: StateFlow<BackupPreviewInfo?> = _backupPreview
+
+    private val _existingLibrary = MutableStateFlow(ExistingLibrarySummary())
+    val existingLibrary: StateFlow<ExistingLibrarySummary> = _existingLibrary
 
     private val _importInspection = MutableStateFlow<ImportInspectionState>(ImportInspectionState.Idle)
     val importInspection: StateFlow<ImportInspectionState> = _importInspection
@@ -175,6 +194,41 @@ class ExportImportViewModel @Inject constructor(
                 loadLocalBackups()
             }
         }
+        viewModelScope.launch {
+            backupManager.localBackupsVersion.collect {
+                loadLocalBackups()
+            }
+        }
+        refreshBackupPreview()
+    }
+
+    fun refreshBackupPreview() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                _backupPreview.value = backupRepository.getBackupPreviewInfo()
+                _existingLibrary.value = restoreRepository.getExistingLibrarySummary()
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun setExportIncludeMedia(include: Boolean) {
+        _exportOptions.value = _exportOptions.value.copy(includeMedia = include)
+    }
+
+    fun setExportIncludeHistory(include: Boolean) {
+        _exportOptions.value = _exportOptions.value.copy(includeHistory = include)
+    }
+
+    fun setExportIncludeFoldersAndPlaylists(include: Boolean) {
+        _exportOptions.value = _exportOptions.value.copy(includeFoldersAndPlaylists = include)
+    }
+
+    fun setExportIncludeSubscriptions(include: Boolean) {
+        _exportOptions.value = _exportOptions.value.copy(includeSubscriptions = include)
+    }
+
+    fun setExportIncludePreferencesAndLinks(include: Boolean) {
+        _exportOptions.value = _exportOptions.value.copy(includePreferencesAndLinks = include)
     }
 
     private val _migrationState = MutableStateFlow<MigrationState>(MigrationState.Idle)
@@ -341,44 +395,48 @@ class ExportImportViewModel @Inject constructor(
         }
     }
 
-    fun exportToFile(outputStream: OutputStream, includeMedia: Boolean) {
-        _state.value = ExportImportState.InProgress("Exporting", 0f)
-        viewModelScope.launch {
-            try {
-                backupRepository.exportToZip(outputStream, includeMedia) { progress ->
-                    _state.value = ExportImportState.InProgress("Exporting", progress)
-                }
-                _state.value = ExportImportState.Success("Export complete")
-            } catch (e: Exception) {
-                _state.value = ExportImportState.Error("Export failed: ${e.message}")
-            }
-        }
+    fun exportToFile(uri: Uri) {
+        BackupService.startExportSaf(appContext, uri, _exportOptions.value)
+    }
+
+    fun cancelBackupJob() {
+        BackupService.cancel(appContext)
+    }
+
+    fun resetBackupJobState() {
+        backupManager.reset()
+        refreshBackupPreview()
     }
 
     fun inspectImportFile(uri: Uri) {
         _state.value = ExportImportState.InProgress("Checking backup file", 0f)
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                var hasMedia = false
-                appContext.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    java.util.zip.ZipInputStream(inputStream).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            if (entry.name.startsWith("media/")) {
-                                hasMedia = true
-                                break
-                            }
-                            zip.closeEntry()
-                            entry = zip.nextEntry
-                        }
-                    }
+                val totalBytes = try {
+                    appContext.contentResolver.query(
+                        uri,
+                        arrayOf(android.provider.OpenableColumns.SIZE),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val idx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                            if (idx >= 0 && !cursor.isNull(idx)) cursor.getLong(idx) else 0L
+                        } else 0L
+                    } ?: 0L
+                } catch (_: Exception) {
+                    0L
                 }
-                
-                if (hasMedia) {
-                    _state.value = ExportImportState.Idle
-                    _importInspection.value = ImportInspectionState.NeedsChoice(uri)
+
+                val preview = appContext.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    restoreRepository.inspectZip(inputStream, totalBytes)
+                } ?: throw Exception("Could not open backup file")
+
+                _state.value = ExportImportState.Idle
+                if (preview.hasMedia || preview.existingLibrary.hasAnyData) {
+                    _importInspection.value = ImportInspectionState.NeedsConfirmation(uri, preview)
                 } else {
-                    _state.value = ExportImportState.Idle
                     restoreFromFile(uri, restoreMedia = false)
                 }
             } catch (e: Exception) {
@@ -388,21 +446,7 @@ class ExportImportViewModel @Inject constructor(
     }
 
     fun restoreFromFile(uri: Uri, restoreMedia: Boolean) {
-        _state.value = ExportImportState.InProgress("Restoring", 0f)
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        restoreRepository.restoreFromZip(inputStream, restoreMedia) { progress ->
-                            _state.value = ExportImportState.InProgress("Restoring", progress)
-                        }
-                    } ?: throw Exception("Could not open file")
-                }
-                _state.value = ExportImportState.Success("Restore complete")
-            } catch (e: Exception) {
-                _state.value = ExportImportState.Error("Restore failed: ${e.message}")
-            }
-        }
+        BackupService.startRestoreSaf(appContext, uri, restoreMedia)
     }
 
     fun repairLibrary() {
@@ -594,71 +638,12 @@ class ExportImportViewModel @Inject constructor(
         }
     }
 
-    fun createLocalBackup(includeMedia: Boolean = false) {
-        _state.value = ExportImportState.InProgress("Exporting", 0f)
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val path = downloadFolder.value
-                if (path.isEmpty()) {
-                    _state.value = ExportImportState.Error("Export failed: Download folder is not set")
-                    return@launch
-                }
-                val backupDir = File(path, "backup")
-                if (!backupDir.exists() && !backupDir.mkdirs()) {
-                    _state.value = ExportImportState.Error("Export failed: Could not create backup directory")
-                    return@launch
-                }
-                val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
-                val prefix = if (includeMedia) "backup_full_" else "backup_metadata_"
-                val backupFile = File(backupDir, "${prefix}${timestamp}.zip")
-
-                backupFile.outputStream().use { fos ->
-                    backupRepository.exportToZip(fos, includeMedia) { progress ->
-                        _state.value = ExportImportState.InProgress("Exporting", progress)
-                    }
-                }
-
-                // Prune files to keep only up to 3 files
-                val files = backupDir.listFiles { file ->
-                    file.isFile && file.name.startsWith("backup_") && file.name.endsWith(".zip")
-                }
-                if (files != null && files.size > 3) {
-                    val sortedFiles = files.sortedBy { it.lastModified() }
-                    for (i in 0 until (sortedFiles.size - 3)) {
-                        val fileToDelete = sortedFiles[i]
-                        val deleted = fileToDelete.delete()
-                        if (!deleted) {
-                            android.util.Log.w("ExportImportViewModel", "Failed to delete old backup: ${fileToDelete.name}")
-                        }
-                    }
-                }
-
-                _state.value = ExportImportState.Success("Export complete")
-                loadLocalBackups()
-            } catch (e: Exception) {
-                _state.value = ExportImportState.Error("Export failed: ${e.message}")
-            }
-        }
+    fun createLocalBackup() {
+        BackupService.startExportLocal(appContext, _exportOptions.value)
     }
 
     fun restoreFromLocalBackup(backup: LocalBackupInfo, restoreMedia: Boolean) {
-        _state.value = ExportImportState.InProgress("Restoring", 0f)
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val file = File(backup.absolutePath)
-                    if (!file.exists()) throw Exception("Backup file does not exist")
-                    file.inputStream().use { fis ->
-                        restoreRepository.restoreFromZip(fis, restoreMedia) { progress ->
-                            _state.value = ExportImportState.InProgress("Restoring", progress)
-                        }
-                    }
-                }
-                _state.value = ExportImportState.Success("Restore complete")
-            } catch (e: Exception) {
-                _state.value = ExportImportState.Error("Restore failed: ${e.message}")
-            }
-        }
+        BackupService.startRestoreLocal(appContext, backup.absolutePath, restoreMedia)
     }
 
     fun deleteLocalBackup(backup: LocalBackupInfo) {

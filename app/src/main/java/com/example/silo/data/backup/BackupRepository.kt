@@ -1,36 +1,39 @@
 package com.example.silo.data.backup
 
 import android.content.Context
+import android.os.SystemClock
 import com.example.silo.data.local.dao.DownloadDao
 import com.example.silo.data.local.dao.FolderDao
 import com.example.silo.data.local.dao.HistoryDao
+import com.example.silo.data.local.dao.LinkHistoryDao
 import com.example.silo.data.local.dao.PlaylistDao
 import com.example.silo.data.local.dao.SubscriptionDao
 import com.example.silo.data.local.dao.VideoDao
 import com.example.silo.data.local.dao.VideoFolderDao
-import com.example.silo.data.local.dao.LinkHistoryDao
 import com.example.silo.data.local.entity.DownloadEntity
-import com.example.silo.data.local.entity.DownloadStatus
 import com.example.silo.data.local.entity.FolderEntity
 import com.example.silo.data.local.entity.PlaylistEntity
 import com.example.silo.data.local.entity.SubscriptionEntity
 import com.example.silo.data.local.entity.VideoEntity
 import com.example.silo.data.local.entity.VideoFolderJoin
-import com.example.silo.data.local.entity.LinkHistoryEntity
 import com.example.silo.data.preferences.DownloadPreferences
 import com.example.silo.data.preferences.PlaybackPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.OutputStream
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
 
 @Singleton
 class BackupRepository @Inject constructor(
@@ -47,10 +50,15 @@ class BackupRepository @Inject constructor(
     private val downloadPreferences: DownloadPreferences,
     private val playbackPreferences: PlaybackPreferences
 ) {
+    companion object {
+        private const val IO_BUFFER_SIZE = 256 * 1024
+        private const val PROGRESS_THROTTLE_MS = 120L
+    }
+
     private suspend fun getMediaDirs(): List<File> {
         val customFolder = downloadPreferences.downloadFolder.first()
         val dirs = mutableListOf<File>()
-        
+
         if (customFolder.isNotEmpty()) {
             dirs.add(File(File(customFolder), "video"))
             dirs.add(File(File(customFolder), "audio"))
@@ -58,110 +66,209 @@ class BackupRepository @Inject constructor(
             dirs.add(File(context.filesDir, "Silo/video"))
             dirs.add(File(context.filesDir, "Silo/audio"))
         }
-        
+
         return dirs.distinct()
     }
 
-    suspend fun getBackupSizes(): Pair<Long, Long> {
-        val dbFile = context.getDatabasePath("silo.db")
-        val dbSize = if (dbFile.exists()) dbFile.length() else 100_000L
-        
-        var mediaSize = 0L
-        getMediaDirs().forEach { dir ->
+    private suspend fun collectMediaFiles(): List<File> {
+        return getMediaDirs().flatMap { dir ->
             if (dir.exists()) {
-                dir.listFiles()?.forEach { file ->
-                    if (file.isFile) {
-                        mediaSize += file.length()
-                    }
-                }
+                dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp", ignoreCase = true) } ?: emptyList()
+            } else {
+                emptyList()
             }
+        }.distinctBy { it.name }
+    }
+
+    suspend fun getBackupSizes(): Pair<Long, Long> {
+        return withContext(Dispatchers.IO) {
+            val dbFile = context.getDatabasePath("silo.db")
+            val dbSize = if (dbFile.exists()) dbFile.length() else 100_000L
+            val mediaSize = collectMediaFiles().sumOf { it.length() }
+            Pair(dbSize, dbSize + mediaSize)
         }
-        return Pair(dbSize, dbSize + mediaSize)
+    }
+
+    suspend fun getBackupPreviewInfo(): BackupPreviewInfo {
+        return withContext(Dispatchers.IO) {
+            val videos = videoDao.getAllVideos().first()
+            val downloads = downloadDao.getAllDownloads().first()
+            val history = historyDao.getAllHistory().first()
+            val folders = folderDao.getAllFolders().first()
+            val playlists = playlistDao.getAllPlaylists().first()
+            val subscriptions = subscriptionDao.getAllSubscriptions().first()
+            val linkHistory = linkHistoryDao.getAllLinkHistory().first()
+            val mediaFiles = collectMediaFiles()
+            val dbFile = context.getDatabasePath("silo.db")
+            val dbSize = if (dbFile.exists()) dbFile.length() else 100_000L
+
+            BackupPreviewInfo(
+                videoCount = videos.size,
+                downloadCount = downloads.size,
+                mediaFileCount = mediaFiles.size,
+                mediaSizeBytes = mediaFiles.sumOf { it.length() },
+                historyCount = history.size,
+                folderCount = folders.size,
+                playlistCount = playlists.size,
+                subscriptionCount = subscriptions.size,
+                linkHistoryCount = linkHistory.size,
+                estimatedMetadataBytes = dbSize
+            )
+        }
     }
 
     suspend fun exportToZip(outputStream: OutputStream, includeMedia: Boolean, progress: (Float) -> Unit) {
-        withContext(Dispatchers.IO) {
-            ZipOutputStream(outputStream).use { zos ->
-                progress(0.05f)
-
-                val videos = videoDao.getAllVideos().first()
-                progress(0.15f)
-                val downloads = downloadDao.getAllDownloads().first()
-                progress(0.2f)
-                val history = historyDao.getAllHistory().first()
-                progress(0.25f)
-                val folders = folderDao.getAllFolders().first()
-                progress(0.3f)
-                val subscriptions = subscriptionDao.getAllSubscriptions().first()
-                progress(0.35f)
-                val playlists = playlistDao.getAllPlaylists().first()
-                progress(0.4f)
-                val joins = videoFolderDao.getAllJoins()
-                progress(0.45f)
-                val watchSessions = historyDao.getAllWatchSessions()
-                progress(0.48f)
-                val linkHistory = linkHistoryDao.getAllLinkHistory().first()
-                progress(0.5f)
-
-                val preferences = BackupPreferences(
-                    downloads = mapOf("max_concurrent" to downloadPreferences.maxConcurrentDownloads.first().toString()),
-                    playback = mapOf("playback_speed" to playbackPreferences.playbackSpeed.first().toString())
-                )
-
-                val backupData = BackupData(
-                    metadata = BackupMetadata(
-                        videoCount = videos.size,
-                        downloadCount = downloads.size,
-                        mediaFileCount = if (includeMedia) countMediaFiles() else 0
-                    ),
-                    videos = videos.map { it.toBackup() },
-                    downloads = downloads.map { it.toBackup() },
-                    history = history.map { it.toBackup() },
-                    folders = folders.map { it.toBackup() },
-                    playlists = playlists.map { it.toBackup() },
-                    subscriptions = subscriptions.map { it.toBackup() },
-                    videoFolderJoins = joins.map { it.toBackup() },
-                    watchSessions = watchSessions.map { it.toBackup() },
-                    linkHistory = linkHistory.map { it.toBackup() },
-                    preferences = preferences
-                )
-
-                // Write database.json
-                zos.putNextEntry(ZipEntry("database.json"))
-                zos.write(json.encodeToString(backupData).toByteArray())
-                zos.closeEntry()
-                progress(0.6f)
-
-                // Write preferences.json
-                zos.putNextEntry(ZipEntry("preferences.json"))
-                zos.write(json.encodeToString(preferences).toByteArray())
-                zos.closeEntry()
-
-                if (includeMedia) {
-                    // Write media files
-                    val mediaFiles = getMediaDirs().flatMap { dir ->
-                        if (dir.exists()) dir.listFiles()?.toList() ?: emptyList() else emptyList()
-                    }.distinctBy { it.name }
-                    var written = 0
-                    val total = mediaFiles.size.coerceAtLeast(1)
-                    for (file in mediaFiles) {
-                        zos.putNextEntry(ZipEntry("media/${file.name}"))
-                        file.inputStream().use { it.copyTo(zos) }
-                        zos.closeEntry()
-                        written++
-                        progress(0.6f + 0.4f * written / total)
-                    }
-                } else {
-                    progress(1.0f)
-                }
-            }
+        exportToZip(
+            outputStream = outputStream,
+            options = ExportOptions(includeMedia = includeMedia)
+        ) { bp ->
+            progress(bp.progress)
         }
     }
 
-    private suspend fun countMediaFiles(): Int {
-        return getMediaDirs().flatMap { dir ->
-            if (dir.exists()) dir.listFiles()?.toList() ?: emptyList() else emptyList()
-        }.distinctBy { it.name }.size
+    suspend fun exportToZip(
+        outputStream: OutputStream,
+        options: ExportOptions,
+        onProgress: (BackupProgress) -> Unit
+    ) {
+        withContext(Dispatchers.IO) {
+            onProgress(
+                BackupProgress(
+                    operation = "Exporting",
+                    stage = "Reading library records...",
+                    bytesProcessed = 0L,
+                    totalBytes = 0L,
+                    progress = 0f
+                )
+            )
+            coroutineContext.ensureActive()
+
+            // Mandatory: core video library & download list (so missing files can be re-downloaded)
+            val videos = videoDao.getAllVideos().first()
+            val downloads = downloadDao.getAllDownloads().first()
+
+            // Optional toggleable sections
+            val history = if (options.includeHistory) historyDao.getAllHistory().first() else emptyList()
+            val watchSessions = if (options.includeHistory) historyDao.getAllWatchSessions() else emptyList()
+            val folders = if (options.includeFoldersAndPlaylists) folderDao.getAllFolders().first() else emptyList()
+            val joins = if (options.includeFoldersAndPlaylists) videoFolderDao.getAllJoins() else emptyList()
+            val playlists = if (options.includeFoldersAndPlaylists) playlistDao.getAllPlaylists().first() else emptyList()
+            val subscriptions = if (options.includeSubscriptions) subscriptionDao.getAllSubscriptions().first() else emptyList()
+            val linkHistory = if (options.includePreferencesAndLinks) linkHistoryDao.getAllLinkHistory().first() else emptyList()
+
+            val preferences = if (options.includePreferencesAndLinks) {
+                BackupPreferences(
+                    downloads = mapOf("max_concurrent" to downloadPreferences.maxConcurrentDownloads.first().toString()),
+                    playback = mapOf("playback_speed" to playbackPreferences.playbackSpeed.first().toString())
+                )
+            } else {
+                BackupPreferences()
+            }
+
+            coroutineContext.ensureActive()
+            onProgress(
+                BackupProgress(
+                    operation = "Exporting",
+                    stage = "Scanning media files...",
+                    bytesProcessed = 0L,
+                    totalBytes = 0L,
+                    progress = 0f
+                )
+            )
+
+            val mediaFiles = if (options.includeMedia) collectMediaFiles() else emptyList()
+            val totalMediaBytes = mediaFiles.sumOf { it.length() }
+
+            val backupData = BackupData(
+                metadata = BackupMetadata(
+                    videoCount = videos.size,
+                    downloadCount = downloads.size,
+                    mediaFileCount = mediaFiles.size,
+                    totalMediaBytes = totalMediaBytes,
+                    includeHistory = options.includeHistory,
+                    includeFoldersAndPlaylists = options.includeFoldersAndPlaylists,
+                    includeSubscriptions = options.includeSubscriptions,
+                    includePreferencesAndLinks = options.includePreferencesAndLinks
+                ),
+                videos = videos.map { it.toBackup() },
+                downloads = downloads.map { it.toBackup() },
+                history = history.map { it.toBackup() },
+                folders = folders.map { it.toBackup() },
+                playlists = playlists.map { it.toBackup() },
+                subscriptions = subscriptions.map { it.toBackup() },
+                videoFolderJoins = joins.map { it.toBackup() },
+                watchSessions = watchSessions.map { it.toBackup() },
+                linkHistory = linkHistory.map { it.toBackup() },
+                preferences = preferences
+            )
+
+            val dbJsonBytes = json.encodeToString(backupData).toByteArray(Charsets.UTF_8)
+            val prefJsonBytes = json.encodeToString(preferences).toByteArray(Charsets.UTF_8)
+
+            val totalBytes = (dbJsonBytes.size.toLong() + prefJsonBytes.size.toLong() + totalMediaBytes).coerceAtLeast(1L)
+            var bytesProcessed = 0L
+            var lastEmitMs = 0L
+
+            fun emitProgress(stage: String, force: Boolean = false) {
+                val now = SystemClock.elapsedRealtime()
+                if (force || now - lastEmitMs >= PROGRESS_THROTTLE_MS) {
+                    lastEmitMs = now
+                    val fraction = (bytesProcessed.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f)
+                    onProgress(
+                        BackupProgress(
+                            operation = "Exporting",
+                            stage = stage,
+                            bytesProcessed = bytesProcessed.coerceAtMost(totalBytes),
+                            totalBytes = totalBytes,
+                            progress = fraction
+                        )
+                    )
+                }
+            }
+
+            ZipOutputStream(BufferedOutputStream(outputStream, IO_BUFFER_SIZE)).use { zos ->
+                // Compress JSON metadata normally
+                zos.setLevel(Deflater.DEFAULT_COMPRESSION)
+                emitProgress("Writing database metadata...", force = true)
+                zos.putNextEntry(ZipEntry("database.json"))
+                zos.write(dbJsonBytes)
+                zos.closeEntry()
+                bytesProcessed += dbJsonBytes.size
+                emitProgress("Writing preferences...", force = true)
+
+                zos.putNextEntry(ZipEntry("preferences.json"))
+                zos.write(prefJsonBytes)
+                zos.closeEntry()
+                bytesProcessed += prefJsonBytes.size
+                emitProgress("Metadata packaged", force = true)
+
+                if (options.includeMedia && mediaFiles.isNotEmpty()) {
+                    // Media files (MP4/M4A/WEBM/OPUS) are already compressed; skip DEFLATE CPU overhead
+                    zos.setLevel(Deflater.NO_COMPRESSION)
+                    val buffer = ByteArray(IO_BUFFER_SIZE)
+                    for ((index, file) in mediaFiles.withIndex()) {
+                        coroutineContext.ensureActive()
+                        val stageLabel = "Packaging (${index + 1}/${mediaFiles.size}): ${file.name}"
+                        emitProgress(stageLabel, force = true)
+                        zos.putNextEntry(ZipEntry("media/${file.name}"))
+                        file.inputStream().use { fis ->
+                            var read = fis.read(buffer)
+                            while (read != -1) {
+                                coroutineContext.ensureActive()
+                                zos.write(buffer, 0, read)
+                                bytesProcessed += read
+                                emitProgress(stageLabel)
+                                read = fis.read(buffer)
+                            }
+                        }
+                        zos.closeEntry()
+                    }
+                }
+
+                bytesProcessed = totalBytes
+                emitProgress("Finalizing archive...", force = true)
+            }
+        }
     }
 
     private fun VideoEntity.toBackup() = BackupVideo(

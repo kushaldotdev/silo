@@ -12,7 +12,62 @@ data class BackupMetadata(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val exportedAt: Long = System.currentTimeMillis(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val videoCount: Int = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val downloadCount: Int = 0,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val mediaFileCount: Int = 0
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mediaFileCount: Int = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val totalMediaBytes: Long = 0L,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val includeHistory: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val includeFoldersAndPlaylists: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val includeSubscriptions: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val includePreferencesAndLinks: Boolean = true
+)
+
+data class ExportOptions(
+    val includeMedia: Boolean = true,
+    val includeHistory: Boolean = true,
+    val includeFoldersAndPlaylists: Boolean = true,
+    val includeSubscriptions: Boolean = true,
+    val includePreferencesAndLinks: Boolean = true
+)
+
+data class BackupPreviewInfo(
+    val videoCount: Int = 0,
+    val downloadCount: Int = 0,
+    val mediaFileCount: Int = 0,
+    val mediaSizeBytes: Long = 0L,
+    val historyCount: Int = 0,
+    val folderCount: Int = 0,
+    val playlistCount: Int = 0,
+    val subscriptionCount: Int = 0,
+    val linkHistoryCount: Int = 0,
+    val estimatedMetadataBytes: Long = 0L
+)
+
+data class BackupProgress(
+    val operation: String,
+    val stage: String,
+    val bytesProcessed: Long,
+    val totalBytes: Long,
+    val progress: Float
+)
+
+data class ExistingLibrarySummary(
+    val videoCount: Int = 0,
+    val downloadCount: Int = 0,
+    val folderCount: Int = 0,
+    val playlistCount: Int = 0,
+    val subscriptionCount: Int = 0,
+    val historyCount: Int = 0
+) {
+    val hasAnyData: Boolean
+        get() = videoCount > 0 || downloadCount > 0 || folderCount > 0 ||
+            playlistCount > 0 || subscriptionCount > 0 || historyCount > 0
+}
+
+data class ImportPreviewInfo(
+    val hasMedia: Boolean,
+    val mediaFileCount: Int,
+    val totalZipBytes: Long,
+    val metadata: BackupMetadata?,
+    val existingLibrary: ExistingLibrarySummary
 )
 
 @OptIn(ExperimentalSerializationApi::class)

@@ -63,6 +63,8 @@ import com.example.silo.ui.theme.SiloSizes
 import com.example.silo.ui.theme.SiloSpacing
 import com.example.silo.ui.theme.tabular
 import com.example.silo.ui.utils.UiUtils
+import com.example.silo.data.backup.BackupJobState
+import com.example.silo.service.BackupService
 import com.example.silo.ui.viewmodel.ExportImportState
 import com.example.silo.ui.viewmodel.ExportImportViewModel
 import com.example.silo.ui.viewmodel.ImportInspectionState
@@ -86,6 +88,11 @@ fun SettingsScreen(
     onNavigateToNotifications: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val backupJobState by viewModel.backupJobState.collectAsStateWithLifecycle()
+    val exportOptions by viewModel.exportOptions.collectAsStateWithLifecycle()
+    val backupPreview by viewModel.backupPreview.collectAsStateWithLifecycle()
+    val existingLibrary by viewModel.existingLibrary.collectAsStateWithLifecycle()
+    val isBackupBusy = state is ExportImportState.InProgress || backupJobState is BackupJobState.InProgress
     val context = LocalContext.current
     val applicationContext = context.applicationContext
     val downloadPreferences = remember { DownloadPreferences(applicationContext) }
@@ -144,8 +151,6 @@ fun SettingsScreen(
     var showUnsupportedPathDialog by remember { mutableStateOf(false) }
     var unsupportedPathMessage by remember { mutableStateOf("") }
 
-    var showExportDialog by remember { mutableStateOf(false) }
-    var exportIncludeMedia by remember { mutableStateOf(false) }
     var showRepairDetailsDialog by remember { mutableStateOf(false) }
 
     var showLocalRestoreDialog by remember { mutableStateOf(false) }
@@ -162,7 +167,6 @@ fun SettingsScreen(
             focusManager.clearFocus()
             showBrokenFilesDialog = false
             showUnsupportedPathDialog = false
-            showExportDialog = false
             showRepairDetailsDialog = false
             showLocalRestoreDialog = false
             showLocalDeleteDialog = false
@@ -190,10 +194,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri: Uri? ->
         uri?.let {
-            try {
-                val outputStream = context.contentResolver.openOutputStream(it) ?: return@let
-                viewModel.exportToFile(outputStream, exportIncludeMedia)
-            } catch (_: Exception) { }
+            viewModel.exportToFile(it)
         }
     }
 
@@ -871,11 +872,252 @@ fun SettingsScreen(
                         variant = NoteBoxVariant.STANDARD,
                         iconPainter = painterResource(R.drawable.ic_mn_file)
                     ) {
-                        Text("• Export: Packages all database records (videos list, subscriptions, watch history & timestamps, custom folders, playlists, and preferences) into a portable ZIP archive. You can optionally include downloaded video & audio files for a full offline backup.")
+                        Text("• Export runs in the background with a persistent notification so it won't stop if you minimize the app.")
                         Spacer(Modifier.height(4.dp))
-                        Text("• Import: Overwrites database with imported records and re-extracts video & audio files to their designated local storage paths.")
+                        Text("• If you turn off 'Downloaded Videos & Audio', only your download list & URLs are exported so you can re-download them from the internet later.")
                         Spacer(Modifier.height(4.dp))
-                        Text("• Download Missing Files: Appears when files are missing on disk. Clicking it will re-queue and re-download completed files that are absent. Do not run 'Repair Library' first, as it will clear database references to those files.")
+                        Text("• Import warns before overwriting existing data and restores records & media.")
+                    }
+
+                    // Inline Export Contents Preview & Toggles (no popup on click)
+                    Surface(
+                        shape = SiloShapes.Control,
+                        color = SiloColors.Raised,
+                        border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "What will be exported",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = SiloColors.TextPrimary
+                            )
+
+                            // Mandatory item: Core Library & Download List
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Library & Download List",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    val coreText = backupPreview?.let {
+                                        "${it.videoCount} videos, ${it.downloadCount} download records (re-downloadable from internet)"
+                                    } ?: "Videos, URLs & download list (re-downloadable)"
+                                    Text(
+                                        coreText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                Surface(
+                                    shape = SiloShapes.Keycap,
+                                    color = SiloColors.Accent.copy(alpha = 0.15f),
+                                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Accent.copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        "Mandatory",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = SiloColors.Accent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = SiloColors.Border.copy(alpha = 0.5f), thickness = 1.dp)
+
+                            // Toggle 1: Downloaded Videos & Audio
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBackupBusy) {
+                                        viewModel.setExportIncludeMedia(!exportOptions.includeMedia)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Downloaded Videos & Audio",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    val mediaSub = backupPreview?.let { p ->
+                                        if (exportOptions.includeMedia) {
+                                            "${p.mediaFileCount} files • ${BackupService.formatBytes(p.mediaSizeBytes)}"
+                                        } else {
+                                            "Off: Only download list exported (can re-download from internet)"
+                                        }
+                                    } ?: "Include actual video & audio files"
+                                    Text(
+                                        mediaSub,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (exportOptions.includeMedia) SiloColors.Accent else SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = exportOptions.includeMedia,
+                                    onCheckedChange = { viewModel.setExportIncludeMedia(it) },
+                                    enabled = !isBackupBusy,
+                                    label = "Include downloaded videos and audio"
+                                )
+                            }
+
+                            // Toggle 2: Watch History & Stats
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBackupBusy) {
+                                        viewModel.setExportIncludeHistory(!exportOptions.includeHistory)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Watch History & Statistics",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    Text(
+                                        backupPreview?.let { "${it.historyCount} history entries & watch sessions" } ?: "Resume positions & stats",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = exportOptions.includeHistory,
+                                    onCheckedChange = { viewModel.setExportIncludeHistory(it) },
+                                    enabled = !isBackupBusy,
+                                    label = "Include watch history and statistics"
+                                )
+                            }
+
+                            // Toggle 3: Folders & Playlists
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBackupBusy) {
+                                        viewModel.setExportIncludeFoldersAndPlaylists(!exportOptions.includeFoldersAndPlaylists)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Folders & Playlists",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    Text(
+                                        backupPreview?.let { "${it.folderCount} folders, ${it.playlistCount} playlists" } ?: "Custom folders & playlists",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = exportOptions.includeFoldersAndPlaylists,
+                                    onCheckedChange = { viewModel.setExportIncludeFoldersAndPlaylists(it) },
+                                    enabled = !isBackupBusy,
+                                    label = "Include folders and playlists"
+                                )
+                            }
+
+                            // Toggle 4: Subscriptions
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBackupBusy) {
+                                        viewModel.setExportIncludeSubscriptions(!exportOptions.includeSubscriptions)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Subscriptions",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    Text(
+                                        backupPreview?.let { "${it.subscriptionCount} channels & playlists" } ?: "Channel & playlist subscriptions",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = exportOptions.includeSubscriptions,
+                                    onCheckedChange = { viewModel.setExportIncludeSubscriptions(it) },
+                                    enabled = !isBackupBusy,
+                                    label = "Include subscriptions"
+                                )
+                            }
+
+                            // Toggle 5: App Preferences & Link History
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBackupBusy) {
+                                        viewModel.setExportIncludePreferencesAndLinks(!exportOptions.includePreferencesAndLinks)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Preferences & Link History",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    Text(
+                                        backupPreview?.let { "${it.linkHistoryCount} extracted links & app settings" } ?: "Playback & download preferences",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = exportOptions.includePreferencesAndLinks,
+                                    onCheckedChange = { viewModel.setExportIncludePreferencesAndLinks(it) },
+                                    enabled = !isBackupBusy,
+                                    label = "Include preferences and link history"
+                                )
+                            }
+
+                            HorizontalDivider(color = SiloColors.Border.copy(alpha = 0.5f), thickness = 1.dp)
+
+                            val estimatedTotal = remember(backupPreview, exportOptions.includeMedia) {
+                                val preview = backupPreview
+                                if (preview == null) {
+                                    "Calculating..."
+                                } else {
+                                    val total = preview.estimatedMetadataBytes + if (exportOptions.includeMedia) preview.mediaSizeBytes else 0L
+                                    "~${BackupService.formatBytes(total)}"
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Estimated Export Size",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SiloColors.TextSecondary
+                                )
+                                Text(
+                                    estimatedTotal,
+                                    style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                    color = SiloColors.Accent
+                                )
+                            }
+                        }
                     }
 
                     Row(
@@ -884,8 +1126,11 @@ fun SettingsScreen(
                     ) {
                         SiloButton(
                             text = "Export Backup",
-                            onClick = { showExportDialog = true },
-                            enabled = state !is ExportImportState.InProgress,
+                            onClick = {
+                                val fileName = if (exportOptions.includeMedia) "Silo_Backup.zip" else "Silo_Metadata_Backup.zip"
+                                exportLauncher.launch(fileName)
+                            },
+                            enabled = !isBackupBusy,
                             variant = SiloButtonVariant.Primary,
                             size = SiloButtonSize.Small,
                             modifier = Modifier.weight(1f),
@@ -901,7 +1146,7 @@ fun SettingsScreen(
                         SiloButton(
                             text = "Import Backup",
                             onClick = { importLauncher.launch(arrayOf("application/zip")) },
-                            enabled = state !is ExportImportState.InProgress,
+                            enabled = !isBackupBusy,
                             variant = SiloButtonVariant.Secondary,
                             size = SiloButtonSize.Small,
                             modifier = Modifier.weight(1f),
@@ -915,123 +1160,195 @@ fun SettingsScreen(
                         )
                     }
 
-                    // Backup & Restore Progress / Feedback
-                    val isBackupRestoreState = remember(state) {
-                        when (val s = state) {
-                            is ExportImportState.InProgress -> s.operation == "Exporting" || s.operation == "Restoring"
-                            is ExportImportState.Success -> s.message.startsWith("Export complete") || s.message.startsWith("Restore complete")
-                            is ExportImportState.Error -> s.message.startsWith("Export failed") || s.message.startsWith("Restore failed")
-                            else -> false
-                        }
+                    // Quick 1-tap Local Backup button when download folder is configured
+                    if (downloadFolder.isNotEmpty()) {
+                        SiloButton(
+                            text = "Quick Save to Local Backup Folder",
+                            onClick = { viewModel.createLocalBackup() },
+                            enabled = !isBackupBusy,
+                            variant = SiloButtonVariant.Secondary,
+                            size = SiloButtonSize.Small,
+                            fullWidth = true,
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_file),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SiloIconSize.Small)
+                                )
+                            }
+                        )
                     }
 
-                    if (isBackupRestoreState) {
-                        when (val s = state) {
-                            is ExportImportState.InProgress -> {
-                                Spacer(Modifier.height(4.dp))
+                    // Persistent Background Backup & Restore Progress / Feedback
+                    when (val jobState = backupJobState) {
+                        is BackupJobState.InProgress -> {
+                            val p = jobState.progress
+                            val percent = (p.progress * 100).toInt().coerceIn(0, 100)
+                            Spacer(Modifier.height(4.dp))
+                            Surface(
+                                shape = SiloShapes.Control,
+                                color = SiloColors.Raised,
+                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Accent.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            p.stage,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                            color = SiloColors.Accent,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Text(
+                                            "$percent%",
+                                            style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                            color = SiloColors.Accent
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { p.progress },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(SiloSpacing.sm)
+                                            .clip(SiloShapes.Keycap),
+                                        color = SiloColors.Accent,
+                                        trackColor = SiloColors.ProgressTrack
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val dataText = if (p.totalBytes > 0L) {
+                                            "${BackupService.formatBytes(p.bytesProcessed)} / ${BackupService.formatBytes(p.totalBytes)} processed"
+                                        } else {
+                                            "Preparing..."
+                                        }
+                                        Text(
+                                            dataText,
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            color = SiloColors.TextSecondary
+                                        )
+                                        TextButton(
+                                            onClick = { viewModel.cancelBackupJob() },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("Cancel", style = MaterialTheme.typography.labelSmall, color = SiloColors.Destructive)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        is BackupJobState.Success -> {
+                            Surface(
+                                shape = SiloShapes.Control,
+                                color = SiloColors.Raised,
+                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Success.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_check_circle),
+                                        contentDescription = null,
+                                        tint = SiloColors.Success,
+                                        modifier = Modifier.size(SiloIconSize.Default)
+                                    )
+                                    Spacer(Modifier.width(SiloSpacing.InlineGap))
+                                    Text(
+                                        jobState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SiloColors.TextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { viewModel.resetBackupJobState() },
+                                        modifier = Modifier.size(SiloSizes.IconBox)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_mn_close),
+                                            contentDescription = "Close",
+                                            tint = SiloColors.TextSecondary,
+                                            modifier = Modifier.size(SiloIconSize.Small)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        is BackupJobState.Error -> {
+                            Surface(
+                                shape = SiloShapes.Control,
+                                color = SiloColors.Raised,
+                                border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_warning),
+                                        contentDescription = null,
+                                        tint = SiloColors.Destructive,
+                                        modifier = Modifier.size(SiloIconSize.Default)
+                                    )
+                                    Spacer(Modifier.width(SiloSpacing.InlineGap))
+                                    Text(
+                                        jobState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SiloColors.Destructive,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { viewModel.resetBackupJobState() },
+                                        modifier = Modifier.size(SiloSizes.IconBox)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_mn_close),
+                                            contentDescription = "Close",
+                                            tint = SiloColors.Destructive,
+                                            modifier = Modifier.size(SiloIconSize.Small)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        BackupJobState.Idle -> {
+                            if (state is ExportImportState.InProgress && (state as ExportImportState.InProgress).operation == "Checking backup file") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = SiloColors.Accent
+                                    )
                                     Text(
-                                        "${s.operation}...",
+                                        "Inspecting backup archive...",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = SiloColors.Accent
                                     )
-                                    Text(
-                                        "${(s.progress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold),
-                                        color = SiloColors.Accent
-                                    )
                                 }
-                                Spacer(Modifier.height(SiloSpacing.xs))
-                                LinearProgressIndicator(
-                                    progress = { s.progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(SiloSpacing.sm)
-                                        .clip(SiloShapes.Keycap),
-                                    color = SiloColors.Accent,
-                                    trackColor = SiloColors.ProgressTrack
+                            } else if (state is ExportImportState.Error && (state as ExportImportState.Error).message.startsWith("Inspection failed")) {
+                                Text(
+                                    (state as ExportImportState.Error).message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SiloColors.Destructive
                                 )
                             }
-                            is ExportImportState.Success -> {
-                                Surface(
-                                    shape = SiloShapes.Control,
-                                    color = SiloColors.Raised,
-                                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Success.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_mn_check_circle),
-                                            contentDescription = null,
-                                            tint = SiloColors.Success,
-                                            modifier = Modifier.size(SiloIconSize.Default)
-                                        )
-                                        Spacer(Modifier.width(SiloSpacing.InlineGap))
-                                        Text(
-                                            s.message,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = SiloColors.TextPrimary,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(
-                                            onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(SiloSizes.IconBox)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_mn_close),
-                                                contentDescription = "Close",
-                                                tint = SiloColors.TextSecondary,
-                                                modifier = Modifier.size(SiloIconSize.Small)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            is ExportImportState.Error -> {
-                                Surface(
-                                    shape = SiloShapes.Control,
-                                    color = SiloColors.Raised,
-                                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Destructive.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(SiloSpacing.CardPaddingCompact),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_mn_warning),
-                                            contentDescription = null,
-                                            tint = SiloColors.Destructive,
-                                            modifier = Modifier.size(SiloIconSize.Default)
-                                        )
-                                        Spacer(Modifier.width(SiloSpacing.InlineGap))
-                                        Text(
-                                            s.message,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = SiloColors.Destructive,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(
-                                            onClick = { viewModel.resetState() },
-                                            modifier = Modifier.size(SiloSizes.IconBox)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_mn_close),
-                                                contentDescription = "Close",
-                                                tint = SiloColors.Destructive,
-                                                modifier = Modifier.size(SiloIconSize.Small)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            else -> {}
                         }
                     }
 
@@ -1073,6 +1390,14 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = SiloColors.TextPrimary
                     )
+
+                    MnNoteBox(
+                        title = "Metadata & Download List Only",
+                        variant = NoteBoxVariant.STANDARD,
+                        iconPainter = painterResource(R.drawable.ic_mn_file)
+                    ) {
+                        Text("Auto-backup only saves small metadata files (your library, download list & URLs, history, folders, playlists, subscriptions, and settings) so it won't fill up your phone's storage. Downloaded video & audio files are excluded and can be re-downloaded from the internet if needed.")
+                    }
 
                     val autoInterval by viewModel.autoBackupIntervalHours.collectAsStateWithLifecycle()
                     val autoIntervalOptions = listOf(0, 6, 12, 24, 168)
@@ -2385,112 +2710,12 @@ fun SettingsScreen(
         )
     }
 
-    if (showExportDialog) {
-        var sizes by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-        LaunchedEffect(Unit) {
-            sizes = viewModel.getBackupSizes()
-        }
-
-        val formattedMetadataSize = remember(sizes) {
-            sizes?.first?.let { viewModel.formatSize(it) } ?: "Calculating..."
-        }
-        val formattedFullSize = remember(sizes) {
-            sizes?.second?.let { viewModel.formatSize(it) } ?: "Calculating..."
-        }
-        var selectedOption by remember { mutableStateOf(false) }
-
-        AlertDialog(
-            onDismissRequest = { showExportDialog = false },
-            containerColor = SiloColors.Card,
-            titleContentColor = SiloColors.TextPrimary,
-            textContentColor = SiloColors.TextSecondary,
-            shape = SiloShapes.Hero,
-            title = { Text("Export Backup Options") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Choose backup contents to package:", style = MaterialTheme.typography.bodyMedium, color = SiloColors.TextSecondary)
-
-                    Surface(
-                        shape = SiloShapes.Control,
-                        color = if (!selectedOption) SiloColors.Raised else Color.Transparent,
-                        border = BorderStroke(1.dp, if (!selectedOption) SiloColors.Accent else SiloColors.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedOption = false }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = !selectedOption,
-                                onClick = { selectedOption = false },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = SiloColors.Accent,
-                                    unselectedColor = SiloColors.TextSecondary
-                                )
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = SiloColors.TextPrimary)
-                                Text("Database, folders, and preferences (~$formattedMetadataSize)", style = MaterialTheme.typography.bodySmall, color = SiloColors.TextSecondary)
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = SiloShapes.Control,
-                        color = if (selectedOption) SiloColors.Raised else Color.Transparent,
-                        border = BorderStroke(1.dp, if (selectedOption) SiloColors.Accent else SiloColors.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedOption = true }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedOption,
-                                onClick = { selectedOption = true },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = SiloColors.Accent,
-                                    unselectedColor = SiloColors.TextSecondary
-                                )
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Full Backup", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = SiloColors.TextPrimary)
-                                Text("Database + all downloaded video and audio files (~$formattedFullSize)", style = MaterialTheme.typography.bodySmall, color = SiloColors.TextSecondary)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        exportIncludeMedia = selectedOption
-                        showExportDialog = false
-                        exportLauncher.launch(if (selectedOption) "Silo_Backup.zip" else "Silo_Metadata_Backup.zip")
-                    },
-                    enabled = sizes != null
-                ) {
-                    Text("Export", color = SiloColors.Accent, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
-                    Text("Cancel", color = SiloColors.TextSecondary)
-                }
-            }
-        )
-    }
-
     val importInspection by viewModel.importInspection.collectAsStateWithLifecycle()
-    if (importInspection is ImportInspectionState.NeedsChoice) {
-        val uri = (importInspection as ImportInspectionState.NeedsChoice).uri
-        var selectedOption by remember { mutableStateOf(true) }
+    if (importInspection is ImportInspectionState.NeedsConfirmation) {
+        val confirmation = importInspection as ImportInspectionState.NeedsConfirmation
+        val uri = confirmation.uri
+        val preview = confirmation.preview
+        var restoreMedia by remember(uri) { mutableStateOf(preview.hasMedia) }
 
         AlertDialog(
             onDismissRequest = { viewModel.resetImportInspection() },
@@ -2498,63 +2723,69 @@ fun SettingsScreen(
             titleContentColor = SiloColors.TextPrimary,
             textContentColor = SiloColors.TextSecondary,
             shape = SiloShapes.Hero,
-            title = { Text("Import Options") },
+            title = { Text("Confirm Backup Import") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("This archive contains media files. Choose restore mode:", style = MaterialTheme.typography.bodyMedium, color = SiloColors.TextSecondary)
+                    val meta = preview.metadata
+                    if (meta != null) {
+                        Text(
+                            "Archive contains ${meta.videoCount} videos, ${meta.downloadCount} download records" +
+                                if (preview.hasMedia) ", and ${preview.mediaFileCount} media files." else " (metadata & download list only).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SiloColors.TextPrimary
+                        )
+                    } else {
+                        Text(
+                            if (preview.hasMedia) "Archive contains ${preview.mediaFileCount} media files." else "Archive contains library metadata.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SiloColors.TextPrimary
+                        )
+                    }
 
-                    Surface(
-                        shape = SiloShapes.Control,
-                        color = if (selectedOption) SiloColors.Raised else Color.Transparent,
-                        border = BorderStroke(1.dp, if (selectedOption) SiloColors.Accent else SiloColors.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedOption = true }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    if (preview.existingLibrary.hasAnyData) {
+                        MnNoteBox(
+                            title = "Overwrite Warning",
+                            variant = NoteBoxVariant.WARNING,
+                            iconPainter = painterResource(R.drawable.ic_mn_warning)
                         ) {
-                            RadioButton(
-                                selected = selectedOption,
-                                onClick = { selectedOption = true },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = SiloColors.Accent,
-                                    unselectedColor = SiloColors.TextSecondary
-                                )
+                            val ex = preview.existingLibrary
+                            Text(
+                                "Existing data detected (${ex.videoCount} videos, ${ex.downloadCount} downloads, ${ex.playlistCount} playlists, ${ex.subscriptionCount} subscriptions). Importing will overwrite existing records included in this backup."
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Full Restore", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = SiloColors.TextPrimary)
-                                Text("Restore database, settings, and extract media files", style = MaterialTheme.typography.bodySmall, color = SiloColors.TextSecondary)
-                            }
                         }
                     }
 
-                    Surface(
-                        shape = SiloShapes.Control,
-                        color = if (!selectedOption) SiloColors.Raised else Color.Transparent,
-                        border = BorderStroke(1.dp, if (!selectedOption) SiloColors.Accent else SiloColors.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedOption = false }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    if (preview.hasMedia) {
+                        Surface(
+                            shape = SiloShapes.Control,
+                            color = SiloColors.Raised,
+                            border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { restoreMedia = !restoreMedia }
                         ) {
-                            RadioButton(
-                                selected = !selectedOption,
-                                onClick = { selectedOption = false },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = SiloColors.Accent,
-                                    unselectedColor = SiloColors.TextSecondary
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "Extract Video & Audio Files",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = SiloColors.TextPrimary
+                                    )
+                                    Text(
+                                        if (restoreMedia) "Restores media files from archive" else "Skips media; you can re-download missing files from internet",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SiloColors.TextSecondary
+                                    )
+                                }
+                                SiloSwitch(
+                                    checked = restoreMedia,
+                                    onCheckedChange = { restoreMedia = it },
+                                    label = "Extract video and audio files"
                                 )
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Metadata Only", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = SiloColors.TextPrimary)
-                                Text("Restore database and settings, skipping media extractions", style = MaterialTheme.typography.bodySmall, color = SiloColors.TextSecondary)
                             }
                         }
                     }
@@ -2563,11 +2794,15 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.restoreFromFile(uri, restoreMedia = selectedOption)
+                        viewModel.restoreFromFile(uri, restoreMedia = restoreMedia)
                         viewModel.resetImportInspection()
                     }
                 ) {
-                    Text("Restore", color = SiloColors.Accent, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (preview.existingLibrary.hasAnyData) "Overwrite & Restore" else "Restore",
+                        color = if (preview.existingLibrary.hasAnyData) SiloColors.Destructive else SiloColors.Accent,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             },
             dismissButton = {
@@ -2628,7 +2863,19 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Restore library records from ${backup.name}?")
-                    Text("This operation will overwrite current library database records.", style = MaterialTheme.typography.bodySmall, color = SiloColors.Destructive)
+                    if (existingLibrary.hasAnyData) {
+                        MnNoteBox(
+                            title = "Overwrite Warning",
+                            variant = NoteBoxVariant.WARNING,
+                            iconPainter = painterResource(R.drawable.ic_mn_warning)
+                        ) {
+                            Text(
+                                "Existing data detected (${existingLibrary.videoCount} videos, ${existingLibrary.downloadCount} downloads, ${existingLibrary.playlistCount} playlists). Restoring will overwrite existing database records."
+                            )
+                        }
+                    } else {
+                        Text("This operation will overwrite current library database records.", style = MaterialTheme.typography.bodySmall, color = SiloColors.Destructive)
+                    }
                     if (isFullBackup) {
                         Spacer(Modifier.height(4.dp))
                         Row(
