@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Mock data
+   Silo — Mock data
    Mirrors the real app's data model (VideoEntity, DownloadEntity, FolderEntity,
    SubscriptionEntity, HistoryEntity, WatchSessionEntity, LinkHistoryEntity).
    All thumbnail imagery is generated SVG gradients (media imagery, not chrome).
@@ -23,7 +23,7 @@
 			["#2a2a4a", "#4a1d8f"],
 		];
 		var pair = gradients[seed % gradients.length];
-		var title = label || "MediaNest";
+		var title = label || "Silo";
 		var parts = [];
 		parts.push(
 			'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">',
@@ -270,7 +270,7 @@
 		uploadDate: v.date,
 		localFilePath:
 			i % 3 === 0
-				? "/storage/emulated/0/MediaNest/video/" + (1000 + i) + ".mp4"
+				? "/storage/emulated/0/Silo/video/" + (1000 + i) + ".mp4"
 				: "",
 		favorite: v.fav,
 		addedAt: d(i + 2),
@@ -477,7 +477,7 @@
 					? Math.round((s.size - s.downloaded) / (s.speed || 1)) * 1000
 					: 0,
 			filePath:
-				"/storage/emulated/0/MediaNest/video/" +
+				"/storage/emulated/0/Silo/video/" +
 				v.id +
 				(s.format.includes("audio") ? ".m4a" : ".mp4"),
 			downloadedAt: d(i),
@@ -681,7 +681,7 @@
 			id: 19,
 			type: "info",
 			title: "App update available",
-			desc: "MediaNest v1.1.0 is available for update.",
+			desc: "Silo v1.1.0 is available for update.",
 			time: d(9),
 			channel: "System",
 		},

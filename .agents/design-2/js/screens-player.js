@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Player screen (full-screen now-playing)
+   Silo — Player screen (full-screen now-playing)
    Routes: 'player' (online) and 'player-offline' (local).
    Redesigned: scrollable controls, queue/up-next panel, audio art + equalizer,
    YouTube-style transport with autoplay, speed, quality, resume, seek.

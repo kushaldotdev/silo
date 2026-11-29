@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Settings screen
+   Silo — Settings screen
    Registers route 'settings'.
    Builds HTML with single-quote concatenation only.
    ========================================================================== */
@@ -21,7 +21,7 @@
 		logExpanded: false,
 
 		// Downloads & Network
-		downloadLocation: "/storage/emulated/0/Download/MediaNest",
+		downloadLocation: "/storage/emulated/0/Download/Silo",
 		defaultResolution: "360p",
 		maxConcurrentDownloads: 2,
 
@@ -376,7 +376,7 @@
 			"inp-server",
 			"url",
 			"https://your-vps-ip:8000",
-			"The HTTPS endpoint of your self-hosted MediaNest backend sync server.",
+			"The HTTPS endpoint of your self-hosted Silo backend sync server.",
 		);
 		inner += fieldHtml(
 			"API Key",
@@ -833,7 +833,7 @@
 
 		inner += infoRow({
 			icon: "info",
-			title: "MediaNest App",
+			title: "Silo App",
 			desc:
 				"A premium offline-first media manager and subscription player designed to organize, save, and stream your favorite content seamlessly.",
 		});
@@ -1343,7 +1343,7 @@
 			MN.dialog({
 				title: "Import Library Backup",
 				body:
-					"<p style='line-height:1.4;margin:0 0 10px'>Select a MediaNest ZIP backup file to restore. This will restore database records and re-index media files.</p>" +
+					"<p style='line-height:1.4;margin:0 0 10px'>Select a Silo ZIP backup file to restore. This will restore database records and re-index media files.</p>" +
 					noteBox(
 						"Overwrite Notice",
 						"Restoring a backup overwrites current database records with the imported snapshot.",
@@ -1592,7 +1592,7 @@
 
 		if (act === "install") {
 			MN.dialog({
-				title: "Install MediaNest Update",
+				title: "Install Silo Update",
 				body:
 					"<p style='line-height:1.4'>Installing version <strong>v2.1.0</strong>... The application will restart upon completion.</p>",
 				actions: [

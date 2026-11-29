@@ -1,0 +1,17 @@
+[Unit]
+Description=Silo Sync Server
+After=network.target
+
+[Service]
+Type=simple
+User=silo
+Group=silo
+WorkingDirectory=/opt/silo-sync
+Environment=DATABASE_PATH=/opt/silo-sync/data/sync.db
+Environment=SYNC_API_KEY=changeme-in-production
+ExecStart=/opt/silo-sync/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

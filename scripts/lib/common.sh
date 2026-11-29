@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared environment + fast helpers for the MediaNest dev loop.
+# Shared environment + fast helpers for the Silo dev loop.
 # Sourced by scripts/nest.sh and scripts/dev/*.sh. Not meant to be executed.
 #
 # Design goals, in order:
@@ -12,7 +12,7 @@ set -uo pipefail
 
 # ── paths ───────────────────────────────────────────────────────────────────
 NEST_ROOT="${NEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-NEST_CACHE="${NEST_CACHE:-$HOME/.cache/medianest}"
+NEST_CACHE="${NEST_CACHE:-$HOME/.cache/silo}"
 mkdir -p "$NEST_CACHE"
 
 # ── Android SDK discovery (first hit wins) ──────────────────────────────────
@@ -99,8 +99,8 @@ nest_daemon_must_stop() {
 }
 
 # ── project facts (kept in one place so a rename is a one-line change) ──────
-NEST_PKG="${NEST_PKG:-com.example.medianest.debug}"      # debug applicationIdSuffix
-NEST_ACT="${NEST_ACT:-com.example.medianest.MainActivity}"
+NEST_PKG="${NEST_PKG:-com.example.silo.debug}"      # debug applicationIdSuffix
+NEST_ACT="${NEST_ACT:-com.example.silo.MainActivity}"
 NEST_AVD="${NEST_AVD:-nest_api36}"
 NEST_RAM="${NEST_RAM:-4096}"
 NEST_APK="$NEST_ROOT/app/build/outputs/apk/debug/app-debug.apk"

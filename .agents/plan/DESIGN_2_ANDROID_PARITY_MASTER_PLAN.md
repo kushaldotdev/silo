@@ -1,4 +1,4 @@
-# MediaNest — Design-2 to Native Android Master Parity Plan
+# Silo — Design-2 to Native Android Master Parity Plan
 
 > **Objective:** Achieve 100% visual, tactile, architectural, and functional parity between the `design-2` prototype (`design-2/`) and the native Android Jetpack Compose application (`app/src/main/`).
 > **Brand Identity:** Strictly dark-theme media manager (Canvas: `#120B0E`, Cards: `#2A1A1F`, Raised Panels: `#382027`, Deep Red: `#8F1D2C`, Pink Accent: `#FFB1B6`, YouTube Red: `#D21F31`).
@@ -32,7 +32,7 @@
 ### 1.1 Why the Android App Appears Incomplete and Shows a White Background
 
 1. **System Light Theme Fallback Bug in `Theme.kt`:**
-   - `MediaNestTheme` currently uses `darkTheme: Boolean = isSystemInDarkTheme()`.
+   - `SiloTheme` currently uses `darkTheme: Boolean = isSystemInDarkTheme()`.
    - When an Android device or emulator has the system theme set to Light Mode, `LightColorScheme` is activated, forcing `surface = #FFFFFF` and `background = #FFF7F8`.
    - `app/src/main/res/values/themes.xml` specifies `parent="android:Theme.Material.Light.NoActionBar"`, creating bright white cold starts.
    - **Resolution:** Enforce the dark brand theme universally across all system modes, remove the light color scheme fallback, and update `themes.xml` window background to `#120B0E`.
@@ -42,7 +42,7 @@
    - All 67 custom SVG icons from `design-2/index.html` were omitted during early development, resulting in generic filled Material icons or missing visual affordances.
 
 3. **Inconsistent Color Token References:**
-   - Composables mix `GlassCard` (`MediaNestColors.Card`), `MaterialTheme.colorScheme.surfaceVariant`, and hardcoded hex values, breaking contrast and uniform recoloring.
+   - Composables mix `GlassCard` (`SiloColors.Card`), `MaterialTheme.colorScheme.surfaceVariant`, and hardcoded hex values, breaking contrast and uniform recoloring.
 
 4. **Missing UI Structures & Cluttered Action Rows:**
    - Android video cards placed 4 separate inline buttons (`Play`, `Add to Folder`, `Delete`, `Share`) directly on each card instead of the clean single 3-dot action menu (`i-more`) bottom sheet used in `design-2`.
@@ -112,15 +112,15 @@ These Android capabilities exist **only** in the native app and must be **preser
 
 ### 3.1 Complete Token Palette in `Color.kt`
 
-Define all 23 tokens once in `app/src/main/java/com/example/medianest/ui/theme/Color.kt`. Changing any token here will immediately recolor every screen, dialog, sheet, and control:
+Define all 23 tokens once in `app/src/main/java/com/example/silo/ui/theme/Color.kt`. Changing any token here will immediately recolor every screen, dialog, sheet, and control:
 
 ```kotlin
-package com.example.medianest.ui.theme
+package com.example.silo.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-object MediaNestColors {
+object SiloColors {
     // -------------------------------------------------------------------------
     // Core Brand Palette (Strictly Dark)
     // -------------------------------------------------------------------------
@@ -158,25 +158,25 @@ object MediaNestColors {
     val Overlay = Color(0x80090506)        // rgba(9, 5, 6, 0.50)
 }
 
-object MediaNestSemanticColors {
-    val Surface = MediaNestColors.Card
-    val ElevatedSurface = MediaNestColors.Raised
-    val PrimaryAction = MediaNestColors.Accent
-    val Selected = MediaNestColors.AccentDeep
-    val ActiveNavigation = MediaNestColors.NavigationActive
-    val Error = MediaNestColors.Destructive
-    val Completed = MediaNestColors.Success
-    val Track = MediaNestColors.ProgressTrack
+object SiloSemanticColors {
+    val Surface = SiloColors.Card
+    val ElevatedSurface = SiloColors.Raised
+    val PrimaryAction = SiloColors.Accent
+    val Selected = SiloColors.AccentDeep
+    val ActiveNavigation = SiloColors.NavigationActive
+    val Error = SiloColors.Destructive
+    val Completed = SiloColors.Success
+    val Track = SiloColors.ProgressTrack
 }
 
-val LocalMediaNestColors = staticCompositionLocalOf { MediaNestColors }
+val LocalSiloColors = staticCompositionLocalOf { SiloColors }
 ```
 
 ### 3.2 Universal Dark Theme in `Theme.kt` and `themes.xml`
 
 ```kotlin
-// app/src/main/java/com/example/medianest/ui/theme/Theme.kt
-package com.example.medianest.ui.theme
+// app/src/main/java/com/example/silo/ui/theme/Theme.kt
+package com.example.silo.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -184,27 +184,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 
 private val DarkColorScheme = darkColorScheme(
-    primary = MediaNestColors.Accent,
-    onPrimary = MediaNestColors.OnAccent,
-    primaryContainer = MediaNestColors.AccentDeep,
-    onPrimaryContainer = MediaNestColors.TextPrimary,
-    surface = MediaNestColors.Card,
-    onSurface = MediaNestColors.TextPrimary,
-    surfaceVariant = MediaNestColors.Raised,
-    onSurfaceVariant = MediaNestColors.TextSecondary,
-    background = MediaNestColors.Background,
-    onBackground = MediaNestColors.TextPrimary,
-    outline = MediaNestColors.Border,
-    error = MediaNestColors.Destructive,
-    onError = MediaNestColors.TextPrimary
+    primary = SiloColors.Accent,
+    onPrimary = SiloColors.OnAccent,
+    primaryContainer = SiloColors.AccentDeep,
+    onPrimaryContainer = SiloColors.TextPrimary,
+    surface = SiloColors.Card,
+    onSurface = SiloColors.TextPrimary,
+    surfaceVariant = SiloColors.Raised,
+    onSurfaceVariant = SiloColors.TextSecondary,
+    background = SiloColors.Background,
+    onBackground = SiloColors.TextPrimary,
+    outline = SiloColors.Border,
+    error = SiloColors.Destructive,
+    onError = SiloColors.TextPrimary
 )
 
 @Composable
-fun MediaNestTheme(
+fun SiloTheme(
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(
-        LocalMediaNestColors provides MediaNestColors
+        LocalSiloColors provides SiloColors
     ) {
         MaterialTheme(
             colorScheme = DarkColorScheme,
@@ -218,7 +218,7 @@ fun MediaNestTheme(
 ```xml
 <!-- app/src/main/res/values/themes.xml -->
 <resources>
-    <style name="Theme.MediaNest" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.Silo" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">#120B0E</item>
         <item name="android:statusBarColor">#120B0E</item>
         <item name="android:navigationBarColor">#241417</item>
@@ -312,19 +312,19 @@ All 67 SVG icons from `design-2/index.html` are mapped to Android Vector Drawabl
 
 ### 5.1 `GlassCard`
 
-- Translucent container (`MediaNestColors.Glass` = `0x9E2A1A1F`).
-- 1dp subtle border (`MediaNestColors.GlassBorder` = `0x24FFB7BF`).
+- Translucent container (`SiloColors.Glass` = `0x9E2A1A1F`).
+- 1dp subtle border (`SiloColors.GlassBorder` = `0x24FFB7BF`).
 - 14dp rounded corners (`RoundedCornerShape(14.dp)`).
 - Supports interactive active state (`scale(0.985f)`).
-- **Current-state change:** the existing `app/src/main/java/com/example/medianest/ui/components/GlassCard.kt` uses solid `MediaNestColors.Card` + `MediaNestColors.Border` at 12dp radius. This must be migrated to the translucent `Glass`/`GlassBorder` tokens and 14dp radius above.
+- **Current-state change:** the existing `app/src/main/java/com/example/silo/ui/components/GlassCard.kt` uses solid `SiloColors.Card` + `SiloColors.Border` at 12dp radius. This must be migrated to the translucent `Glass`/`GlassBorder` tokens and 14dp radius above.
 
-### 5.2 `MediaNestBottomNav`
+### 5.2 `SiloBottomNav`
 
 - 72dp fixed height with `#241417` background and 1dp top border `#4B2B33`.
 - Active item indicator: 40dp × 3dp bar pinned to top of tab item in `#FFB1B6` with `RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)`.
 - 4 primary tabs: **Home** (`ic_mn_home`), **Collections** (`ic_mn_library`), **Downloads** (`ic_mn_download`), **Settings** (`ic_mn_settings`).
 
-### 5.3 `MediaNestTopAppBar`
+### 5.3 `SiloTopAppBar`
 
 - 60dp sticky header with `#120B0E` background.
 - Left: Back circular pill button (`ic_mn_back`) when back navigation is active.
@@ -387,7 +387,7 @@ All 67 SVG icons from `design-2/index.html` are mapped to Android Vector Drawabl
 
 `design-2` contains a dedicated in-app notification center that records download events, subscription releases, sync updates, and system maintenance alerts for up to 365 days. Android currently lacks this internal notification store.
 
-> **Schema migration note:** `app/src/main/java/com/example/medianest/data/` currently ships `AppDatabase` at **version 17**. Adding `app_notifications` (and any new indexes/columns) requires a **version bump to 18 plus a Room `Migration`** (or a destructive fallback only if explicitly accepted). Do not add the entity without the migration — the app will crash on upgrade for existing installs.
+> **Schema migration note:** `app/src/main/java/com/example/silo/data/` currently ships `AppDatabase` at **version 17**. Adding `app_notifications` (and any new indexes/columns) requires a **version bump to 18 plus a Room `Migration`** (or a destructive fallback only if explicitly accepted). Do not add the entity without the migration — the app will crash on upgrade for existing installs.
 
 ### 6.2 Data Layer Architecture
 
@@ -462,7 +462,7 @@ interface NotificationDao {
 
 1. **Hero Extraction Panel (`.mn-hero`):**
    - Radial gradient card (`#382027` with deep red glow).
-   - Eyebrow: `"Offline-first"`, Title: `"MediaNest"`, Subtitle: `"Download, organize and play your YouTube library — even offline."`.
+   - Eyebrow: `"Offline-first"`, Title: `"Silo"`, Subtitle: `"Download, organize and play your YouTube library — even offline."`.
    - Embedded URL text field with left YouTube icon and embedded `"Extract"` action button.
    - Demo pill chips: `"Demo: Playlist"` and `"Demo: Channel"`.
    - **Accuracy note:** `design-2/js/screens-home.js` uses an **embedded** Extract button (`.mn-field__action`), **not** a floating `ExtendedFloatingActionButton`. The current Android `ExtendedFloatingActionButton "Extract"` is a divergence and must be converted to the embedded field action. The `design-2/README.md` "Floating Extract Button" feature-matrix row is inaccurate on this point.
@@ -505,7 +505,7 @@ interface NotificationDao {
 ### 7.5 Player Screen (`PlayerScreen.kt`)
 
 1. **YouTube Red Seekbar:**
-   - Force `MediaNestColors.YouTubeRed` (`#D21F31`) on active seekbar track and thumb.
+   - Force `SiloColors.YouTubeRed` (`#D21F31`) on active seekbar track and thumb.
 2. **Time-Based Watched Threshold (partially implemented):**
    - `PlayerViewModel.checkAndMarkWatched(pos, duration)` **already** marks watched when remaining time is `≤ 1 minute` (`(duration - pos) <= 60000L`).
    - **Remaining work:** gate the auto-mark behavior on the new `autoMarkWatched` preference (see §7.7.3) instead of always applying it.
@@ -585,7 +585,7 @@ interface NotificationDao {
 │ PHASE 1: Design System & Theme Engine                                         │
 │ • Enforce DarkColorScheme universally (Theme.kt)                               │
 │ • Configure themes.xml and colors.xml for dark window canvas (#120B0E)         │
-│ • Establish 23-token MediaNestColors & LocalMediaNestColors                    │
+│ • Establish 23-token SiloColors & LocalSiloColors                    │
 │ • Fix CollectionsPreferences view mode desynchronization                       │
 └───────────────────────┬────────────────────────────────────────────────────────┘
                         │
@@ -597,7 +597,7 @@ interface NotificationDao {
                         │
 ┌───────────────────────▼────────────────────────────────────────────────────────┐
 │ PHASE 3: Core UI Component Architecture                                       │
-│ • Implement GlassCard, MediaNestBottomNav (72dp + indicator), MediaNestTopAppBar│
+│ • Implement GlassCard, SiloBottomNav (72dp + indicator), SiloTopAppBar│
 │ • Implement MiniPlayer (with Next button), MnNoteBox, PillTabRow, SortPill     │
 │ • Implement UnifiedVideoCard, UnifiedVideoRow, and VideoActionBottomSheet     │
 └───────────────────────┬────────────────────────────────────────────────────────┘

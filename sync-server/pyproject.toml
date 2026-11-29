@@ -1,5 +1,5 @@
 [project]
-name = "medianest-sync-server"
+name = "silo-sync-server"
 version = "1.0.0"
 requires-python = ">=3.12"
 dependencies = [

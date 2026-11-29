@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.medianest"
+    namespace = "com.example.silo"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.medianest"
+        applicationId = "com.example.silo"
         minSdk = 29
         targetSdk = 36
         versionCode = 10

@@ -6,7 +6,7 @@
 ---
 
 ```text
-You are the ORCHESTRATOR for implementing the MediaNest design-2 → Android parity plan.
+You are the ORCHESTRATOR for implementing the Silo design-2 → Android parity plan.
 
 # MISSION
 Achieve 100% visual, tactile, and functional parity between the HTML/CSS/JS prototype
@@ -17,7 +17,7 @@ git worktrees, spawn subagents, review their diffs, merge/commit, and run final 
 # MANDATORY READS (in this order, before spawning anything)
 1. `.agents/plan/DESIGN_2_ANDROID_PARITY_MASTER_PLAN.md` — the master spec (source of truth).
 2. `design-2/README.md` AND `design-2/HANDOVER.md` — feature matrix + handover rules.
-3. `MEDIANEST_BRAND_GUIDELINES.md` — brand palette/typography.
+3. `SILO_BRAND_GUIDELINES.md` — brand palette/typography.
 4. `design-2/css/tokens.css` + `design-2/css/components.css` — exact colors/radius/spacing.
 5. `design-2/js/screens-*.js` — read the specific screen JS before migrating that screen.
 
@@ -46,18 +46,18 @@ git worktrees, spawn subagents, review their diffs, merge/commit, and run final 
   17→18 bump + a real `Migration`, never a destructive fallback.
 
 # WORKFLOW
-- Create worktrees under `~/projects/media-nest-worktrees/` — WSL ext4, **not** `/mnt/d`
+- Create worktrees under `~/projects/silo-worktrees/` — WSL ext4, **not** `/mnt/d`
   (9p is ~126x slower for Gradle I/O) and not `/tmp` (gets wiped):
-  `git worktree add ~/projects/media-nest-worktrees/<name> HEAD -b <branch>` then
-  `cp local.properties ~/projects/media-nest-worktrees/<name>/`.
+  `git worktree add ~/projects/silo-worktrees/<name> HEAD -b <branch>` then
+  `cp local.properties ~/projects/silo-worktrees/<name>/`.
 - Namespace branches per phase/task: `p1a`, `p2b`, `p3c`, …
 - Every worker prompt MUST include: absolute worktree path, exact build command,
   "Do NOT run git add/commit/push", the mandatory reads, and
   "report files changed + diff summary + BUILD SUCCESSFUL".
 - Build commands (worktree-relative):
-  - Full build: `cd ~/projects/media-nest-worktrees/<name> && ./scripts/dev/build.sh`
-  - Compile-only gate: `cd ~/projects/media-nest-worktrees/<name> && /mnt/c/Windows/System32/cmd.exe /c "set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr&& gradlew.bat --no-daemon :app:compileDebugKotlin --console=plain"`
-  - On failure read `tail -n 120 ~/.cache/medianest/build.log` + .
+  - Full build: `cd ~/projects/silo-worktrees/<name> && ./scripts/dev/build.sh`
+  - Compile-only gate: `cd ~/projects/silo-worktrees/<name> && /mnt/c/Windows/System32/cmd.exe /c "set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr&& gradlew.bat --no-daemon :app:compileDebugKotlin --console=plain"`
+  - On failure read `tail -n 120 ~/.cache/silo/build.log` + .
 - **Build concurrency limit:** any wave where workers must BUILD is capped at ~5 concurrent
   (7.8 GB RAM). Pure edit-only waves (e.g. creating XML drawables) may fan out up to 10.
 - Monitor waves with a 5-min heartbeat (`subagent_wait({all:true, timeoutMs:300000})` then
@@ -70,13 +70,13 @@ git worktrees, spawn subagents, review their diffs, merge/commit, and run final 
 # PHASED EXECUTION (break each into the smallest safe tasks; keep signature/interface changes single-writer)
 - **PHASE 1 (Theme Engine, ~1 sequential worker):** force `DarkColorScheme` universally in
   `Theme.kt`; set `themes.xml` + `colors.xml` dark canvas; establish the full 23-token
-  `MediaNestColors` + `LocalMediaNestColors` + `MediaNestSemanticColors` in `Color.kt`; fix the
+  `SiloColors` + `LocalSiloColors` + `SiloSemanticColors` in `Color.kt`; fix the
   `CollectionsPreferences` vs `DevicePreferences` view-mode desync (plan §2.1).
 - **PHASE 2 (Vector Assets, edit-only fan-out up to 10):** create all 67 `ic_mn_*.xml` drawables
   from the exact list in plan §4, grouped into disjoint sets by screen (nav / player / collections /
   settings / misc). No Kotlin compile needed, but run a drawable resource lint/compile check.
 - **PHASE 3 (Core Components, fan-out ≤5):** implement `GlassCard` (translucent Glass/GlassBorder
-  tokens, 14dp), `MediaNestBottomNav` (72dp + active top indicator), `MediaNestTopAppBar`,
+  tokens, 14dp), `SiloBottomNav` (72dp + active top indicator), `SiloTopAppBar`,
   `MiniPlayer` (Play/Pause + NEXT, no close), `MnNoteBox`, `PillTabRow` + `SortPill` (single-category
   toggle semantics), `UnifiedVideoCard`/`UnifiedVideoRow` (3-dot `i-more` menu, title-tap 2-line
   clamp toggle, YouTube-red watched strip), `VideoActionBottomSheet`. Replace stock Material icons

@@ -1,4 +1,4 @@
-# MediaNest design-2 — Session Handover & Resume Context
+# Silo design-2 — Session Handover & Resume Context
 
 > Purpose: a complete, self-contained snapshot of this session so a fresh agent
 > (or human) can resume the work in a new tab without losing context or
@@ -9,8 +9,8 @@
 ## 1. What this session was about
 
 Build a **complete visual/interaction prototype** of a fully redesigned
-**MediaNest** Android app as plain HTML/CSS/JS (zero dependencies) inside
-`~/projects/media-nest/design-2/`. The prototype must follow the dark-red brand
+**Silo** Android app as plain HTML/CSS/JS (zero dependencies) inside
+`~/projects/silo/design-2/`. The prototype must follow the dark-red brand
 guidelines, preserve every existing feature, and demonstrate all interaction
 states (downloads, playback, autoplay, sorting, history reload, notifications).
 
@@ -158,7 +158,7 @@ Documented in detail in `README.md` under `## Feature Comparison & Android Migra
 - **Android App Native Strengths (Preserved in Migration):** ExoPlayer gesture controls & surface rendering, SAF custom folder authorization, WorkManager background jobs, native yt-dlp binary extraction pipeline, file relocation logic, native system notifications, DB backup/restore ZIP exports, VPS REST Sync.
 - **Prototype UI/UX Improvements (To Implement in Android):** Audio/Video icon badges (`MN.typeBadge`), 4-tab shell with consolidated 6-subtab Collections hub, single-category toggle sorting with directional arrows (`↓`/`↑`), universal 10-item lazy loading & end-of-list visual indicators, floating extract button, audio-only subscription toggle, default 360p download resolution, queue drag-to-reorder, statistics analytics dashboard, time-based watched threshold (remaining ≤ 1 min), and link history type icons with one-tap reload.
 
-Real entity files: `app/src/main/java/com/example/medianest/data/local/entity/*.kt`
+Real entity files: `app/src/main/java/com/example/silo/data/local/entity/*.kt`
 (`VideoEntity`, `DownloadEntity`, `FolderEntity`, `HistoryEntity`,
 `LinkHistoryEntity`, `PlaylistEntity`, `SubscriptionEntity`,
 `WatchSessionEntity`).
@@ -169,7 +169,7 @@ Real entity files: `app/src/main/java/com/example/medianest/data/local/entity/*.
 
 ```text
 # syntax-check every JS file
-cd ~/projects/media-nest
+cd ~/projects/silo
 for f in design-2/js/*.js; do node -c "$f" || echo "FAIL: $f"; done
 
 # serve the prototype
@@ -184,18 +184,18 @@ Copy everything below this line into the new session's first message:
 
 ---
 
-> Resume the **MediaNest design-2 prototype** work in `~/projects/media-nest/design-2/`.
+> Resume the **Silo design-2 prototype** work in `~/projects/silo/design-2/`.
 >
 > **Context:** This is a plain HTML/CSS/JS visual & interaction prototype (zero
-> dependencies) for a redesigned MediaNest Android app, following the dark-red
+> dependencies) for a redesigned Silo Android app, following the dark-red
 > brand guidelines. It is a reference for a future Android implementation — not
 > the app itself.
 >
 > **First, read these files in order:**
 >
-> 1. `~/projects/media-nest/design-2/HANDOVER.md`
-> 2. `~/projects/media-nest/design-2/README.md`
-> 3. [`~/projects/media-nest/MEDIANEST_BRAND_GUIDELINES.md`](../MEDIANEST_BRAND_GUIDELINES.md)
+> 1. `~/projects/silo/design-2/HANDOVER.md`
+> 2. `~/projects/silo/design-2/README.md`
+> 3. [`~/projects/silo/SILO_BRAND_GUIDELINES.md`](../SILO_BRAND_GUIDELINES.md)
 >
 > **Hard rules:**
 >
@@ -300,7 +300,7 @@ actual feature set. The HTML prototype *demonstrates* notification UI (bell icon
 
 ### Existing notifications (already implemented in the app)
 
-Found in `app/src/main/java/com/example/medianest/`:
+Found in `app/src/main/java/com/example/silo/`:
 
 | Channel / source | ID | Event |
 | --- | --- | --- |

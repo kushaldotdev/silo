@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Home screen
+   Silo — Home screen
    URL extraction, playlist/channel results, quick download, link history,
    bulk download flow, mark-watched, move-to-folder, favorites.
    ========================================================================== */
@@ -99,7 +99,7 @@
 			"" +
 			'<div class="mn-hero mn-home-hero">' +
 			'<p class="mn-hero__eyebrow">Offline-first</p>' +
-			'<h2 class="mn-hero__title">MediaNest</h2>' +
+			'<h2 class="mn-hero__title">Silo</h2>' +
 			'<p class="mn-hero__desc">Download, organize and play your YouTube library — even offline.</p>' +
 			'<div class="mn-home-url">' +
 			'<div class="mn-field mn-fill" style="position:relative">' +
@@ -994,7 +994,7 @@
 
 	/* --- registration --------------------------------------------------------- */
 	MN.router.register("home", {
-		title: "MediaNest",
+		title: "Silo",
 		back: false,
 		mount: (el) => {
 			rootEl = el;

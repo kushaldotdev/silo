@@ -1,11 +1,11 @@
-# MediaNest design-2 → Native Android Migration — Handover
+# Silo design-2 → Native Android Migration — Handover
 
 **Completed:** 2026-08-16
-**Base:** `8849747` (`feat(design-2): finalize MediaNest design-2 HTML/CSS/JS prototype & handover documentation`)
+**Base:** `8849747` (`feat(design-2): finalize Silo design-2 HTML/CSS/JS prototype & handover documentation`)
 **Final HEAD:** `e2689db` (local-only — **never pushed**)
 
 This documents the end-to-end migration of the `design-2` prototype into the
-native Android app at `app/` (package `com.example.medianest`), executed across
+native Android app at `app/` (package `com.example.silo`), executed across
 five phases with isolated-worktree subagent waves, per-phase review, and
 serial full builds.
 
@@ -15,7 +15,7 @@ serial full builds.
 8849747  (prototype base)
  78ed030 build(tooling): make build scripts worktree-relative
  4dd1960 feat(data): Room schema v17 (mediaType, linkType) + DataStore preferences
- b653f5b feat(ui): MediaNest design system, 4-tab shell, feature screens
+ b653f5b feat(ui): Silo design system, 4-tab shell, feature screens
  85473a7 feat(collections): Collections hub, continue-watching, inline playlist/channel
  5c467f9 docs(agents): reusable multi-agent orchestration playbook
  9224d2f feat(player-collections): Downloads queue + Video Detail + time-based watched + Statistics
@@ -35,7 +35,7 @@ serial full builds.
 | Compile-only gate (worktrees) | ✅ BUILD SUCCESSFUL |
 | `lens_diagnostics` | ✅ no blocking errors |
 
-APKs: `D:\dev\media-nest\dist\debug\app-debug.apk`, `dist\release\app-release.apk`.
+APKs: `D:\dev\silo\dist\debug\app-debug.apk`, `dist\release\app-release.apk`.
 Logs: `build-debug.log`, `build-release.log` (git-ignored).
 
 ## What shipped, by phase
@@ -51,8 +51,8 @@ Logs: `build-debug.log`, `build-release.log` (git-ignored).
 
 ### Phase 2 — Design system + shell + feature screens
 
-- `MediaNestColors` (16 brand hexes) + `MediaNestSemanticColors`; dark/light colorScheme with
-  no `dynamicColor`; `MediaNestTypography`; new `MediaNestShapes`.
+- `SiloColors` (16 brand hexes) + `SiloSemanticColors`; dark/light colorScheme with
+  no `dynamicColor`; `SiloTypography`; new `SiloShapes`.
 - 4-tab shell (Home/Downloads/Collections/Settings), `Icons.Default.Collections`.
 - `UnifiedVideoCard` media-type badge, audio-only + showShorts toggles, downloads sort,
   Statistics rebuild, player queue reorder + autoplay.
@@ -90,4 +90,4 @@ Logs: `build-debug.log`, `build-release.log` (git-ignored).
   no `NotificationEntity`/notifications table exists in the current schema; the 365-day prune
   was scoped to `link_history` as the closest concrete equivalent.
 - `worktreeBaseDir` in pi-subagents config is effectively unused for this workflow (manual
-  `~/projects/media-nest-worktrees/<name>` worktrees + explicit `cwd`).
+  `~/projects/silo-worktrees/<name>` worktrees + explicit `cwd`).

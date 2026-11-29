@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Video Detail screen
+   Silo — Video Detail screen
    Route: video-detail/:id
    Reached by clicking a video title/metadata from Home or Collections.
    Shows hero, metadata, actions, description, per-video stats, and streams.

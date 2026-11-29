@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Application core
+   Silo — Application core
    Shared runtime + contract for every screen module.
 
    >>> CONTRACT FOR SCREEN MODULES <<<
@@ -638,7 +638,7 @@
 			title: n.title,
 			desc: n.desc || "",
 			time: Date.now(),
-			channel: n.channel || "MediaNest",
+			channel: n.channel || "Silo",
 		});
 		store.set({ notifCount: DATA.notifications.length });
 		updateNotifBadge();
@@ -742,7 +742,7 @@
 			'<button id="appbar-back" class="mn-back mn-hidden" aria-label="Back">' +
 			icon("back") +
 			"</button>" +
-			'<div class="mn-fill"><h1 id="appbar-title" class="mn-appbar__title">MediaNest</h1></div>' +
+			'<div class="mn-fill"><h1 id="appbar-title" class="mn-appbar__title">Silo</h1></div>' +
 			'<div id="appbar-actions" class="mn-row mn-gap-2"></div>' +
 			'<button id="notif-btn" class="mn-icon-btn" aria-label="Notifications">' +
 			icon("bell") +

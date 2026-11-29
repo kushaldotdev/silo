@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/nest.sh — entry point for building, booting, and installing MediaNest.
+# scripts/nest.sh — entry point for building, booting, and installing Silo.
 #
 #   scripts/nest.sh up            build (if needed) + emulator (if needed) + install (if changed)
 #   scripts/nest.sh status        what is built / booted / installed
@@ -75,7 +75,7 @@ bootstrap() {
 
 case "$CMD" in
   up)
-    hdr "MediaNest up"
+    hdr "Silo up"
     t0=$(date +%s)
     bootstrap "$@"
     ok "ready in $(( $(date +%s) - t0 ))s — drive with: scripts/ad.sh launch"

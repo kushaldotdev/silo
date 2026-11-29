@@ -125,7 +125,7 @@ wheels = [
 ]
 
 [[package]]
-name = "medianest-sync-server"
+name = "silo-sync-server"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [

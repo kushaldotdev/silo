@@ -1,6 +1,6 @@
-# MediaNest — scripts
+# Silo — scripts
 
-Build, boot, and install MediaNest cleanly so it can be driven with **`agent-device`**.
+Build, boot, and install Silo cleanly so it can be driven with **`agent-device`**.
 Every command is idempotent: running it twice skips the work already done.
 
 ## Quick start
@@ -8,7 +8,7 @@ Every command is idempotent: running it twice skips the work already done.
 ```bash
 scripts/android-env-check.sh     # read-only: is this machine able to build+boot? changes nothing
 scripts/nest.sh up               # build (if changed) + boot emulator (if needed) + install (if changed)
-scripts/ad.sh launch             # open com.example.medianest.debug via agent-device
+scripts/ad.sh launch             # open com.example.silo.debug via agent-device
 ```
 
 ## Commands
@@ -56,7 +56,7 @@ Use `scripts/ad.sh` (which auto-bridges `ADB_SERVER_SOCKET` and selects the boot
 serial before calling `agent-device`):
 
 ```bash
-scripts/ad.sh launch                   # open com.example.medianest.debug --foreground
+scripts/ad.sh launch                   # open com.example.silo.debug --foreground
 scripts/ad.sh jump downloads           # deep-link straight to Downloads (or 'updates')
 scripts/ad.sh click @e24 --settle      # tap node and wait for UI settle
 scripts/ad.sh snapshot -i              # capture interactive UI tree with fresh @e* refs
@@ -75,7 +75,7 @@ Not a pass: `assembleDebug` succeeding, green unit tests, or `adb shell input ta
 ## Environment overrides
 
 ```bash
-NEST_AVD=nest_api36 NEST_RAM=4096 NEST_PKG=com.example.medianest.debug \
+NEST_AVD=nest_api36 NEST_RAM=4096 NEST_PKG=com.example.silo.debug \
 ANDROID_HOME=$HOME/Android/Sdk scripts/nest.sh up
 ```
 
@@ -106,8 +106,8 @@ This is also how a **physical phone** is driven from WSL — see `scripts/phone.
 
 ## Where this repo lives
 
-One working tree, in WSL ext4 — `~/projects/media-nest`. Open it from Windows at
-`\\wsl.localhost\Ubuntu-24.04\home\kushal\projects\media-nest` (VS Code Remote-WSL, Explorer).
+One working tree, in WSL ext4 — `~/projects/silo`. Open it from Windows at
+`\\wsl.localhost\Ubuntu-24.04\home\kushal\projects\silo` (VS Code Remote-WSL, Explorer).
 GitHub (`origin`) is the only remote and the only backup.
 
 Don't build from `/mnt/d`: same 224 files measure 126× slower to read and 73× slower to create

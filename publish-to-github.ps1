@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 # Overall stopwatch + publish log file
 $global:Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-$PublishLog = "D:\dev\media-nest\build-publish.log"
+$PublishLog = "D:\dev\silo\build-publish.log"
 
 function Format-Duration([TimeSpan]$t) {
     "{0:00}:{1:00}:{2:00}" -f $t.Hours, $t.Minutes, $t.Seconds

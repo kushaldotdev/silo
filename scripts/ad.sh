@@ -5,7 +5,7 @@
 # scripts/lib/common.sh and targets the booted Android serial so agent-device
 # never falls back to the Linux desktop target.
 #
-#   scripts/ad.sh launch                   open com.example.medianest.debug --foreground
+#   scripts/ad.sh launch                   open com.example.silo.debug --foreground
 #   scripts/ad.sh jump downloads|updates|settings|collections|home   deep-link straight to a tab
 #   scripts/ad.sh prep-emulator            disable window/transition/animator animations (faster --settle)
 #   scripts/ad.sh <agent-device args...>   forward any agent-device command (click, snapshot, ...)
@@ -31,11 +31,11 @@ case "$1" in
     ;;
   jump)
     case "${2:-}" in
-      downloads)   ACTION="com.example.medianest.ACTION_NAVIGATE_DOWNLOADS" ;;
-      updates)     ACTION="com.example.medianest.ACTION_NAVIGATE_UPDATES" ;;
-      settings)    ACTION="com.example.medianest.ACTION_NAVIGATE_SETTINGS" ;;
-      collections) ACTION="com.example.medianest.ACTION_NAVIGATE_COLLECTIONS" ;;
-      home)        ACTION="com.example.medianest.ACTION_NAVIGATE_HOME" ;;
+      downloads)   ACTION="com.example.silo.ACTION_NAVIGATE_DOWNLOADS" ;;
+      updates)     ACTION="com.example.silo.ACTION_NAVIGATE_UPDATES" ;;
+      settings)    ACTION="com.example.silo.ACTION_NAVIGATE_SETTINGS" ;;
+      collections) ACTION="com.example.silo.ACTION_NAVIGATE_COLLECTIONS" ;;
+      home)        ACTION="com.example.silo.ACTION_NAVIGATE_HOME" ;;
       *) die "usage: scripts/ad.sh jump {downloads|updates|settings|collections|home}" ;;
     esac
     exec adb -s "$SERIAL" shell am start --activity-single-top --activity-clear-top -n "$NEST_PKG/$NEST_ACT" -a "$ACTION"

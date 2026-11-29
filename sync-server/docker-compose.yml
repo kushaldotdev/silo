@@ -2,7 +2,7 @@
 services:
   sync-server:
     build: .
-    container_name: medianest-sync
+    container_name: silo-sync
     restart: unless-stopped
     ports:
       - "8000:8000"

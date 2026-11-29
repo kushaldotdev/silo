@@ -23,5 +23,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Media Nest"
+rootProject.name = "Silo"
 include(":app")

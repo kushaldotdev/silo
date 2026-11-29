@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Statistics screen
+   Silo — Statistics screen
    Registers route 'statistics' (linked from Settings).
    Thorough, feature-rich usage analytics for the library.
    ========================================================================== */

@@ -1,9 +1,9 @@
-# MediaNest — design-2 Prototype
+# Silo — design-2 Prototype
 
 ## Why this folder exists (read this first)
 
 This folder is a **visual and interaction prototype** for the redesigned
-MediaNest Android app. It is *not* the app itself and contains *no* Android
+Silo Android app. It is *not* the app itself and contains *no* Android
 code. It exists for two reasons:
 
 1. **To lock in the look & feel** — the dark-red brand palette, type scale,
@@ -94,10 +94,10 @@ statistics, existing downloads, and the available stream ladder.
 ## Brand compliance
 
 The visual identity is a strict translation of
-[`MEDIANEST_BRAND_GUIDELINES.md`](../MEDIANEST_BRAND_GUIDELINES.md):
+[`SILO_BRAND_GUIDELINES.md`](../SILO_BRAND_GUIDELINES.md):
 
 - **Palette** — every color is a CSS custom property in `css/tokens.css`
-  (`--mn-*`), mapped 1:1 from the brand `MediaNestColors` tokens. No raw hex
+  (`--mn-*`), mapped 1:1 from the brand `SiloColors` tokens. No raw hex
   values appear in component rules.
 - **Typography** — Inter (falling back to Roboto/system-ui), using the brand
   scale (display 28px → section 17px → card 14px → metadata 11.5px).
@@ -220,7 +220,7 @@ Routes registered across modules:
 
 This section lists what must change in the real Android Room layer so the
 features shown in this prototype can be implemented. Read
-`app/src/main/java/com/example/medianest/data/local/entity/*.kt` alongside this.
+`app/src/main/java/com/example/silo/data/local/entity/*.kt` alongside this.
 
 ### 1. Media type (audio vs video) on every media item
 
@@ -332,17 +332,17 @@ This section provides an exhaustive index comparing capabilities between the rea
 
 ### 2. Room DB Schema Additions Inventory
 
-To support prototype features in the real Android app, update the Room database schema (`com.example.medianest.data.local`):
+To support prototype features in the real Android app, update the Room database schema (`com.example.silo.data.local`):
 
-1. **`VideoEntity` (`app/src/main/java/com/example/medianest/data/local/entity/VideoEntity.kt`)**
+1. **`VideoEntity` (`app/src/main/java/com/example/silo/data/local/entity/VideoEntity.kt`)**
    - Add column: `val mediaType: String = "VIDEO"` (`"VIDEO"` | `"AUDIO"`).
    - Migration logic: Populate existing rows with `"AUDIO"` if `resolution == "Audio"` or `format` contains `"audio"`, else `"VIDEO"`.
 
-2. **`LinkHistoryEntity` (`app/src/main/java/com/example/medianest/data/local/entity/LinkHistoryEntity.kt`)**
+2. **`LinkHistoryEntity` (`app/src/main/java/com/example/silo/data/local/entity/LinkHistoryEntity.kt`)**
    - Add column: `val linkType: String = "VIDEO"` (`"VIDEO"` | `"PLAYLIST"` | `"CHANNEL"` | `"UNKNOWN"`).
    - Migration logic: Set default `"VIDEO"`; populate going forward during extraction based on extracted URL target.
 
-3. **`SubscriptionEntity` (`app/src/main/java/com/example/medianest/data/local/entity/SubscriptionEntity.kt`)**
+3. **`SubscriptionEntity` (`app/src/main/java/com/example/silo/data/local/entity/SubscriptionEntity.kt`)**
    - Ensure `val audioOnly: Boolean = false` is mapped to UI state and editable via `SubscriptionDao`.
 
 4. **Notification DB Pruning (`NotificationEntity` / System Log)**
@@ -353,7 +353,7 @@ To support prototype features in the real Android app, update the Room database 
 
 ### 3. DataStore Preferences Inventory
 
-All UI state and download defaults should be stored in Jetpack DataStore (`com.example.medianest.data.preferences`):
+All UI state and download defaults should be stored in Jetpack DataStore (`com.example.silo.data.preferences`):
 
 1. **`DownloadPreferences`**
    - `defaultResolution`: `PreferenceKey<String>` — Default `"360p"` (Options: `"1080p"`, `"720p"`, `"480p"`, `"360p"`, `"Audio"`).

@@ -9,4 +9,4 @@ approval_mode = "approve"
 
 [mcp_servers.agentmemory]
 command = "C:\\Users\\Kushal\\AppData\\Roaming\\npm\\agentmemory.cmd"
-args = ["mcp", "--path", "D:\\dev\\media-nest\\.agentmemory"]
+args = ["mcp", "--path", "D:\\dev\\silo\\.agentmemory"]

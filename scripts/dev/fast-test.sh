@@ -3,7 +3,7 @@
 #
 #   scripts/dev/fast-test.sh FolderNameConflictTest
 #   scripts/dev/fast-test.sh FolderNameConflictTest DownloadsSortingTest
-#   scripts/dev/fast-test.sh 'com.example.medianest.data.**'
+#   scripts/dev/fast-test.sh 'com.example.silo.data.**'
 #
 # Runs ONLY the matching classes, incrementally: no --rerun-tasks (Gradle's up-to-date
 # check is the point), no daemon kill (a cold daemon costs ~21s), no --force.

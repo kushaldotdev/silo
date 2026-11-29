@@ -1,5 +1,5 @@
 /* ============================================================================
-   MediaNest — Collections screen (Library)
+   Silo — Collections screen (Library)
    Registers route 'collections'.
 
    Tabs: history, watched, folders, favorites, playlists, channels.

@@ -11,7 +11,7 @@ async def lifespan(app: FastAPI):
     init_db()
     yield
 
-app = FastAPI(title="MediaNest Sync Server", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Silo Sync Server", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

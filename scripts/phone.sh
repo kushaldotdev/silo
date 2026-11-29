@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/phone.sh — install and test MediaNest on a PHYSICAL phone from WSL.
+# scripts/phone.sh — install and test Silo on a PHYSICAL phone from WSL.
 # No Android Studio, no adb on Windows required (though a Windows adb server is
 # the easiest USB route — see below).
 #
@@ -44,7 +44,7 @@ case "${1:-list}" in
       row_abi="$(sh_ getprop ro.product.cpu.abi)"
       say "  abi:  $row_abi"
       say "  sdk:  $(sh_ getprop ro.build.version.sdk)   model: $(sh_ getprop ro.product.model)"
-      say "  app:  $(sh_ pm list packages | grep -c medianest) medianest package(s) installed"
+      say "  app:  $(sh_ pm list packages | grep -c silo) silo package(s) installed"
     else
       warn "no device ready"
     fi
