@@ -5,8 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,11 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -95,9 +93,11 @@ fun SubscriptionsScreen(
     fullTitles: Boolean? = null,
     showFullTitlesToggle: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
+    @Suppress("UNUSED_PARAMETER")
     gridState: LazyGridState = rememberLazyGridState(),
     headerContent: @Composable () -> Unit = {}
 ) {
+    val gridListState = rememberLazyListState()
     val subscriptions by viewModel.subscriptions.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -245,44 +245,57 @@ fun SubscriptionsScreen(
                 }
             }
         } else if (viewMode == ViewMode.GRID) {
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Fixed(2),
+            val chunkedSubs = remember(sortedFiltered) { sortedFiltered.chunked(2) }
+            LazyColumn(
+                state = gridListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
-                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    headerContent()
+                item { headerContent() }
+                item { controlsRow() }
+                items(
+                    items = chunkedSubs,
+                    key = { row -> row.joinToString(separator = "|") { it.id.toString() } }
+                ) { row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                    ) {
+                        row.forEach { sub ->
+                            SubscriptionCard(
+                                subscription = sub,
+                                onAutoDownloadChange = { autoDownload, audioOnly ->
+                                    viewModel.updateAutoDownload(sub.id, autoDownload, audioOnly)
+                                    coroutineScope.launch {
+                                        val msg = when {
+                                            autoDownload != sub.autoDownload && autoDownload -> "Auto-download enabled for ${sub.name}"
+                                            autoDownload != sub.autoDownload && !autoDownload -> "Auto-download disabled for ${sub.name}"
+                                            audioOnly != sub.audioOnly && audioOnly -> "Audio-only auto-download enabled for ${sub.name}"
+                                            else -> "Audio-only auto-download disabled for ${sub.name}"
+                                        }
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                },
+                                onUnsubscribe = { pendingUnsubscribe = sub },
+                                onCopyLink = { copySubscriptionLink(sub) },
+                                onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
+                                isGrid = true,
+                                fullTitles = effectiveFullTitles,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        if (row.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    controlsRow()
-                }
-                items(sortedFiltered, key = { it.id }) { sub ->
-                    SubscriptionCard(
-                        subscription = sub,
-                        onAutoDownloadChange = { autoDownload, audioOnly ->
-                            viewModel.updateAutoDownload(sub.id, autoDownload, audioOnly)
-                            coroutineScope.launch {
-                                val msg = when {
-                                    autoDownload != sub.autoDownload && autoDownload -> "Auto-download enabled for ${sub.name}"
-                                    autoDownload != sub.autoDownload && !autoDownload -> "Auto-download disabled for ${sub.name}"
-                                    audioOnly != sub.audioOnly && audioOnly -> "Audio-only auto-download enabled for ${sub.name}"
-                                    else -> "Audio-only auto-download disabled for ${sub.name}"
-                                }
-                                snackbarHostState.showSnackbar(msg)
-                            }
-                        },
-                        onUnsubscribe = { pendingUnsubscribe = sub },
-                        onCopyLink = { copySubscriptionLink(sub) },
-                        onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
-                        isGrid = true,
-                        fullTitles = effectiveFullTitles
-                    )
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item {
                     EndOfListIndicator()
                 }
             }
@@ -385,7 +398,8 @@ private fun SubscriptionCard(
     onCopyLink: () -> Unit = {},
     onClick: () -> Unit,
     isGrid: Boolean = false,
-    fullTitles: Boolean = LocalFullTitles.current
+    fullTitles: Boolean = LocalFullTitles.current,
+    modifier: Modifier = Modifier
 ) {
     var isTitleExpanded by remember(fullTitles) { mutableStateOf(fullTitles) }
     val avatarModel = if (subscription.sourceType == "playlist") {
@@ -426,101 +440,110 @@ private fun SubscriptionCard(
 
     GlassCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
-            if (isGrid) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    ChannelOrPlaylistAvatar(
-                        model = avatarModel,
-                        name = subscription.name,
-                        isPlaylist = subscription.sourceType == "playlist",
-                        size = 52.dp
-                    )
-                    actionButtons()
-                }
-                Spacer(Modifier.height(MediaNestSpacing.sm))
-                Text(
-                    text = subscription.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    minLines = 2,
-                    maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isTitleExpanded = !isTitleExpanded }
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ChannelOrPlaylistAvatar(
-                        model = avatarModel,
-                        name = subscription.name,
-                        isPlaylist = subscription.sourceType == "playlist",
-                        size = 52.dp
-                    )
-                    Spacer(Modifier.width(MediaNestSpacing.GroupGap))
+        Column(
+            modifier = Modifier
+                .then(if (isGrid) Modifier.fillMaxHeight() else Modifier)
+                .padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = if (isGrid) Arrangement.SpaceBetween else Arrangement.Top
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (isGrid) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        ChannelOrPlaylistAvatar(
+                            model = avatarModel,
+                            name = subscription.name,
+                            isPlaylist = subscription.sourceType == "playlist",
+                            size = 52.dp
+                        )
+                        actionButtons()
+                    }
+                    Spacer(Modifier.height(MediaNestSpacing.sm))
                     Text(
                         text = subscription.name,
                         style = MaterialTheme.typography.titleMedium,
+                        minLines = 2,
                         maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .clickable { isTitleExpanded = !isTitleExpanded }
                     )
-                    Spacer(Modifier.width(MediaNestSpacing.xs))
-                    actionButtons()
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ChannelOrPlaylistAvatar(
+                            model = avatarModel,
+                            name = subscription.name,
+                            isPlaylist = subscription.sourceType == "playlist",
+                            size = 52.dp
+                        )
+                        Spacer(Modifier.width(MediaNestSpacing.GroupGap))
+                        Text(
+                            text = subscription.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { isTitleExpanded = !isTitleExpanded }
+                        )
+                        Spacer(Modifier.width(MediaNestSpacing.xs))
+                        actionButtons()
+                    }
                 }
             }
-            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
-            HorizontalDivider(
-                modifier = Modifier.fillMaxWidth(),
-                thickness = MediaNestSizes.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
-            Spacer(Modifier.height(MediaNestSpacing.xs))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
-            ) {
-                Row(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(MediaNestSpacing.ItemGap))
+                HorizontalDivider(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Auto-download",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    MediaNestSwitch(
-                        checked = subscription.autoDownload,
-                        onCheckedChange = { onAutoDownloadChange(it, subscription.audioOnly) },
-                        label = "Auto-download"
-                    )
-                }
-                Row(
+                    thickness = MediaNestSizes.Hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                )
+                Spacer(Modifier.height(MediaNestSpacing.xs))
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                 ) {
-                    Text(
-                        "Audio only",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    MediaNestSwitch(
-                        checked = subscription.audioOnly,
-                        onCheckedChange = { onAutoDownloadChange(subscription.autoDownload, it) },
-                        label = "Audio only"
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Auto-download",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        MediaNestSwitch(
+                            checked = subscription.autoDownload,
+                            onCheckedChange = { onAutoDownloadChange(it, subscription.audioOnly) },
+                            label = "Auto-download"
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Audio only",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        MediaNestSwitch(
+                            checked = subscription.audioOnly,
+                            onCheckedChange = { onAutoDownloadChange(subscription.autoDownload, it) },
+                            label = "Audio only"
+                        )
+                    }
                 }
             }
         }

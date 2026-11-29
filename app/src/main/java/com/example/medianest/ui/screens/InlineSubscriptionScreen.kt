@@ -5,10 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,11 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -190,12 +189,12 @@ fun InlineSubscriptionScreen(
         viewModel.onUrlSubmitted(url)
     }
 
-    val gridState = rememberLazyGridState()
+    val gridListState = rememberLazyListState()
     val listState = rememberLazyListState()
     val shouldLoadMoreGrid by remember {
         derivedStateOf {
-            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val totalItems = gridState.layoutInfo.totalItemsCount
+            val lastVisible = gridListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val totalItems = gridListState.layoutInfo.totalItemsCount
             totalItems > 0 && lastVisible >= totalItems - 3
         }
     }
@@ -310,7 +309,7 @@ fun InlineSubscriptionScreen(
                     ExtractedVideoListContent(
                         videos = sortedVideos,
                         viewMode = viewMode,
-                        gridState = gridState,
+                        gridListState = gridListState,
                         listState = listState,
                         fullTitles = fullTitles,
                         headerContent = {
@@ -487,7 +486,7 @@ fun InlineSubscriptionScreen(
                     ExtractedVideoListContent(
                         videos = sortedVideos,
                         viewMode = viewMode,
-                        gridState = gridState,
+                        gridListState = gridListState,
                         listState = listState,
                         fullTitles = fullTitles,
                         headerContent = {
@@ -648,7 +647,7 @@ fun InlineSubscriptionScreen(
                     ExtractedVideoListContent(
                         videos = singleList,
                         viewMode = viewMode,
-                        gridState = gridState,
+                        gridListState = gridListState,
                         listState = listState,
                         fullTitles = fullTitles,
                         headerContent = {},
@@ -810,8 +809,8 @@ fun InlineSubscriptionScreen(
 private fun ExtractedVideoListContent(
     videos: List<ExtractedVideoInfo>,
     viewMode: ViewMode,
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    gridListState: LazyListState,
+    listState: LazyListState,
     headerContent: @Composable () -> Unit,
     sortContent: (@Composable () -> Unit)? = null,
     playbackHistory: List<com.example.medianest.data.local.entity.HistoryEntity>,
@@ -838,125 +837,145 @@ private fun ExtractedVideoListContent(
     fullTitles: Boolean = LocalFullTitles.current
 ) {
     if (viewMode == ViewMode.GRID) {
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Adaptive(160.dp),
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
-            contentPadding = PaddingValues(top = MediaNestSpacing.lg, bottom = MediaNestSpacing.ListBottomClearance),
-            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                headerContent()
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = MediaNestSpacing.GroupGap, bottom = MediaNestSpacing.ItemGap),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Videos",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MediaNestColors.TextPrimary
-                    )
-                    sortContent?.invoke()
+            val columns = (maxWidth / 160.dp).toInt().coerceAtLeast(1)
+            val chunkedVideos = remember(videos, columns) { videos.chunked(columns) }
+            LazyColumn(
+                state = gridListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = MediaNestSpacing.lg, bottom = MediaNestSpacing.ListBottomClearance),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+            ) {
+                item {
+                    headerContent()
                 }
-            }
-            if (videos.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
+                item {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = MediaNestSpacing.xxxl),
-                        contentAlignment = Alignment.Center
+                            .padding(top = MediaNestSpacing.GroupGap, bottom = MediaNestSpacing.ItemGap),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "No videos found",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Videos",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MediaNestColors.TextPrimary
                         )
+                        sortContent?.invoke()
                     }
                 }
-            } else {
-                itemsIndexed(
-                    items = videos,
-                    key = { _, video -> video.videoId }
-                ) { index, video ->
-                    val history = playbackHistory.find { it.videoId == video.videoId }
-                    val positionMillis = history?.positionMillis ?: 0L
-                    val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
-                        ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
-                    } else 0f
-
-                    val isFavorite = favoriteVideoIds.contains(video.videoId)
-                    val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
-
-                    UnifiedVideoCard(
-                        title = video.title,
-                        serialNumber = index + 1,
-                        channelName = video.channelName,
-                        thumbnailUrl = video.thumbnailUrl,
-                        durationSeconds = video.durationSeconds,
-                        uploadDate = video.uploadDate,
-                        isFavorite = isFavorite,
-                        isDownloaded = isDownloaded,
-                        playbackProgressFraction = progressFraction,
-                        watchCount = watchCounts[video.videoId] ?: 0,
-                        folders = videoFolderMap[video.videoId] ?: emptyList(),
-                        mediaType = "VIDEO",
-                        config = VideoCardConfig(
-                            showFavoriteButton = true,
-                            showPlayButton = true,
-                            showMoveToFolderButton = true,
-                            showDownloadButton = true,
-                            showFolderBadges = true,
-                            showPlaybackProgress = true,
-                            showDownloadedBadge = true,
-                            showMarkWatchedButton = true,
-                            showMediaTypeBadge = true,
-                            fullTitles = fullTitles
-                        ),
-                        onClick = { onVideoClick(video) },
-                        onPlayClick = onPlayClick?.let { cb -> { cb(video) } },
-                        onFavoriteToggle = { onFavoriteToggle(video, !isFavorite) },
-                        onMoveToFolder = { onMoveToFolder(video) },
-                        onDownloadClick = { onDownloadClick(video.videoId) },
-                        onMarkWatched = { onMarkWatched(video) },
-                        onCopyLink = { onCopyLink(video) },
-                        downloadMenuContent = {
-                            QuickDownloadMenu(
-                                isExpanded = expandedDownloadVideoId == video.videoId,
-                                onDismiss = onDismissDownloadMenu,
-                                isFetching = fetchingStreamsFor == video.videoId,
-                                fetchedStreams = fetchedStreams,
-                                allDownloads = allDownloads,
-                                videoId = video.videoId,
-                                onEnqueueDownload = onEnqueueDownload,
-                                onDeleteDownload = onDeleteDownload,
-                                onExtractAudio = onExtractAudio
+                if (videos.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = MediaNestSpacing.xxxl),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No videos found",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    )
-                }
-            }
-            if (isFetchingNextPage) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = MediaNestSpacing.lg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
+                    }
+                } else {
+                    itemsIndexed(
+                        items = chunkedVideos,
+                        key = { _, row -> row.joinToString(separator = "|") { it.videoId } }
+                    ) { rowIndex, row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                        ) {
+                            row.forEachIndexed { colIndex, video ->
+                                val index = rowIndex * columns + colIndex
+                                val history = playbackHistory.find { it.videoId == video.videoId }
+                                val positionMillis = history?.positionMillis ?: 0L
+                                val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
+                                    ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
+                                } else 0f
+
+                                val isFavorite = favoriteVideoIds.contains(video.videoId)
+                                val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
+
+                                UnifiedVideoCard(
+                                    title = video.title,
+                                    serialNumber = index + 1,
+                                    channelName = video.channelName,
+                                    thumbnailUrl = video.thumbnailUrl,
+                                    durationSeconds = video.durationSeconds,
+                                    uploadDate = video.uploadDate,
+                                    isFavorite = isFavorite,
+                                    isDownloaded = isDownloaded,
+                                    playbackProgressFraction = progressFraction,
+                                    watchCount = watchCounts[video.videoId] ?: 0,
+                                    folders = videoFolderMap[video.videoId] ?: emptyList(),
+                                    mediaType = "VIDEO",
+                                    config = VideoCardConfig(
+                                        showFavoriteButton = true,
+                                        showPlayButton = true,
+                                        showMoveToFolderButton = true,
+                                        showDownloadButton = true,
+                                        showFolderBadges = true,
+                                        showPlaybackProgress = true,
+                                        showDownloadedBadge = true,
+                                        showMarkWatchedButton = true,
+                                        showMediaTypeBadge = true,
+                                        fullTitles = fullTitles
+                                    ),
+                                    onClick = { onVideoClick(video) },
+                                    onPlayClick = onPlayClick?.let { cb -> { cb(video) } },
+                                    onFavoriteToggle = { onFavoriteToggle(video, !isFavorite) },
+                                    onMoveToFolder = { onMoveToFolder(video) },
+                                    onDownloadClick = { onDownloadClick(video.videoId) },
+                                    onMarkWatched = { onMarkWatched(video) },
+                                    onCopyLink = { onCopyLink(video) },
+                                    downloadMenuContent = {
+                                        QuickDownloadMenu(
+                                            isExpanded = expandedDownloadVideoId == video.videoId,
+                                            onDismiss = onDismissDownloadMenu,
+                                            isFetching = fetchingStreamsFor == video.videoId,
+                                            fetchedStreams = fetchedStreams,
+                                            allDownloads = allDownloads,
+                                            videoId = video.videoId,
+                                            onEnqueueDownload = onEnqueueDownload,
+                                            onDeleteDownload = onDeleteDownload,
+                                            onExtractAudio = onExtractAudio
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            repeat(columns - row.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
-            } else if (!hasMore && videos.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EndOfListIndicator()
+                if (isFetchingNextPage) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = MediaNestSpacing.lg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (!hasMore && videos.isNotEmpty()) {
+                    item {
+                        EndOfListIndicator()
+                    }
                 }
             }
         }
