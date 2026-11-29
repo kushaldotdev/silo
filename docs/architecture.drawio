@@ -7,7 +7,7 @@
         <mxCell id="p1-user" value="User" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
           <mxGeometry x="375" y="40" width="30" height="60" as="geometry"/>
         </mxCell>
-        <mxCell id="p1-app" value="&lt;b&gt;MediaNest Android App&lt;/b&gt;&lt;br&gt;Main Application" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="p1-app" value="&lt;b&gt;Silo Android App&lt;/b&gt;&lt;br&gt;Main Application" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="310" y="220" width="160" height="80" as="geometry"/>
         </mxCell>
         <mxCell id="p1-yt" value="&lt;b&gt;YouTube&lt;/b&gt;&lt;br&gt;Content &amp; Metadata" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
@@ -399,7 +399,7 @@
         <mxCell id="p6-os" value="Android OS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="p6-phone">
           <mxGeometry x="20" y="40" width="260" height="340" as="geometry"/>
         </mxCell>
-        <mxCell id="p6-app" value="MediaNest App" style="swimlane;startSize=24;fillColor=#dae8fc;html=1;" vertex="1" parent="p6-os">
+        <mxCell id="p6-app" value="Silo App" style="swimlane;startSize=24;fillColor=#dae8fc;html=1;" vertex="1" parent="p6-os">
           <mxGeometry x="20" y="40" width="220" height="150" as="geometry"/>
         </mxCell>
         <mxCell id="p6-app-internals" value="UI / Services / DB" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="p6-app">

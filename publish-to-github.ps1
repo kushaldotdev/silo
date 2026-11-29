@@ -123,7 +123,7 @@ try {
     # Keep a copy in dist\publish for local reference (use absolute path for Start-Job)
     $publishDir = ".\dist\publish"
     $null = New-Item -ItemType Directory -Force -Path $publishDir -ErrorAction Stop
-    $apkDest = Join-Path (Resolve-Path $publishDir).Path "medianest-$versionTag.apk"
+    $apkDest = Join-Path (Resolve-Path $publishDir).Path "silo-$versionTag.apk"
     Copy-Item $apkSource -Destination $apkDest
     Write-Host "Kept local copy at $apkDest"
 

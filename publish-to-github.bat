@@ -5,7 +5,7 @@ if /i "%~1"=="-nopause" (set NOPAUSE=1 && shift)
 if /i "%~1"=="-nopause" (set NOPAUSE=1 && shift)
 
 echo ============================================
-echo  Publishing Media Nest to GitHub
+echo  Publishing Silo to GitHub
 echo  Version argument: "%~1"
 echo ============================================
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0publish-to-github.ps1" "%~1"
