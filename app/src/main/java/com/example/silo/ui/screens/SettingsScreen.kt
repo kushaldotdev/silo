@@ -1828,9 +1828,17 @@ fun SettingsScreen(
                                                 color = SiloColors.TextSecondary
                                             )
                                             listOf(
-                                                MissingDownloadAction.REDOWNLOAD to "Re-download from internet",
-                                                MissingDownloadAction.MARK_ONLINE_ONLY to "Mark as online-only (don't download)"
-                                            ).forEach { (action, label) ->
+                                                Triple(
+                                                    MissingDownloadAction.REDOWNLOAD,
+                                                    "Re-download from internet",
+                                                    "Queues missing videos to download in the background so you can play them offline again."
+                                                ),
+                                                Triple(
+                                                    MissingDownloadAction.MARK_ONLINE_ONLY,
+                                                    "Mark as online-only (don't download)",
+                                                    "Keeps your videos & download list intact (marked Canceled so you can re-download later) and clears this warning."
+                                                )
+                                            ).forEach { (action, label, subtitle) ->
                                                 val selected = selection.missingDownloadAction == action
                                                 Row(
                                                     modifier = Modifier
@@ -1840,8 +1848,8 @@ fun SettingsScreen(
                                                                 selection.copy(missingDownloadAction = action)
                                                             )
                                                         }
-                                                        .padding(vertical = 2.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                        .padding(vertical = 4.dp),
+                                                    verticalAlignment = Alignment.Top
                                                 ) {
                                                     RadioButton(
                                                         selected = selected,
@@ -1857,19 +1865,19 @@ fun SettingsScreen(
                                                         modifier = Modifier.size(20.dp)
                                                     )
                                                     Spacer(Modifier.width(8.dp))
-                                                    Column {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                         Text(
                                                             label,
-                                                            style = MaterialTheme.typography.bodySmall,
+                                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                                            ),
                                                             color = if (selected) SiloColors.TextPrimary else SiloColors.TextSecondary
                                                         )
-                                                        if (action == MissingDownloadAction.MARK_ONLINE_ONLY && selected) {
-                                                            Text(
-                                                                "Keeps your videos & download list intact (marked Canceled so you can re-download anytime later) and clears the missing file warning.",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = SiloColors.TextSecondary
-                                                            )
-                                                        }
+                                                        Text(
+                                                            subtitle,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = SiloColors.TextSecondary
+                                                        )
                                                     }
                                                 }
                                             }
