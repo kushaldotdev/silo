@@ -106,9 +106,10 @@ object UiUtils {
         }
     }
 
-    fun parseUploadDate(rawDate: String?): Date? {
+    fun parseUploadDate(rawDate: String?, anchorMillis: Long? = null): Date? {
         if (rawDate.isNullOrBlank()) return null
         var trimmed = rawDate.trim()
+        val refMillis = anchorMillis ?: System.currentTimeMillis()
 
         // Strip common YouTube stream/premiere prefixes
         val prefixRegex = Regex("""^(?:streamed\s+live\s+on|streamed\s+on|streamed|premiered\s+on|premiered|published\s+on)\s+""", RegexOption.IGNORE_CASE)
@@ -125,10 +126,10 @@ object UiUtils {
 
         // 2. Relative time strings like "now", "just now", "yesterday", "9 months ago", "2w", etc.
         if (trimmed.equals("just now", ignoreCase = true) || trimmed.equals("now", ignoreCase = true)) {
-            return Date()
+            return Date(refMillis)
         }
         if (trimmed.equals("yesterday", ignoreCase = true)) {
-            return Date(System.currentTimeMillis() - 24 * 60 * 60 * 1000L)
+            return Date(refMillis - 24 * 60 * 60 * 1000L)
         }
         val agoRegex = Regex("""(\d+)\s*(year|yr|month|mo|week|wk|day|d|hour|hr|minute|min|second|sec)s?(?:\s*ago)?""", RegexOption.IGNORE_CASE)
         val agoMatch = agoRegex.find(trimmed)
@@ -146,7 +147,7 @@ object UiUtils {
                 else -> null
             }
             if (millis != null) {
-                return Date(System.currentTimeMillis() - millis)
+                return Date(refMillis - millis)
             }
         }
 
@@ -284,6 +285,22 @@ object UiUtils {
         val trimmed = rawDate.trim()
         val date = parseUploadDate(trimmed) ?: return trimmed
         return formatRelativeTime(date, abbreviated = true)
+    }
+
+    fun formatLastWatched(timestampMillis: Long?): String? {
+        if (timestampMillis == null || timestampMillis <= 0L) return null
+        return "Watched ${formatRelativeTime(Date(timestampMillis), abbreviated = true)}"
+    }
+
+    fun formatCardDate(
+        uploadDate: String?,
+        lastWatchedAt: Long? = null,
+        preferLastWatched: Boolean = false
+    ): String? {
+        if (preferLastWatched) {
+            formatLastWatched(lastWatchedAt)?.let { return it }
+        }
+        return formatReleaseDate(uploadDate)
     }
 
     fun formatRelativeDateExact(rawDate: String?): String? {

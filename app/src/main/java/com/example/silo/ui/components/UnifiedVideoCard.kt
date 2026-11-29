@@ -153,6 +153,11 @@ private fun FolderBadges(folders: List<FolderEntity>) {
     }
 }
 
+enum class CardDateMode {
+    PUBLISHED,
+    LAST_WATCHED
+}
+
 /**
  * Universal video card (Grid layout representation) with glassmorphism.
  */
@@ -164,6 +169,8 @@ fun UnifiedVideoCard(
     thumbnailUrl: String?,
     durationSeconds: Long = 0,
     uploadDate: String? = null,
+    lastWatchedAt: Long? = null,
+    dateMode: CardDateMode = CardDateMode.PUBLISHED,
     isFavorite: Boolean = false,
     isDownloaded: Boolean = false,
     isSelected: Boolean = false,
@@ -372,7 +379,11 @@ fun UnifiedVideoCard(
                                 )
                             }
 
-                            val formattedDate = UiUtils.formatReleaseDate(uploadDate)
+                            val formattedDate = UiUtils.formatCardDate(
+                                uploadDate = uploadDate,
+                                lastWatchedAt = lastWatchedAt,
+                                preferLastWatched = dateMode == CardDateMode.LAST_WATCHED
+                            )
                             if (!formattedDate.isNullOrEmpty()) {
                                 if (channelName.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(SiloSpacing.xxs))
@@ -489,6 +500,8 @@ fun UnifiedVideoRow(
     thumbnailUrl: String?,
     durationSeconds: Long = 0,
     uploadDate: String? = null,
+    lastWatchedAt: Long? = null,
+    dateMode: CardDateMode = CardDateMode.PUBLISHED,
     isFavorite: Boolean = false,
     isDownloaded: Boolean = false,
     isSelected: Boolean = false,
@@ -689,7 +702,11 @@ fun UnifiedVideoRow(
                         Spacer(modifier = Modifier.height(SiloSpacing.xxs))
 
                         // Metadata
-                        val formattedDate = UiUtils.formatReleaseDate(uploadDate)
+                        val formattedDate = UiUtils.formatCardDate(
+                            uploadDate = uploadDate,
+                            lastWatchedAt = lastWatchedAt,
+                            preferLastWatched = dateMode == CardDateMode.LAST_WATCHED
+                        )
                         val metadataText = buildString {
                             if (channelName.isNotEmpty()) {
                                 append(channelName)

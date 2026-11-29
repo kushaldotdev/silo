@@ -90,20 +90,20 @@ data class SiloSortOption(
             description = "Active, queued, paused, completed"
         )
 
-        /** Curated options for general media collections. */
-        val CollectionsMediaOptions = listOf(DATE_ADDED, DATE_PUBLISHED, LAST_WATCHED, TITLE, DURATION, SIZE)
+        /** Singular unified options for all media collections, history, and subscriptions. */
+        val DefaultMediaOptions = listOf(DATE_PUBLISHED, LAST_WATCHED, DATE_ADDED, TITLE, DURATION, SIZE)
 
-        /** Curated options for subscription channels/playlists. */
-        val SubscriptionMediaOptions = listOf(DATE_PUBLISHED, DATE_ADDED, LAST_WATCHED, TITLE, DURATION)
+        /** Unified options for general media collections. */
+        val CollectionsMediaOptions = DefaultMediaOptions
 
-        /** Curated options for watch history. */
-        val HistoryMediaOptions = listOf(LAST_WATCHED, DATE_ADDED, DATE_PUBLISHED, TITLE, DURATION)
+        /** Unified options for subscription channels/playlists. */
+        val SubscriptionMediaOptions = DefaultMediaOptions
 
-        /** Default sort options for general media collections. */
-        val DefaultMediaOptions = CollectionsMediaOptions
+        /** Unified options for watch history. */
+        val HistoryMediaOptions = DefaultMediaOptions
 
         /** Default sort options for download queue screens. */
-        val DefaultDownloadOptions = listOf(DATE, PROGRESS, SIZE, STATUS)
+        val DefaultDownloadOptions = listOf(DATE_PUBLISHED, LAST_WATCHED, DATE_ADDED, PROGRESS, SIZE, STATUS)
     }
 }
 

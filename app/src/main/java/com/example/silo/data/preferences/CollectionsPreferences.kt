@@ -45,11 +45,11 @@ class CollectionsPreferences(private val context: Context) {
         const val LIST_QUEUE = "queue"
 
         const val DEFAULT_VIEW_MODE = "GRID"
-        const val DEFAULT_SORT_MODE_HISTORY = "DATE_DESC"
-        const val DEFAULT_SORT_MODE_WATCHED = "DATE_DESC"
+        const val DEFAULT_SORT_MODE_HISTORY = "LAST_WATCHED_DESC"
+        const val DEFAULT_SORT_MODE_WATCHED = "DATE_PUBLISHED_DESC"
         const val DEFAULT_SORT_MODE_FOLDERS = "NAME_ASC"
-        const val DEFAULT_SORT_MODE_FAVORITES = "DATE_DESC"
-        const val DEFAULT_SORT_MODE_PLAYLISTS = "DATE_DESC"
+        const val DEFAULT_SORT_MODE_FAVORITES = "DATE_PUBLISHED_DESC"
+        const val DEFAULT_SORT_MODE_PLAYLISTS = "DATE_ADDED_DESC"
         const val DEFAULT_SORT_MODE_CHANNELS = "NAME_ASC"
         const val DEFAULT_FULL_TITLES = false
     }
