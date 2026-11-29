@@ -321,7 +321,6 @@ fun UnifiedVideoCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
                     .padding(MediaNestSpacing.CardPaddingCompact)
                     .animateContentSize(
                         animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
@@ -387,7 +386,6 @@ fun UnifiedVideoCard(
 
                 // Action 3-dot button (if selection mode is disabled)
                 if (!config.showSelectionCheckbox && config.showMoreButton) {
-                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
