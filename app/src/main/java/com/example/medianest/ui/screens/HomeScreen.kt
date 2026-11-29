@@ -5,6 +5,8 @@ import android.content.Context
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -117,6 +120,12 @@ import com.example.medianest.ui.components.UnifiedVideoRow
 import com.example.medianest.ui.components.VideoCardConfig
 import com.example.medianest.ui.components.WatchCountDialog
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 import com.example.medianest.ui.viewmodel.HomeUiState
 import com.example.medianest.ui.viewmodel.HomeViewModel
@@ -249,7 +258,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentPadding = PaddingValues(bottom = 96.dp)
+            contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance)
         ) {
             // 1. Hero URL Extraction Panel (pinned at top so it never jumps on extraction)
             item {
@@ -262,7 +271,7 @@ fun HomeScreen(
                         viewModel.onUrlSubmitted(urlInput.trim())
                     },
                     isLoading = uiState is HomeUiState.Loading,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap),
                     fullTitles = fullTitlesHome,
                     onFullTitlesChange = { fullTitlesHome = it },
                     showClear = urlInput.isNotEmpty() || uiState !is HomeUiState.Idle,
@@ -275,7 +284,7 @@ fun HomeScreen(
 
             // 2. Format filter pills (also stationary across Idle / Loading / Error / Results)
             item {
-                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)) {
                     FormatFilterPills(
                         selectedFilter = selectedFormatFilter,
                         onFilterSelected = { selectedFormatFilter = it }
@@ -292,16 +301,16 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
+                                    .padding(vertical = MediaNestSpacing.xs)
                             ) {
                                 SectionHeader(
                                     title = "Continue watching",
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs)
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    contentPadding = PaddingValues(horizontal = MediaNestSpacing.ScreenHorizontal),
+                                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                                 ) {
                                     items(currentContinueWatching, key = { it.first.id }) { (vEntity, hEntity) ->
                                         val totalSec = vEntity.durationSeconds
@@ -326,40 +335,43 @@ fun HomeScreen(
 
                 is HomeUiState.Loading -> {
                     item {
-                        ExtractionLoadingView(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        ExtractionLoadingView(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap))
                     }
                 }
 
                 is HomeUiState.Error -> {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = MediaNestShapes.Hero,
                             color = MediaNestColors.Raised,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Destructive.copy(alpha = 0.5f)),
+                            border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Destructive.copy(alpha = 0.5f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(MediaNestSpacing.CardPadding),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_warning),
                                     contentDescription = "Error",
                                     tint = MediaNestColors.Destructive,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Nav)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Extraction Error",
-                                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                                        text = "Extraction error",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MediaNestColors.TextPrimary
+                                        )
                                     )
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.xs))
                                     Text(
                                         text = state.message,
-                                        style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary)
+                                        style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary)
                                     )
                                 }
                                 TextButton(onClick = { viewModel.resetState() }) {
@@ -381,13 +393,13 @@ fun HomeScreen(
                         val isFavorite = favoriteVideoIds.contains(state.video.videoId)
                         val isDownloaded = allDownloads.any { it.videoId == state.video.videoId && it.status == DownloadStatus.COMPLETED }
 
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)) {
                             SectionHeader(
                                 title = "Extracted Video",
                                 actionText = "Play Video",
                                 onActionClick = { onVideoSelected(state.video.videoId) }
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                             if (viewMode == ViewMode.GRID) {
                                 UnifiedVideoCard(
                                     title = state.video.title,
@@ -543,7 +555,7 @@ fun HomeScreen(
                             onCopyLink = {
                                 copyUrlWithFeedback(UiUtils.playlistUrl(state.playlist.playlistId))
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)
                         )
                     }
 
@@ -560,8 +572,8 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs),
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                             ) {
                                 chunk.forEachIndexed { i, video ->
                                     val index = chunkIdx * 2 + i
@@ -654,7 +666,7 @@ fun HomeScreen(
                             val isFavorite = favoriteVideoIds.contains(video.videoId)
                             val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
 
-                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs)) {
                                 UnifiedVideoRow(
                                     title = video.title,
                                     serialNumber = index + 1,
@@ -783,7 +795,7 @@ fun HomeScreen(
                                     UiUtils.channelUrl(state.channel.url.ifBlank { state.channel.channelId })
                                 )
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)
                         )
                     }
 
@@ -800,8 +812,8 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs),
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                             ) {
                                 chunk.forEachIndexed { i, video ->
                                     val index = chunkIdx * 2 + i
@@ -894,7 +906,7 @@ fun HomeScreen(
                             val isFavorite = favoriteVideoIds.contains(video.videoId)
                             val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
 
-                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs)) {
                                 UnifiedVideoRow(
                                     title = video.title,
                                     serialNumber = index + 1,
@@ -967,10 +979,10 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
+                                    .padding(vertical = MediaNestSpacing.GroupGap),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = MediaNestColors.Accent, modifier = Modifier.size(32.dp))
+                                CircularProgressIndicator(color = MediaNestColors.Accent, modifier = Modifier.size(MediaNestSizes.RowCompact))
                             }
                         }
                     } else if (!state.hasMore && filteredUploads.isNotEmpty()) {
@@ -985,7 +997,7 @@ fun HomeScreen(
             if (uiState is HomeUiState.Idle) {
                 if (currentHistory == null) {
                     item {
-                        LoadingState(modifier = Modifier.padding(horizontal = 16.dp))
+                        LoadingState(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal))
                     }
                 } else {
                     val filteredHistory = when (selectedFormatFilter) {
@@ -995,42 +1007,39 @@ fun HomeScreen(
                     }
 
                     item {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.GroupGap))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "History",
-                                style = TextStyle(
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MediaNestColors.TextPrimary,
-                                    letterSpacing = (-0.2).sp
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediaNestColors.TextPrimary
                                 )
                             )
                             if (filteredHistory.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MediaNestShapes.Control)
                                         .clickable { showClearHistoryDialog = true }
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_trash),
                                         contentDescription = null,
                                         tint = MediaNestColors.Destructive,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                     Text(
                                         text = "Clear all",
-                                        style = TextStyle(
-                                            fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.SemiBold,
                                             color = MediaNestColors.Destructive
                                         )
@@ -1038,46 +1047,48 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                     }
 
                     if (filteredHistory.isEmpty()) {
                         item {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MediaNestShapes.Hero,
                                 color = MediaNestColors.Card,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.ItemGap)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(24.dp),
+                                    modifier = Modifier.padding(MediaNestSpacing.SectionGap),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_history),
                                         contentDescription = null,
                                         tint = MediaNestColors.Accent.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(40.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.EmptyState)
                                     )
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.md))
                                     Text(
                                         text = "No link history",
-                                        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MediaNestColors.TextPrimary
+                                        )
                                     )
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(MediaNestSpacing.xs))
                                     Text(
-                                        text = "Links you extract will appear here for quick re-load.",
-                                        style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary),
-                                        lineHeight = 18.sp
+                                        text = "Links you extract will appear here for quick re-load",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary)
                                     )
                                 }
                             }
                         }
                     } else {
                         items(filteredHistory, key = { "history_${it.url}" }) { item ->
-                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs)) {
                                 LinkHistoryItemRow(
                                     item = item,
                                     fullTitles = fullTitlesHome,
@@ -1124,14 +1135,15 @@ fun HomeScreen(
                 activeVideoForSheet = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = MediaNestShapes.Sheet,
             containerColor = MediaNestColors.Raised,
             contentColor = MediaNestColors.TextPrimary,
             dragHandle = {
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 10.dp)
-                        .size(width = 40.dp, height = 4.dp)
-                        .background(MediaNestColors.Border, RoundedCornerShape(2.dp))
+                        .padding(vertical = MediaNestSpacing.md)
+                        .size(width = MediaNestSpacing.section, height = MediaNestSpacing.xs)
+                        .background(MediaNestColors.Border, CircleShape)
                 )
             }
         ) {
@@ -1186,14 +1198,15 @@ fun HomeScreen(
                 activeVideoForSheet = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = MediaNestShapes.Sheet,
             containerColor = MediaNestColors.Raised,
             contentColor = MediaNestColors.TextPrimary,
             dragHandle = {
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 10.dp)
-                        .size(width = 40.dp, height = 4.dp)
-                        .background(MediaNestColors.Border, RoundedCornerShape(2.dp))
+                        .padding(vertical = MediaNestSpacing.md)
+                        .size(width = MediaNestSpacing.section, height = MediaNestSpacing.xs)
+                        .background(MediaNestColors.Border, CircleShape)
                 )
             }
         ) {
@@ -1227,14 +1240,15 @@ fun HomeScreen(
                 activeVideoForSheet = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = MediaNestShapes.Sheet,
             containerColor = MediaNestColors.Raised,
             contentColor = MediaNestColors.TextPrimary,
             dragHandle = {
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 10.dp)
-                        .size(width = 40.dp, height = 4.dp)
-                        .background(MediaNestColors.Border, RoundedCornerShape(2.dp))
+                        .padding(vertical = MediaNestSpacing.md)
+                        .size(width = MediaNestSpacing.section, height = MediaNestSpacing.xs)
+                        .background(MediaNestColors.Border, CircleShape)
                 )
             }
         ) {
@@ -1260,13 +1274,16 @@ fun HomeScreen(
             title = {
                 Text(
                     text = "Delete history item",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    )
                 )
             },
             text = {
                 Text(
                     text = "Remove this link from your history?",
-                    style = TextStyle(fontSize = 14.sp, color = MediaNestColors.TextSecondary)
+                    style = MaterialTheme.typography.bodyMedium.copy(color = MediaNestColors.TextSecondary)
                 )
             },
             confirmButton = {
@@ -1277,7 +1294,7 @@ fun HomeScreen(
                         coroutineScope.launch { snackbarHostState.showSnackbar("History item removed") }
                     }
                 ) {
-                    Text("Delete", color = MediaNestColors.Destructive, fontWeight = FontWeight.Bold)
+                    Text("Delete", color = MediaNestColors.Destructive, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -1296,13 +1313,16 @@ fun HomeScreen(
             title = {
                 Text(
                     text = "Clear link history",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    )
                 )
             },
             text = {
                 Text(
                     text = "Remove all link history entries? This cannot be undone.",
-                    style = TextStyle(fontSize = 14.sp, color = MediaNestColors.TextSecondary)
+                    style = MaterialTheme.typography.bodyMedium.copy(color = MediaNestColors.TextSecondary)
                 )
             },
             confirmButton = {
@@ -1313,7 +1333,7 @@ fun HomeScreen(
                         coroutineScope.launch { snackbarHostState.showSnackbar("Link history cleared") }
                     }
                 ) {
-                    Text("Clear all", color = MediaNestColors.Destructive, fontWeight = FontWeight.Bold)
+                    Text("Clear all", color = MediaNestColors.Destructive, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -1350,21 +1370,27 @@ fun HomeScreen(
             title = {
                 Text(
                     text = "Download All by Resolution",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    )
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Select target resolution/format:", color = MediaNestColors.TextSecondary, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)) {
+                    Text(
+                        text = "Select target resolution/format:",
+                        style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary)
+                    )
+                    Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                     qualities.forEach { quality ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MediaNestShapes.Control)
                                 .clickable { selectedQuality = quality }
-                                .padding(vertical = 8.dp, horizontal = 8.dp)
+                                .padding(vertical = MediaNestSpacing.ItemGap, horizontal = MediaNestSpacing.ItemGap)
                         ) {
                             RadioButton(
                                 selected = (selectedQuality == quality),
@@ -1374,14 +1400,14 @@ fun HomeScreen(
                                     unselectedColor = MediaNestColors.TextSecondary
                                 )
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                             Icon(
                                 painter = painterResource(if (quality == "Audio") R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                                 contentDescription = null,
                                 tint = if (selectedQuality == quality) MediaNestColors.Accent else MediaNestColors.TextSecondary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Default)
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                             Text(
                                 text = when (quality) {
                                     "1080p" -> "1080p (Full HD)"
@@ -1391,11 +1417,10 @@ fun HomeScreen(
                                     "Audio" -> "Audio Only (Opus/M4A 128kbps)"
                                     else -> quality
                                 },
-                                style = TextStyle(
-                                    fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = if (selectedQuality == quality) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (selectedQuality == quality) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary
-                                )
+                                ).tabular()
                             )
                         }
                     }
@@ -1413,7 +1438,7 @@ fun HomeScreen(
                         viewModel.startBulkFetch(videos, selectedQuality)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MediaNestColors.Accent, contentColor = MediaNestColors.OnAccent),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = MediaNestShapes.Panel
                 ) {
                     Text("Done", fontWeight = FontWeight.SemiBold)
                 }
@@ -1445,30 +1470,26 @@ fun HomeTopBar(
         titleContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 Image(
                     painter = painterResource(R.mipmap.ic_launcher_foreground),
                     contentDescription = "MediaNest Icon",
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(MediaNestSpacing.section)
+                        .clip(MediaNestShapes.Control)
                 )
                 Column {
                     Text(
                         text = "MediaNest",
-                        style = TextStyle(
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MediaNestColors.TextPrimary,
-                            letterSpacing = (-0.3).sp
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaNestColors.TextPrimary
                         )
                     )
                     Text(
                         text = "Offline Media Hub",
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Normal,
+                        style = MaterialTheme.typography.labelSmall.copy(
                             color = MediaNestColors.TextSecondary
                         )
                     )
@@ -1499,20 +1520,20 @@ fun ContinueWatchingCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MediaNestShapes.Hero,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier
             .width(220.dp)
             .clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(MediaNestSpacing.sm)) {
             // 16:9 Thumbnail Preview with Type Badge, Centered Play Overlay & YouTube Red Progress Strip
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MediaNestShapes.Chip)
                     .background(MediaNestColors.PlayerSurface)
             ) {
                 SubcomposeAsyncImage(
@@ -1524,7 +1545,7 @@ fun ContinueWatchingCard(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(MediaNestSizes.RowCompact),
                                 color = MediaNestColors.Accent,
                                 strokeWidth = 3.dp
                             )
@@ -1556,32 +1577,32 @@ fun ContinueWatchingCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(MediaNestSpacing.xs)
+                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f), MediaNestShapes.Keycap)
+                        .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                 ) {
                     Icon(
                         painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                         contentDescription = if (isAudio) "Audio" else "Video",
                         tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
 
                 // Centered Play Button Overlay
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(MediaNestSizes.RowDefault)
                         .align(Alignment.Center)
                         .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), CircleShape)
-                        .border(1.dp, MediaNestColors.GlassBorder, CircleShape),
+                        .border(MediaNestSizes.Hairline, MediaNestColors.GlassBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_play),
                         contentDescription = "Resume",
                         tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
                 }
 
@@ -1590,17 +1611,17 @@ fun ContinueWatchingCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(bottom = 6.dp, end = 6.dp)
-                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                            .padding(bottom = MediaNestSpacing.xs, end = MediaNestSpacing.xs)
+                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), MediaNestShapes.Keycap)
+                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                     ) {
                         Text(
                             text = UiUtils.formatDuration(posSec),
-                            style = TextStyle(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 color = MediaNestColors.TextPrimary,
                                 fontWeight = FontWeight.Medium
-                            )
+                            ).tabular()
                         )
                     }
                 }
@@ -1624,30 +1645,27 @@ fun ContinueWatchingCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
 
             // Video Title
             Text(
                 text = video.title,
-                style = TextStyle(
-                    fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    color = MediaNestColors.TextPrimary,
-                    lineHeight = 17.sp
+                    color = MediaNestColors.TextPrimary
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(MediaNestSpacing.xxs))
 
             // Channel / Meta line
             Text(
                 text = if (posSec > 0) "Left off at ${UiUtils.formatDuration(posSec)}" else video.channelName,
-                style = TextStyle(
-                    fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall.copy(
                     color = MediaNestColors.TextSecondary
-                ),
+                ).tabular(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1668,9 +1686,9 @@ fun HeroExtractionPanel(
     showClear: Boolean = false
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = MediaNestShapes.Panel,
         color = MediaNestColors.Raised,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier.fillMaxWidth()
     ) {
         Box(
@@ -1685,7 +1703,7 @@ fun HeroExtractionPanel(
                         radius = 600f
                     )
                 )
-                .padding(20.dp)
+                .padding(MediaNestSpacing.CardPaddingFeatured)
         ) {
             Column {
                 Row(
@@ -1695,22 +1713,17 @@ fun HeroExtractionPanel(
                 ) {
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
-                            text = "OFFLINE-FIRST",
-                            style = TextStyle(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
+                            text = "Offline-first",
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 color = MediaNestColors.Accent
                             )
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.xs))
                         Text(
                             text = "MediaNest",
-                            style = TextStyle(
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MediaNestColors.TextPrimary,
-                                letterSpacing = (-0.4).sp
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediaNestColors.TextPrimary
                             )
                         )
                     }
@@ -1722,17 +1735,15 @@ fun HeroExtractionPanel(
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xs))
                 Text(
                     text = "Download, organize and play your YouTube library — even offline.",
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        color = MediaNestColors.TextSecondary,
-                        lineHeight = 18.sp
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MediaNestColors.TextSecondary
                     )
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(MediaNestSpacing.GroupGap))
 
                 // Quick-Paste & Search Pill
                 QuickPasteSearchPill(
@@ -1743,26 +1754,25 @@ fun HeroExtractionPanel(
                 )
 
                 if (showClear && onClearAll != null) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MediaNestShapes.Control)
                                 .clickable { onClearAll() }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_close),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
                             Text(
                                 "Clear",
-                                style = TextStyle(
-                                    fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediaNestColors.Accent
                                 )
@@ -1788,26 +1798,26 @@ fun QuickPasteSearchPill(
     Column(modifier = modifier.fillMaxWidth()) {
         // Row 1: Full-width Search / URL Input Pill for maximum URL visibility
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = CircleShape,
             color = MediaNestColors.Card,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+            border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(MediaNestSizes.ButtonHero)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 14.dp, end = 10.dp),
+                    .padding(start = MediaNestSpacing.lg, end = MediaNestSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_mn_youtube),
                     contentDescription = null,
                     tint = MediaNestColors.YouTubeRed,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Action)
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
 
                 Box(
                     modifier = Modifier.weight(1f),
@@ -1816,8 +1826,7 @@ fun QuickPasteSearchPill(
                     if (value.isEmpty()) {
                         Text(
                             text = "Search or paste URL...",
-                            style = TextStyle(
-                                fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium.copy(
                                 color = MediaNestColors.TextSecondary.copy(alpha = 0.75f)
                             )
                         )
@@ -1826,10 +1835,8 @@ fun QuickPasteSearchPill(
                         value = value,
                         onValueChange = onValueChange,
                         singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 14.sp,
-                            color = MediaNestColors.TextPrimary,
-                            fontWeight = FontWeight.Normal
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MediaNestColors.TextPrimary
                         ),
                         cursorBrush = SolidColor(MediaNestColors.Accent),
                         keyboardOptions = KeyboardOptions(
@@ -1842,28 +1849,28 @@ fun QuickPasteSearchPill(
                 }
 
                 if (value.isNotEmpty()) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
                     IconButton(
                         onClick = { onValueChange("") },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(MediaNestSizes.RowCompact)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_close),
                             contentDescription = "Clear",
                             tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(MediaNestSpacing.md))
 
         // Row 2: Balanced Action Row — compact secondary Paste + dominant solid Extract
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaNestButton(
@@ -1888,12 +1895,12 @@ fun QuickPasteSearchPill(
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_paste),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
+                    .height(MediaNestSizes.ButtonDefault)
             )
 
             MediaNestButton(
@@ -1904,15 +1911,15 @@ fun QuickPasteSearchPill(
                 shape = CircleShape,
                 modifier = Modifier
                     .weight(1.75f)
-                    .height(42.dp)
+                    .height(MediaNestSizes.ButtonDefault)
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
                         color = MediaNestColors.OnAccent,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(MediaNestIconSize.Small),
                         strokeWidth = 2.dp
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                     Text(
                         text = "Extracting…",
                         style = MediaNestButtonSize.Standard.textStyle,
@@ -1923,9 +1930,9 @@ fun QuickPasteSearchPill(
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_extract),
                         contentDescription = null,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                     Text(
                         text = "Extract",
                         style = MediaNestButtonSize.Standard.textStyle,
@@ -1952,37 +1959,36 @@ fun FormatFilterPills(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
     ) {
         filters.forEach { (id, label, iconRes) ->
             val isSelected = selectedFilter == id
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = MediaNestShapes.Panel,
                 color = if (isSelected) MediaNestColors.AccentDeep else MediaNestColors.Card,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
+                border = BorderStroke(
+                    MediaNestSizes.Hairline,
                     if (isSelected) MediaNestColors.AccentDeep else MediaNestColors.Border
                 ),
                 modifier = Modifier
-                    .height(36.dp)
+                    .height(MediaNestSizes.ButtonCompact)
                     .clickable { onFilterSelected(id) }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
+                    modifier = Modifier.padding(horizontal = MediaNestSpacing.md),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                 ) {
                     Icon(
                         painter = painterResource(iconRes),
                         contentDescription = null,
                         tint = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                     Text(
                         text = label,
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary
                         )
                     )
@@ -2008,35 +2014,32 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = TextStyle(
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = MediaNestColors.TextPrimary,
-                letterSpacing = (-0.2).sp
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = MediaNestColors.TextPrimary
             )
         )
 
         if (actionText != null && onActionClick != null) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MediaNestShapes.Control)
                     .clickable { onActionClick() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
             ) {
                 if (actionIconRes != null) {
                     Icon(
                         painter = painterResource(actionIconRes),
                         contentDescription = null,
                         tint = actionColor,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
                 Text(
                     text = actionText,
-                    style = TextStyle(
-                        fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = actionColor
                     )
@@ -2046,7 +2049,7 @@ fun SectionHeader(
                         painter = painterResource(R.drawable.ic_mn_chevron_right),
                         contentDescription = null,
                         tint = actionColor,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
@@ -2068,21 +2071,21 @@ fun PlaylistResultHeader(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MediaNestShapes.Panel,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(MediaNestSpacing.CardPadding)) {
             // Cover Image
             val coverUrl = UiUtils.upgradePlaylistThumbnail(playlist.thumbnailUrl, playlist.videos.firstOrNull()?.thumbnailUrl)
             if (!coverUrl.isNullOrBlank()) {
                 FullWidthBanner(
                     model = coverUrl,
                     contentDescription = playlist.name,
-                    cornerRadius = 12.dp
+                    cornerRadius = MediaNestSpacing.md
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(MediaNestSpacing.md))
             }
 
             Row(
@@ -2091,28 +2094,33 @@ fun PlaylistResultHeader(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PLAYLIST",
-                        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
+                        text = "Playlist",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = MediaNestColors.Accent
+                        )
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.xxs))
                     Text(
                         text = playlist.name,
-                        style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaNestColors.TextPrimary
+                        )
                     )
                 }
                 IconButton(
                     onClick = onCopyLink,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(MediaNestSizes.RowDefault)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_copy),
                         contentDescription = "Copy link",
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(MediaNestSpacing.xxs))
             val videoCountText = if (hasMore) {
                 if (playlist.videoCount > playlist.videos.size) {
                     "Videos: ${playlist.videos.size} loaded of ${playlist.videoCount} • Scroll to load more"
@@ -2125,25 +2133,25 @@ fun PlaylistResultHeader(
 
             Text(
                 text = videoCountText,
-                style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary)
+                style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary).tabular()
             )
 
             if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xs))
                 Text(
                     text = description,
-                    style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary.copy(alpha = 0.8f)),
+                    style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary.copy(alpha = 0.8f)),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(MediaNestSpacing.md))
 
             // Action Buttons Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
             ) {
                 Button(
                     onClick = onToggleSave,
@@ -2151,19 +2159,18 @@ fun PlaylistResultHeader(
                         containerColor = if (isSaved) MediaNestColors.Raised else MediaNestColors.Accent,
                         contentColor = if (isSaved) MediaNestColors.TextPrimary else MediaNestColors.OnAccent
                     ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f).height(38.dp)
+                    shape = MediaNestShapes.Panel,
+                    modifier = Modifier.weight(1f).height(MediaNestSizes.ButtonCompact)
                 ) {
                     Icon(
                         painter = painterResource(if (isSaved) R.drawable.ic_mn_check else R.drawable.ic_mn_playlist),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
                     Text(
                         text = if (isSaved) "Saved" else "Add to Playlist",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
 
@@ -2173,20 +2180,23 @@ fun PlaylistResultHeader(
                         containerColor = MediaNestColors.AccentDeep,
                         contentColor = MediaNestColors.TextPrimary
                     ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f).height(38.dp)
+                    shape = MediaNestShapes.Panel,
+                    modifier = Modifier.weight(1f).height(MediaNestSizes.ButtonCompact)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_download),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Download All", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
+                    Text(
+                        text = "Download All",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MediaNestSpacing.md))
 
             // Show Shorts Toggle Row
             Row(
@@ -2196,7 +2206,7 @@ fun PlaylistResultHeader(
             ) {
                 Text(
                     text = "Show Shorts",
-                    style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary)
+                    style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary)
                 )
                 MediaNestSwitch(
                     checked = showShorts,
@@ -2221,28 +2231,28 @@ fun ChannelResultHeader(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MediaNestShapes.Panel,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(MediaNestSpacing.CardPadding)) {
             // Channel Banner (only if real banner exists)
             val bannerUrl = channel.bannerUrl?.takeIf { it.isNotBlank() && it != channel.avatarUrl }
             if (!bannerUrl.isNullOrBlank()) {
                 FullWidthBanner(
                     model = UiUtils.upgradeBannerUrl(bannerUrl),
                     contentDescription = "Channel Banner",
-                    cornerRadius = 12.dp
+                    cornerRadius = MediaNestSpacing.md
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(MediaNestSpacing.md))
             }
 
             // Channel Avatar & Title Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 ChannelOrPlaylistAvatar(
                     model = UiUtils.upgradeAvatarUrl(channel.avatarUrl),
@@ -2253,12 +2263,17 @@ fun ChannelResultHeader(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "CHANNEL",
-                        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
+                        text = "Channel",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = MediaNestColors.Accent
+                        )
                     )
                     Text(
                         text = channel.name,
-                        style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaNestColors.TextPrimary
+                        )
                     )
                     val videoCountText = if (hasMore) {
                         "Videos: ${channel.uploads.size} loaded • Scroll to load more"
@@ -2267,39 +2282,39 @@ fun ChannelResultHeader(
                     }
                     Text(
                         text = videoCountText,
-                        style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary)
+                        style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary).tabular()
                     )
                 }
 
                 IconButton(
                     onClick = onCopyLink,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(MediaNestSizes.RowDefault)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_copy),
                         contentDescription = "Copy link",
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
                 }
             }
 
             if (!channel.description.isNullOrBlank() && channel.description != "Offline Fallback") {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                 Text(
                     text = channel.description,
-                    style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary.copy(alpha = 0.8f)),
+                    style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary.copy(alpha = 0.8f)),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(MediaNestSpacing.md))
 
             // Action Buttons Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
             ) {
                 Button(
                     onClick = onToggleSubscribe,
@@ -2307,19 +2322,18 @@ fun ChannelResultHeader(
                         containerColor = if (isSubscribed) MediaNestColors.Raised else MediaNestColors.YouTubeRed,
                         contentColor = MediaNestColors.TextPrimary
                     ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f).height(38.dp)
+                    shape = MediaNestShapes.Panel,
+                    modifier = Modifier.weight(1f).height(MediaNestSizes.ButtonCompact)
                 ) {
                     Icon(
                         painter = painterResource(if (isSubscribed) R.drawable.ic_mn_check else R.drawable.ic_mn_youtube),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
                     Text(
                         text = if (isSubscribed) "Subscribed" else "Subscribe",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
 
@@ -2329,20 +2343,23 @@ fun ChannelResultHeader(
                         containerColor = MediaNestColors.AccentDeep,
                         contentColor = MediaNestColors.TextPrimary
                     ),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f).height(38.dp)
+                    shape = MediaNestShapes.Panel,
+                    modifier = Modifier.weight(1f).height(MediaNestSizes.ButtonCompact)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_download),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Download All", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
+                    Text(
+                        text = "Download All",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MediaNestSpacing.md))
 
             // Show Shorts Toggle Row
             Row(
@@ -2352,7 +2369,7 @@ fun ChannelResultHeader(
             ) {
                 Text(
                     text = "Show Shorts",
-                    style = TextStyle(fontSize = 13.sp, color = MediaNestColors.TextSecondary)
+                    style = MaterialTheme.typography.bodySmall.copy(color = MediaNestColors.TextSecondary)
                 )
                 MediaNestSwitch(
                     checked = showShorts,
@@ -2382,9 +2399,9 @@ fun HomeMediaRow(
     var isTitleExpanded by remember(fullTitles, isExpanded) { mutableStateOf(isExpanded ?: fullTitles) }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MediaNestShapes.Hero,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -2392,15 +2409,15 @@ fun HomeMediaRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(MediaNestSpacing.CardPaddingCompact),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 16:9 Thumbnail with 12dp radius, duration badge, progress strip
+            // 16:9 Thumbnail with nested radius, duration badge, progress strip
             Box(
                 modifier = Modifier
                     .width(116.dp)
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MediaNestShapes.Keycap)
                     .background(MediaNestColors.PlayerSurface)
             ) {
                 AsyncImage(
@@ -2416,15 +2433,15 @@ fun HomeMediaRow(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(4.dp)
-                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                        .padding(3.dp)
+                        .padding(MediaNestSpacing.xs)
+                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.7f), MediaNestShapes.Keycap)
+                        .padding(MediaNestSpacing.xxs)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_video),
                         contentDescription = null,
                         tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(10.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
 
@@ -2433,21 +2450,21 @@ fun HomeMediaRow(
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(4.dp)
-                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                            .padding(MediaNestSpacing.xs)
+                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), MediaNestShapes.Keycap)
+                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_eye),
                             contentDescription = null,
                             tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(9.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                         Text(
                             text = "$watchCount",
-                            style = TextStyle(fontSize = 9.sp, color = MediaNestColors.TextPrimary, fontWeight = FontWeight.Bold)
+                            style = TextStyle(fontSize = 9.sp, color = MediaNestColors.TextPrimary, fontWeight = FontWeight.SemiBold).tabular()
                         )
                     }
                 }
@@ -2457,13 +2474,13 @@ fun HomeMediaRow(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                            .padding(MediaNestSpacing.xs)
+                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), MediaNestShapes.Keycap)
+                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                     ) {
                         Text(
                             text = UiUtils.formatDuration(video.durationSeconds),
-                            style = TextStyle(fontSize = 9.sp, color = MediaNestColors.TextPrimary, fontWeight = FontWeight.Medium)
+                            style = TextStyle(fontSize = 9.sp, color = MediaNestColors.TextPrimary, fontWeight = FontWeight.Medium).tabular()
                         )
                     }
                 }
@@ -2487,23 +2504,26 @@ fun HomeMediaRow(
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
 
             // Body Column
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .animateContentSize()
+                    .animateContentSize(
+                        animationSpec = tween(
+                            durationMillis = MediaNestMotion.DurationMedium,
+                            easing = MediaNestMotion.EaseOut
+                        )
+                    )
             ) {
                 val displayTitle = if (serialNumber != null) "$serialNumber. ${video.title}" else video.title
 
                 Text(
                     text = displayTitle,
-                    style = TextStyle(
-                        fontSize = 14.sp,
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.SemiBold,
-                        color = MediaNestColors.TextPrimary,
-                        lineHeight = 19.sp
+                        color = MediaNestColors.TextPrimary
                     ),
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
@@ -2517,11 +2537,10 @@ fun HomeMediaRow(
                 )
 
                 if (!video.description.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.xxs))
                     Text(
                         text = video.description,
-                        style = TextStyle(
-                            fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(
                             color = MediaNestColors.TextSecondary
                         ),
                         maxLines = 2,
@@ -2529,17 +2548,17 @@ fun HomeMediaRow(
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xs))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (video.channelName.isNotBlank()) {
                         Text(
                             text = video.channelName,
-                            style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary),
+                            style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary),
                             maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -2550,7 +2569,9 @@ fun HomeMediaRow(
                         if (!formattedDate.isNullOrBlank()) {
                             Text(
                                 text = "· $formattedDate",
-                                style = TextStyle(fontSize = 11.sp, color = MediaNestColors.TextSecondary.copy(alpha = 0.7f)),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = MediaNestColors.TextSecondary.copy(alpha = 0.7f)
+                                ).tabular(),
                                 maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1
                             )
                         }
@@ -2558,30 +2579,30 @@ fun HomeMediaRow(
                 }
             }
 
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(MediaNestSpacing.xs))
 
             // Actions: Favorite & 3-dot More
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onFavoriteToggle,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(MediaNestSizes.RowCompact)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_heart),
                         contentDescription = "Favorite",
                         tint = if (isFavorite) MediaNestColors.Accent else MediaNestColors.TextSecondary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
                 IconButton(
                     onClick = onMoreClick,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(MediaNestSizes.RowCompact)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_more),
                         contentDescription = "More",
                         tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
@@ -2608,9 +2629,9 @@ fun LinkHistoryItemRow(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MediaNestShapes.Card,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -2618,38 +2639,41 @@ fun LinkHistoryItemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = MediaNestSpacing.CardPaddingCompact, vertical = MediaNestSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .background(MediaNestColors.Raised, RoundedCornerShape(10.dp))
-                    .border(1.dp, MediaNestColors.Border, RoundedCornerShape(10.dp)),
+                    .size(MediaNestSizes.RowDefault)
+                    .background(MediaNestColors.Raised, MediaNestShapes.Chip)
+                    .border(MediaNestSizes.Hairline, MediaNestColors.Border, MediaNestShapes.Chip),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(typeIconRes),
                     contentDescription = typeLabel,
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    ),
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xxs))
                 Text(
                     text = "$typeLabel · ${item.url}",
-                    style = TextStyle(fontSize = 11.sp, color = MediaNestColors.TextSecondary),
+                    style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2657,25 +2681,25 @@ fun LinkHistoryItemRow(
 
             IconButton(
                 onClick = onReExtract,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(MediaNestSizes.RowCompact)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_mn_play),
                     contentDescription = "Load",
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Small)
                 )
             }
 
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(MediaNestSizes.RowCompact)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_mn_trash),
                     contentDescription = "Delete",
                     tint = MediaNestColors.Destructive,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Small)
                 )
             }
         }
@@ -2690,12 +2714,15 @@ fun ExtractionLoadingView(modifier: Modifier = Modifier) {
     ) {
         Text(
             text = "Extracting…",
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent),
-            modifier = Modifier.padding(bottom = 12.dp)
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Medium,
+                color = MediaNestColors.Accent
+            ),
+            modifier = Modifier.padding(bottom = MediaNestSpacing.md)
         )
         CircularProgressIndicator(
             color = MediaNestColors.Accent,
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(MediaNestSizes.RowCompact),
             strokeWidth = 3.dp
         )
     }
@@ -2715,8 +2742,8 @@ fun VideoActionBottomSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .padding(bottom = 32.dp)
+            .padding(horizontal = MediaNestSpacing.xl, vertical = MediaNestSpacing.ItemGap)
+            .padding(bottom = MediaNestSpacing.xxxl)
     ) {
         // Video Header
         Row(
@@ -2730,30 +2757,33 @@ fun VideoActionBottomSheetContent(
                 error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(width = 64.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(width = 64.dp, height = MediaNestSizes.RowDefault)
+                    .clip(MediaNestShapes.Chip)
                     .background(MediaNestColors.PlayerSurface)
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = video.title,
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = video.channelName,
-                    style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary),
+                    style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MediaNestColors.Border))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MediaNestSpacing.GroupGap))
+        Box(modifier = Modifier.fillMaxWidth().height(MediaNestSizes.Hairline).background(MediaNestColors.Border))
+        Spacer(Modifier.height(MediaNestSpacing.ItemGap))
 
         // Action Rows
         ActionRowItem(iconRes = R.drawable.ic_mn_play, title = "Play Video", onClick = onPlay)
@@ -2780,21 +2810,24 @@ fun ActionRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MediaNestShapes.Card)
             .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = MediaNestSpacing.ControlVertical, horizontal = MediaNestSpacing.ItemGap),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(MediaNestIconSize.Action)
         )
         Text(
             text = title,
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MediaNestColors.TextPrimary)
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.Medium,
+                color = MediaNestColors.TextPrimary
+            )
         )
     }
 }
@@ -2812,49 +2845,57 @@ fun QuickDownloadSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .padding(bottom = 32.dp)
+            .padding(horizontal = MediaNestSpacing.xl, vertical = MediaNestSpacing.ItemGap)
+            .padding(bottom = MediaNestSpacing.xxxl)
     ) {
         Text(
             text = "Download Options",
-            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = MediaNestColors.TextPrimary
+            )
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(MediaNestSpacing.xs))
         Text(
             text = video.title,
-            style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary),
+            style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(MediaNestSpacing.md))
 
         // Existing Downloads Section
         if (existingDownloads.isNotEmpty()) {
             Text(
-                text = "DOWNLOADED FORMATS",
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
+                text = "Downloaded formats",
+                style = MaterialTheme.typography.labelMedium.copy(color = MediaNestColors.Accent)
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
             existingDownloads.forEach { dl ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = MediaNestSpacing.xs),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
                         Text(
                             text = dl.quality,
-                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediaNestColors.TextPrimary
+                            ).tabular()
                         )
                         Text(
                             text = "Status: ${dl.status}",
-                            style = TextStyle(fontSize = 12.sp, color = if (dl.status == DownloadStatus.COMPLETED) MediaNestColors.Success else MediaNestColors.Accent)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (dl.status == DownloadStatus.COMPLETED) MediaNestColors.Success else MediaNestColors.Accent
+                            )
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)) {
                         if (dl.format == "video" && dl.status == DownloadStatus.COMPLETED) {
                             IconButton(onClick = { onExtractAudio(dl) }) {
                                 Icon(painter = painterResource(R.drawable.ic_mn_music), contentDescription = "Extract Audio", tint = MediaNestColors.Accent)
@@ -2866,26 +2907,26 @@ fun QuickDownloadSheetContent(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MediaNestColors.Border))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(MediaNestSpacing.md))
+            Box(modifier = Modifier.fillMaxWidth().height(MediaNestSizes.Hairline).background(MediaNestColors.Border))
+            Spacer(Modifier.height(MediaNestSpacing.md))
         }
 
         // Available Streams Section
         Text(
-            text = "AVAILABLE QUALITIES",
-            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MediaNestColors.Accent)
+            text = "Available qualities",
+            style = MaterialTheme.typography.labelMedium.copy(color = MediaNestColors.Accent)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MediaNestSpacing.ItemGap))
 
         if (isFetching) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 24.dp),
+                    .padding(vertical = MediaNestSpacing.SectionGap),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = MediaNestColors.Accent, modifier = Modifier.size(32.dp))
+                CircularProgressIndicator(color = MediaNestColors.Accent, modifier = Modifier.size(MediaNestSizes.RowCompact))
             }
         } else {
             val sources = fetchedVideoInfo?.streamSources ?: video.streamSources
@@ -2943,39 +2984,42 @@ fun StreamRowButton(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MediaNestShapes.Card,
         color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = MediaNestSpacing.xs)
             .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = MediaNestSpacing.ControlHorizontal, vertical = MediaNestSpacing.ControlVertical),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
             ) {
                 Icon(
                     painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                     contentDescription = null,
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
                 Text(
                     text = if (isAudio) "Audio Only (${source.quality})" else "${source.quality} (${source.codec.ifBlank { "mp4" }})",
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    ).tabular()
                 )
             }
             Text(
                 text = sizeText,
-                style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary)
+                style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary).tabular()
             )
         }
     }
@@ -2990,89 +3034,98 @@ fun MoveToFolderSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .padding(bottom = 32.dp)
+            .padding(horizontal = MediaNestSpacing.xl, vertical = MediaNestSpacing.ItemGap)
+            .padding(bottom = MediaNestSpacing.xxxl)
     ) {
         Text(
             text = "Move to Folder",
-            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MediaNestColors.TextPrimary)
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = MediaNestColors.TextPrimary
+            )
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(MediaNestSpacing.xs))
         Text(
             text = video.title,
-            style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary),
+            style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(MediaNestSpacing.GroupGap))
 
         if (folders.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = MediaNestShapes.Card,
                 color = MediaNestColors.Card,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(MediaNestSpacing.CardPaddingFeatured),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_folder),
                         contentDescription = null,
                         tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(MediaNestIconSize.EmptyState)
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                     Text(
                         text = "No folders found",
-                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaNestColors.TextPrimary
+                        )
                     )
                     Text(
-                        text = "Create folders in the Collections tab first.",
-                        style = TextStyle(fontSize = 12.sp, color = MediaNestColors.TextSecondary)
+                        text = "Create folders in the Collections tab first",
+                        style = MaterialTheme.typography.labelSmall.copy(color = MediaNestColors.TextSecondary)
                     )
                 }
             }
         } else {
             folders.forEach { folder ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MediaNestShapes.Card,
                     color = MediaNestColors.Card,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
+                    border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = MediaNestSpacing.xs)
                         .clickable { onSelectFolder(folder) }
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = MediaNestSpacing.ControlHorizontal, vertical = MediaNestSpacing.ControlVertical),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_folder),
                                 contentDescription = null,
                                 tint = MediaNestColors.Accent,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Default)
                             )
                             Text(
                                 text = folder.name,
-                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MediaNestColors.TextPrimary)
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediaNestColors.TextPrimary
+                                )
                             )
                         }
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_chevron_right),
                             contentDescription = null,
                             tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 }

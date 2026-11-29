@@ -127,10 +127,14 @@ import androidx.compose.ui.zIndex
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
 import com.example.medianest.ui.theme.MediaNestSemanticColors
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 
 private fun Context.findActivity(): Activity? {
@@ -196,7 +200,7 @@ private fun PlayerThumbnailImage(
     contentDescription: String?,
     isNetworkAvailable: Boolean,
     modifier: Modifier = Modifier,
-    spinnerSize: androidx.compose.ui.unit.Dp = 32.dp,
+    spinnerSize: androidx.compose.ui.unit.Dp = MediaNestSizes.RowCompact,
 ) {
     if (thumbnailUrl.isNullOrBlank()) {
         Box(modifier = modifier.background(MediaNestColors.ThumbnailPlaceholder))
@@ -429,7 +433,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxHeight(0.7f)
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(20.dp)),
+                            .clip(MediaNestShapes.Panel),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         PlayerThumbnailImage(
@@ -439,14 +443,14 @@ fun PlayerScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                         Surface(
-                            modifier = Modifier.padding(bottom = 12.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.padding(bottom = MediaNestSpacing.md),
+                            shape = MediaNestShapes.Card,
                             color = MediaNestColors.PlayerSurface.copy(alpha = 0.8f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                             ) {
                                 AudioEqualizerBars(isPlaying = state.isPlaying)
                                 Text(
@@ -556,14 +560,13 @@ fun PlayerScreen(
                                 painter = painterResource(R.drawable.ic_mn_rewind10),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextPrimary,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowDefault)
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                             Text(
                                 text = "-10s",
                                 color = MediaNestColors.TextPrimary,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular()
                             )
                         }
                     }
@@ -596,14 +599,13 @@ fun PlayerScreen(
                                 painter = painterResource(R.drawable.ic_mn_forward10),
                                 contentDescription = null,
                                 tint = MediaNestColors.TextPrimary,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowDefault)
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                             Text(
                                 text = "+10s",
                                 color = MediaNestColors.TextPrimary,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular()
                             )
                         }
                     }
@@ -627,7 +629,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(MediaNestSpacing.ScreenHorizontal),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -635,7 +637,7 @@ fun PlayerScreen(
                             IconButton(onClick = { isFullScreen = false }) {
                                 Icon(painter = painterResource(R.drawable.ic_mn_back), contentDescription = "Back", tint = MediaNestColors.TextPrimary)
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                             Text(
                                 text = state.title,
                                 color = MediaNestColors.TextPrimary,
@@ -648,21 +650,21 @@ fun PlayerScreen(
                             )
                             val watchCount = state.watchCount
                             if (watchCount > 0) {
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_eye),
                                         contentDescription = null,
                                         tint = MediaNestColors.TextPrimary,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                     Text(
                                         text = "$watchCount",
                                         color = MediaNestColors.TextPrimary,
-                                        style = MaterialTheme.typography.bodyMedium
+                                        style = MaterialTheme.typography.bodyMedium.tabular()
                                     )
                                 }
                             }
@@ -673,16 +675,16 @@ fun PlayerScreen(
                                 if (state.isLocal) "Local" else "Stream"
                             }
                             if (qualityText.isNotEmpty()) {
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 Surface(
                                     color = MediaNestColors.TextPrimary.copy(alpha = 0.2f),
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                                    shape = MediaNestShapes.Keycap
                                 ) {
                                     Text(
                                         text = qualityText,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
                                         color = MediaNestColors.TextPrimary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                                     )
                                 }
                             }
@@ -769,7 +771,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(MediaNestSpacing.ScreenHorizontal)
                     ) {
                         Slider(
                             value = localPosition ?: state.positionMs.toFloat(),
@@ -781,11 +783,11 @@ fun PlayerScreen(
                                 }
                             },
                             valueRange = 0f..maxOf(state.durationMs, 1L).toFloat(),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = MediaNestSpacing.xs),
                             track = { sliderState ->
                                 val fraction = if (state.durationMs > 0) (sliderState.value / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                 val bufferedFraction = if (state.durationMs > 0) (state.bufferedPositionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                                Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                                Canvas(Modifier.fillMaxWidth().height(MediaNestSpacing.lg)) {
                                     val trackH = 4.dp.toPx()
                                     val top = (size.height - trackH) / 2f
                                     val r = CornerRadius(2.dp.toPx())
@@ -796,7 +798,7 @@ fun PlayerScreen(
                             },
                             thumb = {
                                 Box(
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Small),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -833,12 +835,17 @@ fun PlayerScreen(
                             }
                             Text(
                                 text = displayTime,
+                                style = MaterialTheme.typography.bodyMedium.tabular(),
                                 color = MediaNestColors.TextPrimary,
                                 modifier = Modifier.clickable { timeDisplayMode = (timeDisplayMode + 1) % 3 }
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatDuration(state.durationMs), color = MediaNestColors.TextPrimary)
-                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = formatDuration(state.durationMs),
+                                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                                    color = MediaNestColors.TextPrimary
+                                )
+                                Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                                 IconButton(onClick = { isFullScreen = false }) {
                                     Icon(painter = painterResource(R.drawable.ic_mn_fullscreen), contentDescription = "Exit Fullscreen", tint = MediaNestColors.TextPrimary)
                                 }
@@ -860,37 +867,37 @@ fun PlayerScreen(
                         if (watchCount > 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_eye),
                                     contentDescription = null,
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                                 Text(
                                     text = "$watchCount",
                                     color = MediaNestColors.TextSecondary,
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall.tabular()
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                         }
                         val quality = state.videoQuality
                         if (!quality.isNullOrEmpty()) {
                             val qualityText = if (state.isLocal) "$quality • Local" else "$quality • Stream"
                             Surface(
                                 color = MediaNestColors.Card,
-                                shape = RoundedCornerShape(4.dp)
+                                shape = MediaNestShapes.Keycap
                             ) {
                                 Text(
                                     text = qualityText,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                                 )
                             }
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(MediaNestSpacing.xs))
                         }
                         IconButton(onClick = { isFullScreen = true }) {
                             Icon(
@@ -940,7 +947,7 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .fillMaxWidth(0.65f)
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(20.dp)),
+                                        .clip(MediaNestShapes.Panel),
                                     contentAlignment = Alignment.BottomCenter
                                 ) {
                                     PlayerThumbnailImage(
@@ -950,14 +957,14 @@ fun PlayerScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     Surface(
-                                        modifier = Modifier.padding(bottom = 12.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.padding(bottom = MediaNestSpacing.md),
+                                        shape = MediaNestShapes.Card,
                                         color = MediaNestColors.PlayerSurface.copy(alpha = 0.8f)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                                         ) {
                                             AudioEqualizerBars(isPlaying = state.isPlaying)
                                             Text(
@@ -1066,14 +1073,13 @@ fun PlayerScreen(
                                                 painter = painterResource(R.drawable.ic_mn_rewind10),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.TextPrimary,
-                                                modifier = Modifier.size(36.dp)
+                                                modifier = Modifier.size(MediaNestSizes.RowDefault)
                                             )
-                                            Spacer(Modifier.height(6.dp))
+                                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                                             Text(
                                                 text = "-10s",
                                                 color = MediaNestColors.TextPrimary,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular()
                                             )
                                         }
                                     }
@@ -1106,14 +1112,13 @@ fun PlayerScreen(
                                                 painter = painterResource(R.drawable.ic_mn_forward10),
                                                 contentDescription = null,
                                                 tint = MediaNestColors.TextPrimary,
-                                                modifier = Modifier.size(36.dp)
+                                                modifier = Modifier.size(MediaNestSizes.RowDefault)
                                             )
-                                            Spacer(Modifier.height(6.dp))
+                                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                                             Text(
                                                 text = "+10s",
                                                 color = MediaNestColors.TextPrimary,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular()
                                             )
                                         }
                                     }
@@ -1132,13 +1137,13 @@ fun PlayerScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
+                            .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs)
                     ) {
                         // Meta block: Title, Channel
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 6.dp)
+                                .padding(bottom = MediaNestSpacing.ItemGap)
                         ) {
                             Text(
                                 text = state.title,
@@ -1150,7 +1155,7 @@ fun PlayerScreen(
                                     .fillMaxWidth()
                             )
                             if (state.channelName.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(MediaNestSpacing.xs))
                                 Text(
                                     text = state.channelName,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1172,11 +1177,11 @@ fun PlayerScreen(
                                 }
                             },
                             valueRange = 0f..maxOf(state.durationMs, 1L).toFloat(),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = MediaNestSpacing.xs),
                             track = { sliderState ->
                                 val fraction = if (state.durationMs > 0) (sliderState.value / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                 val bufferedFraction = if (state.durationMs > 0) (state.bufferedPositionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                                Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                                Canvas(Modifier.fillMaxWidth().height(MediaNestSpacing.lg)) {
                                     val trackH = 4.dp.toPx()
                                     val top = (size.height - trackH) / 2f
                                     val r = CornerRadius(2.dp.toPx())
@@ -1187,7 +1192,7 @@ fun PlayerScreen(
                             },
                             thumb = {
                                 Box(
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(MediaNestIconSize.Small),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -1224,12 +1229,16 @@ fun PlayerScreen(
                             }
                             Text(
                                 text = displayTime,
+                                style = MaterialTheme.typography.bodyMedium.tabular(),
                                 modifier = Modifier.clickable { timeDisplayMode = (timeDisplayMode + 1) % 3 }
                             )
-                            Text(formatDuration(state.durationMs))
+                            Text(
+                                text = formatDuration(state.durationMs),
+                                style = MaterialTheme.typography.bodyMedium.tabular()
+                            )
                         }
 
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.xs))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1298,19 +1307,19 @@ fun PlayerScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(MediaNestSpacing.ItemGap))
 
                         // Segmented Options Row (Speed / Quality / Queue)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MediaNestShapes.Card,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                             ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            border = BorderStroke(MediaNestSizes.Hairline, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().height(MediaNestSizes.RowTouch),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Speed Selector
@@ -1332,18 +1341,17 @@ fun PlayerScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_speed),
                                             contentDescription = "Playback Speed",
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
                                         Text(
                                             text = "${state.currentSpeed}x",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold).tabular()
                                         )
                                     }
 
@@ -1362,8 +1370,9 @@ fun PlayerScreen(
                                                 text = {
                                                     Text(
                                                         text = "${speed}x",
+                                                        style = MaterialTheme.typography.bodyMedium.tabular(),
                                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                                     )
                                                 },
                                                 onClick = {
@@ -1378,7 +1387,7 @@ fun PlayerScreen(
                                 if (!state.isAudioOnly) {
                                     // Divider between Speed and Quality
                                     androidx.compose.material3.VerticalDivider(
-                                        modifier = Modifier.height(24.dp),
+                                        modifier = Modifier.height(MediaNestSizes.IconBox),
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                                     )
 
@@ -1437,18 +1446,17 @@ fun PlayerScreen(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_sliders),
                                                 contentDescription = "Video Quality",
                                                 tint = MediaNestColors.Accent,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Default)
                                             )
                                             Text(
                                                 text = state.videoQuality ?: "Auto",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1482,19 +1490,20 @@ fun PlayerScreen(
                                                         text = {
                                                             Row(
                                                                 verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                                                             ) {
                                                                 Text(
                                                                     text = qualityLabel,
+                                                                    style = MaterialTheme.typography.bodyMedium.tabular(),
                                                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                                                 )
                                                                 if (isDownloaded) {
                                                                     Icon(
                                                                         painter = painterResource(R.drawable.ic_mn_check_circle),
                                                                         contentDescription = "Downloaded",
                                                                         tint = MediaNestColors.Success,
-                                                                        modifier = Modifier.size(16.dp)
+                                                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                                                     )
                                                                 }
                                                             }
@@ -1516,7 +1525,7 @@ fun PlayerScreen(
                                 if (hasQueueContext) {
                                     // Divider between Quality (or Speed) and Queue
                                     androidx.compose.material3.VerticalDivider(
-                                        modifier = Modifier.height(24.dp),
+                                        modifier = Modifier.height(MediaNestSizes.IconBox),
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                                     )
 
@@ -1530,17 +1539,17 @@ fun PlayerScreen(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_mn_playlist),
                                                 contentDescription = "Up Next queue",
                                                 tint = MediaNestColors.TextSecondary,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(MediaNestIconSize.Default)
                                             )
                                             Text(
                                                 text = if (currentQueue.isNotEmpty()) "Queue (${currentQueue.size})" else "Queue",
-                                                style = MaterialTheme.typography.bodyMedium,
+                                                style = MaterialTheme.typography.bodyMedium.tabular(),
                                                 fontWeight = FontWeight.Normal,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
@@ -1558,33 +1567,33 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(12.dp)
+                        .padding(MediaNestSpacing.md)
                 ) {
                     if (state.historyPositionMs > 5000L && state.historyPositionMs < state.durationMs - 10000L && showResumeButton) {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 8.dp),
+                                .padding(bottom = MediaNestSpacing.ItemGap),
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f),
-                            shape = MaterialTheme.shapes.small,
+                            shape = MediaNestShapes.Chip,
                             shadowElevation = 4.dp
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.ItemGap),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Last watched: ${formatDuration(state.historyPositionMs)}",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.tabular(),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 4.dp)
+                                    modifier = Modifier.padding(start = MediaNestSpacing.xs)
                                 ) {
                                     TextButton(onClick = {
                                         viewModel.seekTo(state.historyPositionMs)
@@ -1593,14 +1602,14 @@ fun PlayerScreen(
                                     }) {
                                         Text("Resume", color = MaterialTheme.colorScheme.primary)
                                     }
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(MediaNestSpacing.xs))
                                     TextButton(onClick = {
                                         viewModel.forceSaveCurrentPosition()
                                         showResumeButton = false
                                     }) {
                                         Text("Update", color = MaterialTheme.colorScheme.primary)
                                     }
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(MediaNestSpacing.xs))
                                     IconButton(onClick = {
                                         showResumeButton = false
                                         viewModel.clearHistoryPosition()
@@ -1627,11 +1636,11 @@ fun PlayerScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(errorMsg, color = MediaNestColors.TextPrimary)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                             Button(onClick = { viewModel.retry() }) {
                                 Text("Retry")
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xs))
                             Text("Tap to dismiss", color = MediaNestColors.TextSecondary)
                         }
                     }
@@ -1650,21 +1659,21 @@ fun PlayerScreen(
             dragHandle = {
                 Box(
                     modifier = Modifier
-                        .padding(top = 10.dp, bottom = 4.dp)
-                        .width(40.dp)
-                        .height(4.dp)
+                        .padding(top = MediaNestSpacing.md, bottom = MediaNestSpacing.xs)
+                        .width(MediaNestSpacing.section)
+                        .height(MediaNestSpacing.xs)
                         .clip(CircleShape)
                         .background(MediaNestColors.Border)
                 )
             },
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            shape = MediaNestShapes.Sheet
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 460.dp)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp)
+                    .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
+                    .padding(bottom = MediaNestSpacing.SectionGap)
             ) {
                 // Header: 'Up Next' + count + autoplay toggle inline
                 Row(
@@ -1675,9 +1684,9 @@ fun PlayerScreen(
                         painter = painterResource(R.drawable.ic_mn_play),
                         contentDescription = null,
                         tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.InlineGap))
                     Text(
                         text = "Up Next",
                         style = MaterialTheme.typography.titleMedium,
@@ -1685,21 +1694,21 @@ fun PlayerScreen(
                     )
                     Text(
                         text = "${currentQueue.size}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MediaNestColors.TextSecondary
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.md))
                     FullTitlesToggle(
                         checked = fullTitlesQueue,
                         onCheckedChange = { fullTitlesQueue = it }
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.md))
                     Text(
                         text = "Autoplay",
                         style = MaterialTheme.typography.labelSmall,
                         color = MediaNestColors.TextSecondary
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(MediaNestSpacing.xs))
                     MediaNestSwitch(
                         checked = isAutoplayEnabled,
                         onCheckedChange = {
@@ -1709,9 +1718,9 @@ fun PlayerScreen(
                         label = "Autoplay"
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MediaNestColors.Border, thickness = 0.5.dp)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(MediaNestSpacing.md))
+                HorizontalDivider(color = MediaNestColors.Border, thickness = MediaNestSizes.Hairline)
+                Spacer(Modifier.height(MediaNestSpacing.ItemGap))
                 if (currentQueue.isEmpty()) {
                     Box(
                         Modifier.fillMaxWidth().height(120.dp),
@@ -1725,7 +1734,7 @@ fun PlayerScreen(
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         itemsIndexed(
@@ -1884,11 +1893,11 @@ fun WatchCountDisplay(
         previousCount = count
     }
 
-    val iconScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (scaleTrigger) 1.5f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+    val iconScale by animateFloatAsState(
+        targetValue = if (scaleTrigger) 1.25f else 1.0f,
+        animationSpec = tween(
+            durationMillis = MediaNestMotion.DurationMedium,
+            easing = MediaNestMotion.EaseOut
         ),
         label = "IconScale"
     )
@@ -1901,14 +1910,14 @@ fun WatchCountDisplay(
             contentDescription = "Watch Count",
             tint = iconColor,
             modifier = Modifier
-                .size(20.dp)
+                .size(MediaNestIconSize.Action)
                 .graphicsLayer {
                     scaleX = iconScale
                     scaleY = iconScale
                 }
         )
-        Spacer(Modifier.width(6.dp))
-        
+        Spacer(Modifier.width(MediaNestSpacing.InlineGap))
+
         AnimatedContent(
             targetState = count,
             transitionSpec = {
@@ -1925,7 +1934,7 @@ fun WatchCountDisplay(
             Text(
                 text = targetCount.toString(),
                 color = textColor,
-                style = style.copy(fontWeight = FontWeight.Bold)
+                style = style.copy(fontWeight = FontWeight.SemiBold).tabular()
             )
         }
     }
@@ -1955,9 +1964,9 @@ fun PlayerQueueItemRow(
 
     val dragScale by animateFloatAsState(
         targetValue = if (isDragging) 1.025f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+        animationSpec = tween(
+            durationMillis = MediaNestMotion.DurationFast,
+            easing = MediaNestMotion.EaseOut
         ),
         label = "dragScale"
     )
@@ -1968,7 +1977,7 @@ fun PlayerQueueItemRow(
             isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
         },
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "cardBgColor"
     )
 
@@ -1978,13 +1987,13 @@ fun PlayerQueueItemRow(
             isCurrent -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
         },
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "cardBorderColor"
     )
 
     val cardElevation by animateDpAsState(
-        targetValue = if (isDragging) 6.dp else 0.dp,
-        animationSpec = tween(durationMillis = 150),
+        targetValue = if (isDragging) 8.dp else 0.dp,
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "cardElevation"
     )
 
@@ -1997,7 +2006,7 @@ fun PlayerQueueItemRow(
                 scaleY = dragScale
             }
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = MediaNestShapes.Card,
         colors = CardDefaults.cardColors(
             containerColor = cardBgColor
         ),
@@ -2005,20 +2014,20 @@ fun PlayerQueueItemRow(
             defaultElevation = cardElevation
         ),
         border = BorderStroke(
-            width = if (isDragging || isCurrent) 1.5.dp else 1.dp,
+            width = if (isDragging || isCurrent) 1.5.dp else MediaNestSizes.Hairline,
             color = cardBorderColor
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(MediaNestSpacing.ItemGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Drag handle with draggable modifier
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(MediaNestSizes.RowCompact)
                     .draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { delta ->
@@ -2046,13 +2055,13 @@ fun PlayerQueueItemRow(
                     painter = painterResource(R.drawable.ic_mn_grip),
                     contentDescription = "Reorder Drag Handle",
                     tint = if (isDragging) MediaNestColors.Accent else MediaNestColors.TextSecondary.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Default)
                 )
             }
 
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(MediaNestSpacing.xs))
 
-            // Thumbnail with "NOW PLAYING" label above it when current
+            // Thumbnail with "Now playing" label above it when current
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.width(72.dp)
@@ -2060,19 +2069,19 @@ fun PlayerQueueItemRow(
                 if (isCurrent) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(bottom = 2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
+                        modifier = Modifier.padding(bottom = MediaNestSpacing.xxs)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_play),
                             contentDescription = null,
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                         Text(
-                            text = "NOW PLAYING",
+                            text = "Now playing",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -2081,29 +2090,29 @@ fun PlayerQueueItemRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MediaNestShapes.Keycap)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     PlayerThumbnailImage(
                         thumbnailUrl = item.thumbnailUrl,
                         contentDescription = item.title,
                         isNetworkAvailable = isNetworkAvailable,
-                        spinnerSize = 20.dp,
+                        spinnerSize = MediaNestIconSize.Action,
                         modifier = Modifier.fillMaxSize()
                     )
                     if (item.durationSeconds > 0L) {
                         Surface(
                             color = MediaNestColors.PlayerSurface.copy(alpha = 0.75f),
-                            shape = RoundedCornerShape(2.dp),
+                            shape = MediaNestShapes.Keycap,
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(2.dp)
+                                .padding(MediaNestSpacing.xxs)
                         ) {
                             Text(
                                 text = UiUtils.formatDuration(item.durationSeconds),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MediaNestColors.TextPrimary,
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                             )
                         }
                     }
@@ -2127,30 +2136,28 @@ fun PlayerQueueItemRow(
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(MediaNestSpacing.md))
 
             // Title & Channel on Row 1, Channel & Controls on Row 2
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 2.dp)
+                    .padding(end = MediaNestSpacing.xxs)
             ) {
                 // Row 1: Full Title with persistent original index
                 val itemNumber = item.originalIndex ?: (index + 1)
                 Text(
                     text = if (item.title.isNotEmpty()) "$itemNumber. ${item.title}" else item.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp
-                    ),
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium
+                    ).tabular(),
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(MediaNestSpacing.xs))
 
                 // Row 2: Channel Name & Up / Down / Remove Controls
                 Row(
@@ -2161,7 +2168,7 @@ fun PlayerQueueItemRow(
                     if (item.channelName.isNotEmpty()) {
                         Text(
                             text = item.channelName,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -2179,36 +2186,36 @@ fun PlayerQueueItemRow(
                             IconButton(
                                 onClick = onMoveUp,
                                 enabled = index > 0,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_chevron_up),
                                     contentDescription = "Move Up",
                                     tint = if (index > 0) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary.copy(alpha = 0.25f),
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                             IconButton(
                                 onClick = onMoveDown,
                                 enabled = index < totalCount - 1,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_chevron_down),
                                     contentDescription = "Move Down",
                                     tint = if (index < totalCount - 1) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary.copy(alpha = 0.25f),
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                             IconButton(
                                 onClick = onRemove,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_close),
                                     contentDescription = "Remove from Queue",
                                     tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Small)
                                 )
                             }
                         }
