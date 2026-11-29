@@ -43,7 +43,10 @@ fun MediaNestTheme(
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(
-        LocalMediaNestColors provides MediaNestColors
+        LocalMediaNestColors provides MediaNestColors,
+        LocalMediaNestSpacing provides MediaNestSpacing,
+        LocalMediaNestSizes provides MediaNestSizes,
+        LocalMediaNestIconSize provides MediaNestIconSize
     ) {
         MaterialTheme(
             colorScheme = DarkColorScheme,
