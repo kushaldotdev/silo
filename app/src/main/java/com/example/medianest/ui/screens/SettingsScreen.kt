@@ -1997,7 +1997,8 @@ fun SettingsScreen(
             SettingsSectionHeader(
                 title = "VPS Sync & Cloud",
                 iconRes = R.drawable.ic_mn_cloud,
-                subtitle = "Cross-device synchronization server"
+                subtitle = "Cross-device synchronization (Beta — coming soon)",
+                badge = "BETA · COMING SOON"
             )
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -2006,12 +2007,12 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     MnNoteBox(
-                        title = "VPS Cloud Sync",
-                        variant = NoteBoxVariant.STANDARD,
+                        title = "VPS Cloud Sync · Beta (Coming Soon)",
+                        variant = NoteBoxVariant.WARNING,
                         iconPainter = painterResource(R.drawable.ic_mn_cloud)
                     ) {
                         Text(
-                            "Synchronize watch history, favorites, custom folders, playlists, and subscription channels across your devices using your private self-hosted VPS server instance. Media files are stored locally and not transmitted over sync."
+                            "Coming soon (Beta): This feature has not been fully tested and may not work properly yet. Cross-device synchronization of watch history, favorites, custom folders, playlists, and subscriptions via a self-hosted VPS server will be enabled in a future update."
                         )
                     }
 
@@ -2021,6 +2022,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = serverUrl,
                         onValueChange = { viewModel.setServerUrl(it) },
+                        enabled = false,
                         label = { Text("VPS Server URL") },
                         placeholder = { Text("https://your-vps-ip:8000") },
                         singleLine = true,
@@ -2032,6 +2034,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = { viewModel.setApiKey(it) },
+                        enabled = false,
                         label = { Text("API Key") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -2047,7 +2050,7 @@ fun SettingsScreen(
                         MediaNestButton(
                             text = "Register Device",
                             onClick = { viewModel.registerDevice(serverUrl) },
-                            enabled = serverUrl.isNotBlank(),
+                            enabled = false,
                             variant = MediaNestButtonVariant.Deep,
                             size = MediaNestButtonSize.Small,
                             modifier = Modifier.weight(1f),
@@ -2063,7 +2066,7 @@ fun SettingsScreen(
                         MediaNestButton(
                             text = "Sync Now",
                             onClick = { viewModel.triggerSync() },
-                            enabled = serverUrl.isNotBlank() && apiKey.isNotBlank(),
+                            enabled = false,
                             variant = MediaNestButtonVariant.Primary,
                             size = MediaNestButtonSize.Small,
                             modifier = Modifier.weight(1f),
@@ -2084,7 +2087,7 @@ fun SettingsScreen(
 
                     ExposedDropdownMenuBox(
                         expanded = intervalExpanded,
-                        onExpandedChange = { intervalExpanded = it }
+                        onExpandedChange = {}
                     ) {
                         OutlinedTextField(
                             value = when (interval) {
@@ -2094,6 +2097,7 @@ fun SettingsScreen(
                             },
                             onValueChange = {},
                             readOnly = true,
+                            enabled = false,
                             label = { Text("Auto-sync interval") },
                             trailingIcon = {
                                 Icon(
@@ -2107,7 +2111,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .menuAnchor(
                                     ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                    enabled = true
+                                    enabled = false
                                 ),
                             colors = customTextFieldColors(),
                             shape = RoundedCornerShape(12.dp),
