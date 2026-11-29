@@ -1694,15 +1694,6 @@ fun HeroExtractionPanel(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            MediaNestColors.AccentDeep.copy(alpha = 0.45f),
-                            Color.Transparent
-                        ),
-                        radius = 600f
-                    )
-                )
                 .padding(MediaNestSpacing.CardPaddingFeatured)
         ) {
             Column {
@@ -1951,8 +1942,8 @@ fun FormatFilterPills(
     onFilterSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val filters = listOf(
-        Triple("All", "All", R.drawable.ic_mn_list),
+    val filters: List<Triple<String, String, Int?>> = listOf(
+        Triple("All", "All", null),
         Triple("Videos", "Videos", R.drawable.ic_mn_video),
         Triple("Audio", "Audio", R.drawable.ic_mn_music)
     )
@@ -1979,12 +1970,14 @@ fun FormatFilterPills(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                 ) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        contentDescription = null,
-                        tint = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(MediaNestIconSize.Small)
-                    )
+                    if (iconRes != null) {
+                        Icon(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            tint = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
+                            modifier = Modifier.size(MediaNestIconSize.Small)
+                        )
+                    }
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodySmall.copy(

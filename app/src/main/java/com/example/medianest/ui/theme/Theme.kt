@@ -1,11 +1,17 @@
 package com.example.medianest.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 private fun buildDarkColorScheme(palette: MediaNestPalette): ColorScheme = darkColorScheme(
     primary = palette.accent,
@@ -47,6 +53,17 @@ fun MediaNestTheme(
     MediaNestColors.activePalette = themeOption.palette
     val colorScheme = buildDarkColorScheme(themeOption.palette)
 
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            findActivity(view.context)?.window?.let { window ->
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalMediaNestColors provides MediaNestColors,
         LocalMediaNestTheme provides themeOption,
@@ -61,4 +78,10 @@ fun MediaNestTheme(
             content = content
         )
     }
+}
+
+private tailrec fun findActivity(context: Context): Activity? = when (context) {
+    is Activity -> context
+    is ContextWrapper -> findActivity(context.baseContext)
+    else -> null
 }

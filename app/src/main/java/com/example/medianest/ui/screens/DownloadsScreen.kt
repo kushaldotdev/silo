@@ -955,7 +955,7 @@ fun DownloadsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                             ) {
                                 Text(
-                                    text = "Completed Downloads",
+                                    text = "Completed downloads",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.SemiBold,
                                         color = MediaNestColors.TextPrimary
