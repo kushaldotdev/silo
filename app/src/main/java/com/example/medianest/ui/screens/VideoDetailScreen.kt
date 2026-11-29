@@ -13,10 +13,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -435,7 +437,9 @@ fun VideoDetailScreen(
                         // Media Type Badge & Resolution Pill Row
                         val topResolution = if (isAudio) "Audio" else (sortedResolutions.firstOrNull() ?: if (videoInfo.durationSeconds > 0) "HD" else "Auto")
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
                         ) {
@@ -443,10 +447,13 @@ fun VideoDetailScreen(
                             Surface(
                                 color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.25f) else MediaNestColors.Raised,
                                 shape = MediaNestShapes.Chip,
-                                border = BorderStroke(MediaNestSizes.Hairline, if (isAudio) MediaNestColors.AccentDeep else MediaNestColors.Border)
+                                border = BorderStroke(MediaNestSizes.Hairline, if (isAudio) MediaNestColors.AccentDeep else MediaNestColors.Border),
+                                modifier = Modifier.fillMaxHeight()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.ItemGap, vertical = MediaNestSpacing.xs),
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = MediaNestSpacing.ItemGap, vertical = MediaNestSpacing.xs),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                                 ) {
@@ -468,14 +475,20 @@ fun VideoDetailScreen(
                             Surface(
                                 color = MediaNestColors.Raised,
                                 shape = MediaNestShapes.Chip,
-                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
+                                border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
+                                modifier = Modifier.fillMaxHeight()
                             ) {
-                                Text(
-                                    text = topResolution,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
-                                    color = MediaNestColors.Accent,
-                                    modifier = Modifier.padding(horizontal = MediaNestSpacing.ItemGap, vertical = MediaNestSpacing.xs)
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = topResolution,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
+                                        color = MediaNestColors.Accent,
+                                        modifier = Modifier.padding(horizontal = MediaNestSpacing.ItemGap, vertical = MediaNestSpacing.xs)
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(MediaNestSpacing.md))

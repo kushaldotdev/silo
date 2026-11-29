@@ -190,59 +190,77 @@ fun StatisticsScreen(
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Tracked Media",
                                 value = uiState.totalTracked.toString(),
                                 iconRes = R.drawable.ic_mn_video,
                                 subtitle = "library items",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Library Ratio",
                                 value = "${uiState.videoRatioPct}% / ${uiState.audioRatioPct}%",
                                 iconRes = R.drawable.ic_mn_music,
                                 subtitle = "${uiState.videoTrackCount} video • ${uiState.audioTrackCount} audio",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Completion",
                                 value = "${uiState.completionPct}%",
                                 iconRes = R.drawable.ic_mn_check_circle,
                                 subtitle = "${uiState.watchedVideos} of ${uiState.totalTracked} watched",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Total Plays",
                                 value = uiState.totalPlayCount.toString(),
                                 iconRes = R.drawable.ic_mn_play,
                                 subtitle = "playback sessions",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Favorites",
                                 value = uiState.favorites.toString(),
                                 iconRes = R.drawable.ic_mn_heart,
                                 subtitle = "favorited items",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Subscriptions",
                                 value = uiState.subCount.toString(),
                                 iconRes = R.drawable.ic_mn_bell,
                                 subtitle = "${uiState.autoDownloadCount} auto-syncing",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                     }
@@ -260,40 +278,52 @@ fun StatisticsScreen(
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Total Watch Time",
                                 value = formatWatchTime(uiState.totalWatchTimeMillis),
                                 iconRes = R.drawable.ic_mn_history,
                                 subtitle = "cumulative watch time",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Watch This Week",
                                 value = formatWatchTime(uiState.weekWatchTimeMillis),
                                 iconRes = R.drawable.ic_mn_speed,
                                 subtitle = "${uiState.sessionsThisWeek} sessions",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Average Session",
                                 value = formatWatchTime(uiState.avgSessionMillis),
                                 iconRes = R.drawable.ic_mn_play,
                                 subtitle = "per playback session",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Longest Session",
                                 value = formatWatchTime(uiState.longestSessionMillis),
                                 iconRes = R.drawable.ic_mn_star,
                                 subtitle = "single longest session",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                     }
@@ -311,40 +341,52 @@ fun StatisticsScreen(
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Total Downloads",
                                 value = uiState.totalDownloadsCount.toString(),
                                 iconRes = R.drawable.ic_mn_download,
                                 subtitle = formatBytes(uiState.totalDownloadBytes),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Average File Size",
                                 value = formatBytes(uiState.avgFileSizeBytes),
                                 iconRes = R.drawable.ic_mn_file,
                                 subtitle = "per download",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Video Storage",
                                 value = formatBytes(uiState.videoBytes),
                                 iconRes = R.drawable.ic_mn_video,
                                 subtitle = "video files",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Audio Storage",
                                 value = formatBytes(uiState.audioBytes),
                                 iconRes = R.drawable.ic_mn_music,
                                 subtitle = "audio files",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         StatCard(
@@ -398,40 +440,52 @@ fun StatisticsScreen(
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Success Rate",
                                 value = "${uiState.downloadSuccessRate}%",
                                 iconRes = R.drawable.ic_mn_check_circle,
                                 subtitle = "${uiState.completedDownloads} completed",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Completed",
                                 value = uiState.completedDownloads.toString(),
                                 iconRes = R.drawable.ic_mn_download_done,
                                 subtitle = formatBytes(uiState.completedBytes),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Active / Queued",
                                 value = uiState.activeDownloads.toString(),
                                 iconRes = R.drawable.ic_mn_refresh,
                                 subtitle = "in progress",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Failed / Canceled",
                                 value = (uiState.failedDownloads + uiState.canceledDownloads).toString(),
                                 iconRes = R.drawable.ic_mn_warning,
                                 subtitle = "unsuccessful",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                     }
@@ -449,40 +503,52 @@ fun StatisticsScreen(
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Extracted Links",
                                 value = uiState.totalExtractedLinks.toString(),
                                 iconRes = R.drawable.ic_mn_playlist,
                                 subtitle = "in link history",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Single Videos",
                                 value = uiState.videoLinksCount.toString(),
                                 iconRes = R.drawable.ic_mn_video,
                                 subtitle = "video URLs",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
                             StatCard(
                                 title = "Playlist Links",
                                 value = uiState.playlistLinksCount.toString(),
                                 iconRes = R.drawable.ic_mn_playlist,
                                 subtitle = "playlist URLs",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             StatCard(
                                 title = "Channel Links",
                                 value = uiState.channelLinksCount.toString(),
                                 iconRes = R.drawable.ic_mn_channel,
                                 subtitle = "channel URLs",
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                         StatCard(
@@ -883,7 +949,12 @@ fun StatCard(
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(MediaNestSpacing.CardPaddingCompact)) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(MediaNestSpacing.CardPaddingCompact),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -913,23 +984,24 @@ fun StatCard(
                     )
                 }
             }
-            Spacer(Modifier.height(MediaNestSpacing.sm))
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge.tabular().copy(fontWeight = FontWeight.SemiBold),
-                color = MediaNestColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(MediaNestSpacing.xxs))
+            Column(modifier = Modifier.padding(top = MediaNestSpacing.sm)) {
                 Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = MediaNestColors.TextSecondary,
+                    value,
+                    style = MaterialTheme.typography.titleLarge.tabular().copy(fontWeight = FontWeight.SemiBold),
+                    color = MediaNestColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(MediaNestSpacing.xxs))
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MediaNestColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

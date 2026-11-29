@@ -11,14 +11,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -65,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -308,24 +312,31 @@ fun HomeScreen(
                                     modifier = Modifier.padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs)
                                 )
                                 Spacer(Modifier.height(MediaNestSpacing.ItemGap))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = MediaNestSpacing.ScreenHorizontal),
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                                 ) {
-                                    items(currentContinueWatching, key = { it.first.id }) { (vEntity, hEntity) ->
-                                        val totalSec = vEntity.durationSeconds
-                                        val posSec = hEntity.positionMillis / 1000L
-                                        val progressFraction = if (totalSec > 0) (posSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f) else 0f
-                                        val isAudio = vEntity.mediaType.equals("AUDIO", ignoreCase = true)
+                                    currentContinueWatching.forEach { (vEntity, hEntity) ->
+                                        key(vEntity.id) {
+                                            val totalSec = vEntity.durationSeconds
+                                            val posSec = hEntity.positionMillis / 1000L
+                                            val progressFraction = if (totalSec > 0) (posSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f) else 0f
+                                            val isAudio = vEntity.mediaType.equals("AUDIO", ignoreCase = true)
 
-                                        ContinueWatchingCard(
-                                            video = vEntity,
-                                            history = hEntity,
-                                            isAudio = isAudio,
-                                            progressFraction = progressFraction,
-                                            posSec = posSec,
-                                            onClick = { onVideoSelected(vEntity.id) }
-                                        )
+                                            ContinueWatchingCard(
+                                                video = vEntity,
+                                                history = hEntity,
+                                                isAudio = isAudio,
+                                                progressFraction = progressFraction,
+                                                posSec = posSec,
+                                                onClick = { onVideoSelected(vEntity.id) },
+                                                modifier = Modifier.fillMaxHeight()
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -572,6 +583,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(IntrinsicSize.Max)
                                     .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs),
                                 horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                             ) {
@@ -585,9 +597,14 @@ fun HomeScreen(
                                     val isFavorite = favoriteVideoIds.contains(video.videoId)
                                     val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
 
-                                    Box(modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
                                         UnifiedVideoCard(
                                             title = video.title,
+                                            modifier = Modifier.fillMaxHeight(),
                                             serialNumber = index + 1,
                                             channelName = video.channelName,
                                             thumbnailUrl = video.thumbnailUrl,
@@ -812,6 +829,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(IntrinsicSize.Max)
                                     .padding(horizontal = MediaNestSpacing.ScreenHorizontal, vertical = MediaNestSpacing.xs),
                                 horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                             ) {
@@ -825,9 +843,14 @@ fun HomeScreen(
                                     val isFavorite = favoriteVideoIds.contains(video.videoId)
                                     val isDownloaded = allDownloads.any { it.videoId == video.videoId && it.status == DownloadStatus.COMPLETED }
 
-                                    Box(modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
                                         UnifiedVideoCard(
                                             title = video.title,
+                                            modifier = Modifier.fillMaxHeight(),
                                             serialNumber = index + 1,
                                             channelName = video.channelName,
                                             thumbnailUrl = video.thumbnailUrl,
@@ -1527,138 +1550,143 @@ fun ContinueWatchingCard(
             .width(220.dp)
             .clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(MediaNestSpacing.sm)) {
-            // 16:9 Thumbnail Preview with Type Badge, Centered Play Overlay & YouTube Red Progress Strip
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(MediaNestShapes.Chip)
-                    .background(MediaNestColors.PlayerSurface)
-            ) {
-                SubcomposeAsyncImage(
-                    model = video.thumbnailUrl,
-                    contentDescription = video.title,
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(MediaNestSizes.RowCompact),
-                                color = MediaNestColors.Accent,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MediaNestColors.ThumbnailPlaceholder)
-                        )
-                    },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Dark vignette overlay
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(MediaNestSpacing.sm),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                // 16:9 Thumbnail Preview with Type Badge, Centered Play Overlay & YouTube Red Progress Strip
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
-                            )
-                        )
-                )
-
-                // Top-Left Media Type Badge (ic_mn_video or ic_mn_music)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(MediaNestSpacing.xs)
-                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f), MediaNestShapes.Keycap)
-                        .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(MediaNestShapes.Chip)
+                        .background(MediaNestColors.PlayerSurface)
                 ) {
-                    Icon(
-                        painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
-                        contentDescription = if (isAudio) "Audio" else "Video",
-                        tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(MediaNestIconSize.Small)
+                    SubcomposeAsyncImage(
+                        model = video.thumbnailUrl,
+                        contentDescription = video.title,
+                        loading = {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(MediaNestSizes.RowCompact),
+                                    color = MediaNestColors.Accent,
+                                    strokeWidth = 3.dp
+                                )
+                            }
+                        },
+                        error = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MediaNestColors.ThumbnailPlaceholder)
+                            )
+                        },
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                }
 
-                // Centered Play Button Overlay
-                Box(
-                    modifier = Modifier
-                        .size(MediaNestSizes.RowDefault)
-                        .align(Alignment.Center)
-                        .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), CircleShape)
-                        .border(MediaNestSizes.Hairline, MediaNestColors.GlassBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_play),
-                        contentDescription = "Resume",
-                        tint = MediaNestColors.Accent,
-                        modifier = Modifier.size(MediaNestIconSize.Default)
-                    )
-                }
-
-                // Bottom-Right Position Badge
-                if (posSec > 0) {
+                    // Dark vignette overlay
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(bottom = MediaNestSpacing.xs, end = MediaNestSpacing.xs)
-                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), MediaNestShapes.Keycap)
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
+                                )
+                            )
+                    )
+
+                    // Top-Left Media Type Badge (ic_mn_video or ic_mn_music)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(MediaNestSpacing.xs)
+                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.75f), MediaNestShapes.Keycap)
                             .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                     ) {
-                        Text(
-                            text = UiUtils.formatDuration(posSec),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                color = MediaNestColors.TextPrimary,
-                                fontWeight = FontWeight.Medium
-                            ).tabular()
+                        Icon(
+                            painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
+                            contentDescription = if (isAudio) "Audio" else "Video",
+                            tint = MediaNestColors.TextPrimary,
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
-                }
 
-                // Bottom 3dp YouTube Red Progress Strip
-                if (progressFraction > 0f) {
+                    // Centered Play Button Overlay
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .align(Alignment.BottomCenter)
-                            .background(MediaNestColors.ProgressTrack)
+                            .size(MediaNestSizes.RowDefault)
+                            .align(Alignment.Center)
+                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), CircleShape)
+                            .border(MediaNestSizes.Hairline, MediaNestColors.GlassBorder, CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                                .height(3.dp)
-                                .background(MediaNestColors.YouTubeRed)
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_play),
+                            contentDescription = "Resume",
+                            tint = MediaNestColors.Accent,
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
+
+                    // Bottom-Right Position Badge
+                    if (posSec > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = MediaNestSpacing.xs, end = MediaNestSpacing.xs)
+                                .background(MediaNestColors.PlayerSurface.copy(alpha = 0.8f), MediaNestShapes.Keycap)
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
+                        ) {
+                            Text(
+                                text = UiUtils.formatDuration(posSec),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    color = MediaNestColors.TextPrimary,
+                                    fontWeight = FontWeight.Medium
+                                ).tabular()
+                            )
+                        }
+                    }
+
+                    // Bottom 3dp YouTube Red Progress Strip
+                    if (progressFraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(MediaNestColors.ProgressTrack)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                                    .height(3.dp)
+                                    .background(MediaNestColors.YouTubeRed)
+                            )
+                        }
+                    }
                 }
+
+                Spacer(Modifier.height(MediaNestSpacing.ItemGap))
+
+                // Video Title
+                Text(
+                    text = video.title,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextPrimary
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-
-            Spacer(Modifier.height(MediaNestSpacing.ItemGap))
-
-            // Video Title
-            Text(
-                text = video.title,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = MediaNestColors.TextPrimary
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(Modifier.height(MediaNestSpacing.xxs))
 
             // Channel / Meta line
             Text(
@@ -1667,7 +1695,8 @@ fun ContinueWatchingCard(
                     color = MediaNestColors.TextSecondary
                 ).tabular(),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = MediaNestSpacing.xxs)
             )
         }
     }
