@@ -110,6 +110,7 @@ import com.example.silo.data.model.ExtractedVideoInfo
 import com.example.silo.data.model.StreamSource
 import com.example.silo.data.preferences.CollectionsPreferences
 import com.example.silo.ui.viewmodel.ViewMode
+import com.example.silo.ui.components.CardDateMode
 import com.example.silo.ui.components.ChannelOrPlaylistAvatar
 import com.example.silo.ui.components.EndOfListIndicator
 import com.example.silo.ui.components.FullTitlesToggle
@@ -419,6 +420,8 @@ fun HomeScreen(
                                     thumbnailUrl = state.video.thumbnailUrl,
                                     durationSeconds = state.video.durationSeconds,
                                     uploadDate = state.video.uploadDate,
+                                    lastWatchedAt = history?.playedAt,
+                                    dateMode = CardDateMode.PUBLISHED,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
                                     playbackProgressFraction = progressFraction,
@@ -483,6 +486,8 @@ fun HomeScreen(
                                     thumbnailUrl = state.video.thumbnailUrl,
                                     durationSeconds = state.video.durationSeconds,
                                     uploadDate = state.video.uploadDate,
+                                    lastWatchedAt = history?.playedAt,
+                                    dateMode = CardDateMode.PUBLISHED,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
                                     playbackProgressFraction = progressFraction,
@@ -610,6 +615,8 @@ fun HomeScreen(
                                             thumbnailUrl = video.thumbnailUrl,
                                             durationSeconds = video.durationSeconds,
                                             uploadDate = video.uploadDate,
+                                            lastWatchedAt = history?.playedAt,
+                                            dateMode = CardDateMode.PUBLISHED,
                                             isFavorite = isFavorite,
                                             isDownloaded = isDownloaded,
                                             playbackProgressFraction = progressFraction,
@@ -691,6 +698,8 @@ fun HomeScreen(
                                     thumbnailUrl = video.thumbnailUrl,
                                     durationSeconds = video.durationSeconds,
                                     uploadDate = video.uploadDate,
+                                    lastWatchedAt = history?.playedAt,
+                                    dateMode = CardDateMode.PUBLISHED,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
                                     playbackProgressFraction = progressFraction,
@@ -856,6 +865,8 @@ fun HomeScreen(
                                             thumbnailUrl = video.thumbnailUrl,
                                             durationSeconds = video.durationSeconds,
                                             uploadDate = video.uploadDate,
+                                            lastWatchedAt = history?.playedAt,
+                                            dateMode = CardDateMode.PUBLISHED,
                                             isFavorite = isFavorite,
                                             isDownloaded = isDownloaded,
                                             playbackProgressFraction = progressFraction,
@@ -937,6 +948,8 @@ fun HomeScreen(
                                     thumbnailUrl = video.thumbnailUrl,
                                     durationSeconds = video.durationSeconds,
                                     uploadDate = video.uploadDate,
+                                    lastWatchedAt = history?.playedAt,
+                                    dateMode = CardDateMode.PUBLISHED,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
                                     playbackProgressFraction = progressFraction,

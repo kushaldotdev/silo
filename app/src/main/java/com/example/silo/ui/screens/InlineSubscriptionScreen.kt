@@ -71,6 +71,7 @@ import com.example.silo.data.model.ExtractedPlaylistInfo
 import com.example.silo.data.model.ExtractedVideoInfo
 import com.example.silo.data.local.entity.DownloadStatus
 import com.example.silo.data.preferences.CollectionsPreferences
+import com.example.silo.ui.components.CardDateMode
 import com.example.silo.ui.components.ChannelOrPlaylistAvatar
 import com.example.silo.ui.components.GlassCard
 import com.example.silo.ui.components.FullTitlesToggle
@@ -297,6 +298,7 @@ fun InlineSubscriptionScreen(
                             SortCategory.LAST_WATCHED -> UiUtils.nullsLastComparator(isAsc) { v -> playbackHistory.find { it.videoId == v.videoId }?.playedAt }
                             SortCategory.NAME -> if (isAsc) compareBy(String.CASE_INSENSITIVE_ORDER) { it.title } else compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title }
                             SortCategory.DURATION -> if (isAsc) compareBy { it.durationSeconds } else compareByDescending { it.durationSeconds }
+                            SortCategory.SIZE -> if (isAsc) compareBy { (it.durationSeconds * 2500000L) / 8L } else compareByDescending { (it.durationSeconds * 2500000L) / 8L }
                             else -> Comparator { _, _ -> 0 }
                         }
                         if (sortCategory == SortCategory.DATE_ADDED) {
@@ -312,6 +314,7 @@ fun InlineSubscriptionScreen(
                         gridListState = gridListState,
                         listState = listState,
                         fullTitles = fullTitles,
+                        dateMode = if (sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                         headerContent = {
                             PlaylistHeader(
                                 playlist = state.playlist,
@@ -427,6 +430,7 @@ fun InlineSubscriptionScreen(
                                 SortCategory.LAST_WATCHED -> "LAST_WATCHED"
                                 SortCategory.NAME -> "TITLE"
                                 SortCategory.DURATION -> "DURATION"
+                                SortCategory.SIZE -> "SIZE"
                                 else -> "DATE_PUBLISHED"
                             },
                             isAscending = sortDirection == SortDirection.ASC,
@@ -439,12 +443,13 @@ fun InlineSubscriptionScreen(
                                     "LAST_WATCHED" -> SortCategory.LAST_WATCHED
                                     "TITLE", "NAME" -> SortCategory.NAME
                                     "DURATION" -> SortCategory.DURATION
+                                    "SIZE" -> SortCategory.SIZE
                                     else -> SortCategory.DATE_PUBLISHED
                                 }
                                 sortDirection = if (isAscending) SortDirection.ASC else SortDirection.DESC
                                 showSortSheet = false
                             },
-                            options = SiloSortOption.SubscriptionMediaOptions
+                            options = SiloSortOption.DefaultMediaOptions
                         )
                     }
                 }
@@ -474,6 +479,7 @@ fun InlineSubscriptionScreen(
                             SortCategory.LAST_WATCHED -> UiUtils.nullsLastComparator(isAsc) { v -> playbackHistory.find { it.videoId == v.videoId }?.playedAt }
                             SortCategory.NAME -> if (isAsc) compareBy(String.CASE_INSENSITIVE_ORDER) { it.title } else compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title }
                             SortCategory.DURATION -> if (isAsc) compareBy { it.durationSeconds } else compareByDescending { it.durationSeconds }
+                            SortCategory.SIZE -> if (isAsc) compareBy { (it.durationSeconds * 2500000L) / 8L } else compareByDescending { (it.durationSeconds * 2500000L) / 8L }
                             else -> Comparator { _, _ -> 0 }
                         }
                         if (sortCategory == SortCategory.DATE_ADDED) {
@@ -489,6 +495,7 @@ fun InlineSubscriptionScreen(
                         gridListState = gridListState,
                         listState = listState,
                         fullTitles = fullTitles,
+                        dateMode = if (sortCategory == SortCategory.LAST_WATCHED) CardDateMode.LAST_WATCHED else CardDateMode.PUBLISHED,
                         headerContent = {
                             ChannelHeader(
                                 channel = state.channel,
@@ -618,6 +625,7 @@ fun InlineSubscriptionScreen(
                                 SortCategory.LAST_WATCHED -> "LAST_WATCHED"
                                 SortCategory.NAME -> "TITLE"
                                 SortCategory.DURATION -> "DURATION"
+                                SortCategory.SIZE -> "SIZE"
                                 else -> "DATE_PUBLISHED"
                             },
                             isAscending = sortDirection == SortDirection.ASC,
@@ -630,12 +638,13 @@ fun InlineSubscriptionScreen(
                                     "LAST_WATCHED" -> SortCategory.LAST_WATCHED
                                     "TITLE", "NAME" -> SortCategory.NAME
                                     "DURATION" -> SortCategory.DURATION
+                                    "SIZE" -> SortCategory.SIZE
                                     else -> SortCategory.DATE_PUBLISHED
                                 }
                                 sortDirection = if (isAscending) SortDirection.ASC else SortDirection.DESC
                                 showSortSheet = false
                             },
-                            options = SiloSortOption.SubscriptionMediaOptions
+                            options = SiloSortOption.DefaultMediaOptions
                         )
                     }
                 }
@@ -834,7 +843,8 @@ private fun ExtractedVideoListContent(
     onDeleteDownload: (com.example.silo.data.local.entity.DownloadEntity) -> Unit,
     onExtractAudio: (com.example.silo.data.local.entity.DownloadEntity) -> Unit,
     onCopyLink: (ExtractedVideoInfo) -> Unit = {},
-    fullTitles: Boolean = LocalFullTitles.current
+    fullTitles: Boolean = LocalFullTitles.current,
+    dateMode: CardDateMode = CardDateMode.PUBLISHED
 ) {
     if (viewMode == ViewMode.GRID) {
         BoxWithConstraints(
@@ -912,6 +922,8 @@ private fun ExtractedVideoListContent(
                                     thumbnailUrl = video.thumbnailUrl,
                                     durationSeconds = video.durationSeconds,
                                     uploadDate = video.uploadDate,
+                                    lastWatchedAt = history?.playedAt,
+                                    dateMode = dateMode,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
                                     playbackProgressFraction = progressFraction,
@@ -1042,6 +1054,8 @@ private fun ExtractedVideoListContent(
                         thumbnailUrl = video.thumbnailUrl,
                         durationSeconds = video.durationSeconds,
                         uploadDate = video.uploadDate,
+                        lastWatchedAt = history?.playedAt,
+                        dateMode = dateMode,
                         isFavorite = isFavorite,
                         isDownloaded = isDownloaded,
                         playbackProgressFraction = progressFraction,

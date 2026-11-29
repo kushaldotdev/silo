@@ -207,6 +207,8 @@ fun resolveDownloadResolution(
  * Sort categories available in the Downloads screen per Design 2.0 specification.
  */
 enum class DownloadSortCategory(val label: String, val defaultMode: String) {
+    DATE_PUBLISHED("Published Date", "DATE_PUBLISHED_DESC"),
+    LAST_WATCHED("Last Watched", "LAST_WATCHED_DESC"),
     DATE("Date", "DATE_DESC"),
     PROGRESS("Progress", "PROGRESS_DESC"),
     SIZE("Size", "SIZE_DESC"),
@@ -214,6 +216,8 @@ enum class DownloadSortCategory(val label: String, val defaultMode: String) {
 }
 
 fun getSortCategory(mode: String): DownloadSortCategory = when {
+    mode.startsWith("DATE_PUBLISHED") -> DownloadSortCategory.DATE_PUBLISHED
+    mode.startsWith("LAST_WATCHED") -> DownloadSortCategory.LAST_WATCHED
     mode.startsWith("DATE") -> DownloadSortCategory.DATE
     mode.startsWith("PROGRESS") -> DownloadSortCategory.PROGRESS
     mode.startsWith("SIZE") -> DownloadSortCategory.SIZE
@@ -239,11 +243,27 @@ fun toggleSortMode(category: DownloadSortCategory, currentMode: String): String 
  */
 fun sortDownloads(
     downloads: List<DownloadEntity>,
-    sortMode: String = DownloadPreferences.DEFAULT_SORT_MODE
+    sortMode: String = DownloadPreferences.DEFAULT_SORT_MODE,
+    videoMap: Map<String, VideoEntity> = emptyMap()
 ): List<DownloadEntity> {
     val category = getSortCategory(sortMode)
     val isAsc = isSortAscending(sortMode)
     return when (category) {
+        DownloadSortCategory.DATE_PUBLISHED -> {
+            downloads.sortedWith(
+                UiUtils.nullsLastComparator<DownloadEntity, Long>(isAsc) { d ->
+                    val v = videoMap[d.videoId]
+                    UiUtils.parseUploadDate(v?.uploadDate, v?.addedAt)?.time
+                }.thenByDescending { it.downloadedAt }.thenByDescending { it.id }
+            )
+        }
+        DownloadSortCategory.LAST_WATCHED -> {
+            downloads.sortedWith(
+                UiUtils.nullsLastComparator<DownloadEntity, Long>(isAsc) { d ->
+                    listOfNotNull(d.lastPlayedAt, videoMap[d.videoId]?.lastPlayedAt).maxOrNull()
+                }.thenByDescending { it.downloadedAt }.thenByDescending { it.id }
+            )
+        }
         DownloadSortCategory.DATE -> {
             if (isAsc) {
                 downloads.sortedWith(
@@ -319,15 +339,16 @@ fun sortDownloads(
 fun applyQueueOrder(
     downloads: List<DownloadEntity>,
     queueOrder: List<Long>,
-    sortMode: String
+    sortMode: String,
+    videoMap: Map<String, VideoEntity> = emptyMap()
 ): List<DownloadEntity> {
     if (queueOrder.isEmpty()) {
-        return sortDownloads(downloads, sortMode)
+        return sortDownloads(downloads, sortMode, videoMap)
     }
     val downloadMap = downloads.associateBy { it.id }
     val ordered = queueOrder.mapNotNull { downloadMap[it] }
     val remaining = downloads.filterNot { it.id in queueOrder.toSet() }
-    val sortedRemaining = sortDownloads(remaining, sortMode)
+    val sortedRemaining = sortDownloads(remaining, sortMode, videoMap)
     return ordered + sortedRemaining
 }
 
@@ -606,14 +627,14 @@ fun DownloadsScreen(
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val bulkPrepJobs by viewModel.bulkPrepJobs.collectAsStateWithLifecycle()
     val queueOrder by viewModel.queueOrder.collectAsStateWithLifecycle()
-    val sortedDownloads = remember(downloads, sortMode, queueOrder) {
-        applyQueueOrder(downloads ?: emptyList(), queueOrder, sortMode)
+    val videosMap by viewModel.videosMap.collectAsStateWithLifecycle()
+    val sortedDownloads = remember(downloads, sortMode, queueOrder, videosMap) {
+        applyQueueOrder(downloads ?: emptyList(), queueOrder, sortMode, videosMap)
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playingVideoId by viewModel.playingVideoId.collectAsStateWithLifecycle()
     val playingUri by viewModel.playingUri.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
-    val videosMap by viewModel.videosMap.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     // Dialog and interactive states
@@ -1182,25 +1203,18 @@ fun DownloadsScreen(
     if (showSortBottomSheet) {
         val currentCategory = getSortCategory(sortMode)
         val isAsc = isSortAscending(sortMode)
-        val downloadSortOptions = remember {
-            listOf(
-                SiloSortOption(id = "DATE", label = "Date Added", description = "Recently added or downloaded"),
-                SiloSortOption(id = "PROGRESS", label = "Progress", description = "Download completion percentage"),
-                SiloSortOption(id = "SIZE", label = "File Size", description = "Total media storage size"),
-                SiloSortOption(id = "STATUS", label = "Download Status", description = "Active, queued, paused, completed")
-            )
-        }
 
         SiloSortBottomSheet(
             onDismissRequest = { showSortBottomSheet = false },
-            selectedSortBy = currentCategory.name,
+            selectedSortBy = if (currentCategory == DownloadSortCategory.DATE) "DATE_ADDED" else currentCategory.name,
             isAscending = isAsc,
-            options = downloadSortOptions,
+            options = SiloSortOption.DefaultDownloadOptions,
             fullTitles = fullTitles,
             onFullTitlesChange = { fullTitles = it },
             onSortSelected = { newCat, newAsc ->
+                val mappedCat = if (newCat == "DATE_ADDED") "DATE" else newCat
                 val dir = if (newAsc) "ASC" else "DESC"
-                val newMode = "${newCat}_$dir"
+                val newMode = "${mappedCat}_$dir"
                 viewModel.clearCustomOrder()
                 coroutineScope.launch {
                     prefs.setSortMode(newMode)
