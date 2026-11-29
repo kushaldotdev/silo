@@ -171,7 +171,12 @@ separate step unless the request asks for it.
 
 - When a task or session finishes, **`main` must be the only local branch** (`git branch` lists
   only `* main`) and **zero worktrees** may remain (`git worktree list` shows only this
-  checkout).
+  checkout). **`main` is also the only branch on GitHub (`origin`)** — never push feature/lane
+  branches to GitHub (and never push at all unless explicitly asked).
+- **Check before removing existing worktrees:** Before removing any worktree that is not yours
+  (or at session close), verify no other agent is actively working in it (`git -C <dir> status --porcelain`,
+  active processes/subagents) so no in-progress work is lost; only remove idle/finished worktrees
+  after landing or confirming they are safe to remove.
 - **One clean commit per fix explaining what it fixed** — no `Merge branch '...'` commits left in
   local `main`. Cherry-pick, squash-per-fix, or `git rebase` onto the starting `main` commit (amending/linearizing only unpublished local commits) so every fix reads as a clear single commit.
 
@@ -248,8 +253,10 @@ scripts/dev/fast-test.sh <Test> # incremental unit test loop
 ```
 
 `NEST_ABI=x86_64` / `--abi <abi>` / `--all-abis` / `--offline` also work with `scripts/nest.sh up`.
-Downside: an `x86_64`-filtered APK will **not** install on an `arm64-v8a` phone without `--all-abis`
-or `--abi arm64-v8a`.
+Side effects to keep in mind:
+- An `x86_64`-filtered APK will **not** install on an `arm64-v8a` phone without `--all-abis` or `--abi arm64-v8a`.
+- `--offline` skips network dependency resolution; omit it after adding or updating a dependency.
+- `scripts/dev/emulator.sh up` and `scripts/ad.sh prep-emulator` set `window_animation_scale`, `transition_animation_scale`, and `animator_duration_scale` to `0` on the emulator for faster `--settle`; set them back to `1` if you need to inspect visual animations.
 
 Requires `JAVA_HOME` = JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`) and `local.properties`
 pointing at `sdk.dir=/home/kushal/Android/Sdk`; `build.sh` sets both and writes logs to
