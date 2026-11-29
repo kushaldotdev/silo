@@ -17,9 +17,60 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CMD="${1:-help}"; shift || true
 
 bootstrap() {
-  "$HERE/dev/build.sh" "$@" || return 1
+  local build_args=()
+  local install_args=()
+  local all_abis=0
+  local has_abi=0
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --force)
+        build_args+=("$1")
+        install_args+=("$1")
+        ;;
+      --uninstall)
+        install_args+=("$1")
+        ;;
+      clean|--offline)
+        build_args+=("$1")
+        ;;
+      --all-abis)
+        all_abis=1
+        has_abi=0
+        build_args+=("$1")
+        ;;
+      --abi)
+        [ "$#" -ge 2 ] || die "--abi requires a value"
+        all_abis=0
+        has_abi=1
+        build_args+=("$1" "$2")
+        shift
+        ;;
+      --abi=*)
+        all_abis=0
+        has_abi=1
+        build_args+=("$1")
+        ;;
+      *)
+        die "unknown arg: $1"
+        ;;
+    esac
+    shift
+  done
+
+  if [ "$all_abis" -eq 0 ] && [ "$has_abi" -eq 0 ] && [ -z "${NEST_ABI:-}" ]; then
+    if ! nest_is_booted 2>/dev/null; then
+      case "${NEST_AVD:-}" in
+        ""|nest_hw|nest_api36)
+          export NEST_ABI="x86_64"
+          ;;
+      esac
+    fi
+  fi
+
+  "$HERE/dev/build.sh" ${build_args[@]+"${build_args[@]}"} || return 1
   "$HERE/dev/emulator.sh" up || return 1
-  "$HERE/dev/install.sh" "$@" || return 1
+  "$HERE/dev/install.sh" ${install_args[@]+"${install_args[@]}"} || return 1
 }
 
 case "$CMD" in

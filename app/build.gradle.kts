@@ -22,6 +22,16 @@ android {
         versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val targetAbi = providers.gradleProperty("nestAbi").orNull
+        if (!targetAbi.isNullOrBlank()) {
+            val abis = targetAbi.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            if (abis.isNotEmpty()) {
+                ndk {
+                    abiFilters.addAll(abis)
+                }
+            }
+        }
     }
 
     signingConfigs {

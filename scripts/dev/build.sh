@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # scripts/dev/build.sh — incremental build with a fast no-op path.
 #
-#   scripts/dev/build.sh          build debug APK (skips Gradle entirely if up to date)
-#   scripts/dev/build.sh --force  always run Gradle
-#   scripts/dev/build.sh clean    clean then build
+#   scripts/dev/build.sh              build debug APK (skips Gradle entirely if up to date)
+#   scripts/dev/build.sh --force      always run Gradle
+#   scripts/dev/build.sh --abi <abi>  filter native ABIs (or set NEST_ABI=<abi>)
+#   scripts/dev/build.sh --all-abis   build universal APK (clears NEST_ABI)
+#   scripts/dev/build.sh --offline    pass --offline to Gradle
+#   scripts/dev/build.sh clean        clean then build
 #
 # Speed notes:
 #  - Keeps the Gradle daemon warm unless an emulator competes for RAM inside
@@ -15,10 +18,34 @@ set -uo pipefail
 . "$(dirname "$0")/../lib/common.sh"
 cd "$NEST_ROOT" || die "cannot cd $NEST_ROOT"
 
-FORCE=0; DO_CLEAN=0
-for a in "$@"; do
-  case "$a" in --force) FORCE=1 ;; clean) DO_CLEAN=1 ;; *) die "unknown arg: $a" ;; esac
+FORCE=0; DO_CLEAN=0; OFFLINE=0; ALL_ABIS=0
+NEST_ABI="${NEST_ABI:-}"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --force) FORCE=1 ;;
+    clean) DO_CLEAN=1 ;;
+    --offline) OFFLINE=1 ;;
+    --all-abis) ALL_ABIS=1; NEST_ABI="" ;;
+    --abi)
+      shift
+      [ "$#" -gt 0 ] || die "--abi requires a value"
+      ALL_ABIS=0
+      NEST_ABI="$1"
+      ;;
+    --abi=*)
+      ALL_ABIS=0
+      NEST_ABI="${1#--abi=}"
+      ;;
+    *) die "unknown arg: $1" ;;
+  esac
+  shift
 done
+
+if [ -z "$NEST_ABI" ] && [ "$ALL_ABIS" -eq 0 ]; then
+  if nest_is_booted 2>/dev/null; then
+    NEST_ABI="$(sh_ getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r\n ' || true)"
+  fi
+fi
 
 [ -n "$NEST_SDK" ] || die "Android SDK not found; set ANDROID_HOME"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
@@ -29,9 +56,12 @@ printf 'sdk.dir=%s\n' "$NEST_SDK" > local.properties
 # turns every run into a full Gradle invocation.
 stamp="$NEST_CACHE/.srchash"
 srchash() {
-  find app/src gradle app/build.gradle.kts build.gradle.kts settings.gradle.kts \
-       gradle.properties -type f 2>/dev/null \
-    | sort | xargs -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1
+  {
+    printf 'abi=%s\n' "${NEST_ABI:-all}"
+    find app/src gradle app/build.gradle.kts build.gradle.kts settings.gradle.kts \
+         gradle.properties -type f 2>/dev/null \
+      | sort | xargs -r sha256sum 2>/dev/null
+  } | sha256sum | cut -d' ' -f1
 }
 CUR_HASH="$(srchash)"
 if [ "$FORCE" -eq 0 ] && [ "$DO_CLEAN" -eq 0 ] && [ -f "$NEST_APK" ] \
@@ -42,6 +72,8 @@ fi
 
 ARGS=(:app:assembleDebug --console=plain)
 [ "$DO_CLEAN" -eq 1 ] && ARGS=(clean "${ARGS[@]}")
+[ "$OFFLINE" -eq 1 ] && ARGS+=(--offline)
+[ -n "$NEST_ABI" ] && ARGS+=("-PnestAbi=$NEST_ABI")
 
 # `core.fileMode=false` is set in this repo (Windows-era config), so a freshly created
 # `git worktree` checks out gradlew as 664 and `./gradlew` fails with "Permission denied"
