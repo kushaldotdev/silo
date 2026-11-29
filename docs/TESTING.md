@@ -1,4 +1,4 @@
-# Testing MediaNest by Actually Driving the App
+# Testing Silo by Actually Driving the App
 
 This file is the contract for **any agent** (pi, Claude Code, Codex, opencode, Cursor, or a
 human) working in this repo. It is not documentation about testing — it is the procedure you
