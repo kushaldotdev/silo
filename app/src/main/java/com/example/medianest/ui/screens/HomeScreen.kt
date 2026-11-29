@@ -51,6 +51,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import com.example.medianest.ui.components.FullWidthBanner
+import com.example.medianest.ui.components.MediaNestButton
+import com.example.medianest.ui.components.MediaNestButtonSize
+import com.example.medianest.ui.components.MediaNestButtonVariant
 import com.example.medianest.ui.components.MediaNestSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1786,78 +1789,89 @@ fun QuickPasteSearchPill(
 ) {
     val context = LocalContext.current
 
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MediaNestColors.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-    ) {
-        Row(
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Row 1: Full-width Search / URL Input Pill for maximum URL visibility
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MediaNestColors.Card,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MediaNestColors.Border),
             modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 14.dp, end = 6.dp),
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 14.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mn_youtube),
+                    contentDescription = null,
+                    tint = MediaNestColors.YouTubeRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = "Search or paste URL...",
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                color = MediaNestColors.TextSecondary.copy(alpha = 0.75f)
+                            )
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 14.sp,
+                            color = MediaNestColors.TextPrimary,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        cursorBrush = SolidColor(MediaNestColors.Accent),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Go
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { onExtractClick() }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (value.isNotEmpty()) {
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(
+                        onClick = { onValueChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_close),
+                            contentDescription = "Clear",
+                            tint = MediaNestColors.TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Row 2: Balanced Action Row — compact secondary Paste + dominant solid Extract
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_mn_youtube),
-                contentDescription = null,
-                tint = MediaNestColors.YouTubeRed,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = "Search or paste URL...",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = MediaNestColors.TextSecondary.copy(alpha = 0.75f)
-                        )
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 14.sp,
-                        color = MediaNestColors.TextPrimary,
-                        fontWeight = FontWeight.Normal
-                    ),
-                    cursorBrush = SolidColor(MediaNestColors.Accent),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { onExtractClick() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            if (value.isNotEmpty()) {
-                IconButton(
-                    onClick = { onValueChange("") },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_close),
-                        contentDescription = "Clear",
-                        tint = MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(4.dp))
-
-            // PASTE Button
-            IconButton(
+            MediaNestButton(
+                text = "Paste",
                 onClick = {
                     try {
                         val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -1871,33 +1885,30 @@ fun QuickPasteSearchPill(
                     } catch (_: Exception) {
                     }
                 },
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MediaNestColors.Accent,
-                    contentColor = MediaNestColors.OnAccent
-                ),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mn_paste),
-                    contentDescription = "Paste",
-                    tint = MediaNestColors.OnAccent,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+                variant = MediaNestButtonVariant.Secondary,
+                size = MediaNestButtonSize.Standard,
+                shape = CircleShape,
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_paste),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+            )
 
-            Spacer(Modifier.width(4.dp))
-
-            // EXTRACT Button
-            IconButton(
+            MediaNestButton(
                 onClick = onExtractClick,
                 enabled = !isLoading,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MediaNestColors.Accent,
-                    contentColor = MediaNestColors.OnAccent,
-                    disabledContainerColor = MediaNestColors.Accent.copy(alpha = 0.4f),
-                    disabledContentColor = MediaNestColors.OnAccent.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.size(36.dp)
+                variant = MediaNestButtonVariant.Primary,
+                size = MediaNestButtonSize.Standard,
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1.75f)
+                    .height(42.dp)
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
@@ -1905,12 +1916,25 @@ fun QuickPasteSearchPill(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Extracting…",
+                        style = MediaNestButtonSize.Standard.textStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_extract),
-                        contentDescription = "Extract",
-                        tint = MediaNestColors.OnAccent,
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Extract",
+                        style = MediaNestButtonSize.Standard.textStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
