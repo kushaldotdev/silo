@@ -13,7 +13,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,34 +36,57 @@ class SubscriptionRepository @Inject constructor(
         }
     }
 
-    init {
-        @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
-        GlobalScope.launch(Dispatchers.IO) {
-            runCatching {
-                val all = subscriptionDao.getAllSubscriptionsOnce()
-                for (sub in all) {
-                    if (sub.sourceType == "channel") {
-                        val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
-                        if (!cleaned.startsWith("UC")) {
-                            runCatching {
-                                val channelInfo = youTubeExtractor.extractChannel(sub.sourceId)
-                                val resolvedId = channelInfo.channelId
-                                if (resolvedId.isNotEmpty() && resolvedId.startsWith("UC")) {
-                                    subscriptionDao.update(sub.copy(sourceId = resolvedId))
-                                }
-                            }
-                        } else if (cleaned != sub.sourceId) {
-                            subscriptionDao.update(sub.copy(sourceId = cleaned))
-                        }
-                    } else if (sub.sourceType == "playlist") {
-                        val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
-                        if (cleaned != sub.sourceId) {
-                            subscriptionDao.update(sub.copy(sourceId = cleaned))
+    internal fun needsNormalization(sub: SubscriptionEntity): Boolean {
+        return when (sub.sourceType) {
+            "channel" -> {
+                val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
+                !cleaned.startsWith("UC") || cleaned != sub.sourceId
+            }
+            "playlist" -> {
+                val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
+                cleaned != sub.sourceId
+            }
+            else -> false
+        }
+    }
+
+    suspend fun countSubscriptionsNeedingNormalization(): Int {
+        return subscriptionDao.getAllSubscriptionsOnce().count(::needsNormalization)
+    }
+
+    suspend fun normalizeSubscriptions(
+        onProgress: suspend (processed: Int, total: Int, currentName: String) -> Unit = { _, _, _ -> }
+    ): Int {
+        val toNormalize = subscriptionDao.getAllSubscriptionsOnce().filter(::needsNormalization)
+        if (toNormalize.isEmpty()) return 0
+
+        var updatedCount = 0
+        toNormalize.forEachIndexed { index, sub ->
+            onProgress(index, toNormalize.size, sub.name.ifBlank { sub.sourceId })
+            if (sub.sourceType == "channel") {
+                val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
+                if (!cleaned.startsWith("UC")) {
+                    runCatching {
+                        val channelInfo = youTubeExtractor.extractChannel(sub.sourceId)
+                        val resolvedId = channelInfo.channelId
+                        if (resolvedId.isNotEmpty() && resolvedId.startsWith("UC")) {
+                            subscriptionDao.update(sub.copy(sourceId = resolvedId))
+                            updatedCount++
                         }
                     }
+                } else if (cleaned != sub.sourceId) {
+                    subscriptionDao.update(sub.copy(sourceId = cleaned))
+                    updatedCount++
+                }
+            } else if (sub.sourceType == "playlist") {
+                val cleaned = cleanSourceId(sub.sourceType, sub.sourceId)
+                if (cleaned != sub.sourceId) {
+                    subscriptionDao.update(sub.copy(sourceId = cleaned))
+                    updatedCount++
                 }
             }
         }
+        return updatedCount
     }
 
     fun getAllSubscriptions(): Flow<List<SubscriptionEntity>> = subscriptionDao.getAllSubscriptions()

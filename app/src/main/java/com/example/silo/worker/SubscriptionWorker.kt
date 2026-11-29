@@ -1,14 +1,21 @@
 package com.example.silo.worker
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.example.silo.MainActivity
+import com.example.silo.R
+import com.example.silo.data.local.dao.VideoDao
 import com.example.silo.data.local.entity.DownloadEntity
 import com.example.silo.data.local.entity.DownloadStatus
-import com.example.silo.data.local.dao.VideoDao
 import com.example.silo.data.preferences.DownloadPreferences
 import com.example.silo.data.repository.DownloadRepository
 import com.example.silo.data.repository.SubscriptionRepository
@@ -17,6 +24,7 @@ import com.example.silo.service.DownloadService
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import java.util.UUID
 
 @HiltWorker
 class SubscriptionWorker @AssistedInject constructor(
@@ -29,13 +37,48 @@ class SubscriptionWorker @AssistedInject constructor(
     private val videoDao: VideoDao
 ) : CoroutineWorker(appContext, workerParams) {
 
+    companion object {
+        const val CHANNEL_ID = "subscriptions"
+        const val NOTIFICATION_ID = 2009
+        const val SUMMARY_NOTIFICATION_ID = 2010
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        return createForegroundInfo(0, 0, "Checking subscriptions…")
+    }
+
     override suspend fun doWork(): Result {
         val subscriptions = subscriptionRepository.getAllSubscriptionsOnce()
-        var shouldRetry = false
+        if (subscriptions.isEmpty()) {
+            return Result.success()
+        }
 
-        for (sub in subscriptions) {
+        try {
+            setForeground(createForegroundInfo(0, subscriptions.size, "Checking subscriptions…"))
+        } catch (e: Exception) {
+            android.util.Log.w("SubscriptionWorker", "Failed to promote to foreground: ${e.message}")
+        }
+
+        var shouldRetry = false
+        var newVideosCount = 0
+        var queuedDownloadsCount = 0
+
+        for ((index, sub) in subscriptions.withIndex()) {
             try {
+                try {
+                    setForeground(
+                        createForegroundInfo(
+                            processed = index,
+                            total = subscriptions.size,
+                            currentName = sub.name.ifBlank { "Checking subscription" }
+                        )
+                    )
+                } catch (_: Exception) {
+                }
+
                 val newVideos = subscriptionRepository.checkForUpdates(sub)
+                newVideosCount += newVideos.size
+
                 if (newVideos.isNotEmpty() && sub.autoDownload) {
                     for (video in newVideos) {
                         try {
@@ -59,16 +102,20 @@ class SubscriptionWorker @AssistedInject constructor(
                                         status = DownloadStatus.QUEUED,
                                         title = video.title,
                                         thumbnailUrl = video.thumbnailUrl,
-                                        downloadUuid = java.util.UUID.randomUUID().toString(),
+                                        downloadUuid = UUID.randomUUID().toString(),
                                         outputRoot = downloadPreferences.downloadFolder.first()
                                     )
-                                    downloadRepository.insert(entity)
+                                    if (downloadRepository.insert(entity) > 0L) {
+                                        queuedDownloadsCount++
+                                    }
                                     try {
                                         applicationContext.startForegroundService(
                                             Intent(applicationContext, DownloadService::class.java)
                                         )
                                     } catch (e: Exception) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is android.app.ForegroundServiceStartNotAllowedException) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                            e is android.app.ForegroundServiceStartNotAllowedException
+                                        ) {
                                             shouldRetry = true
                                         }
                                     }
@@ -83,7 +130,84 @@ class SubscriptionWorker @AssistedInject constructor(
                 // Skip subscription if check fails
             }
         }
+
+        if (newVideosCount > 0 || queuedDownloadsCount > 0) {
+            showSummaryNotification(newVideosCount, queuedDownloadsCount)
+        }
+
         return if (shouldRetry) Result.retry() else Result.success()
+    }
+
+    private fun createForegroundInfo(
+        processed: Int,
+        total: Int,
+        currentName: String
+    ): ForegroundInfo {
+        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingTap = PendingIntent.getActivity(
+            applicationContext,
+            NOTIFICATION_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val progressText = if (total > 0) {
+            "$processed of $total: $currentName"
+        } else {
+            currentName
+        }
+
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Checking subscriptions")
+            .setContentText(progressText)
+            .setContentIntent(pendingTap)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(total.coerceAtLeast(1), processed.coerceIn(0, total.coerceAtLeast(1)), total <= 0)
+            .build()
+
+        val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            0
+        }
+
+        return ForegroundInfo(NOTIFICATION_ID, notification, foregroundServiceType)
+    }
+
+    private fun showSummaryNotification(newVideosCount: Int, queuedDownloadsCount: Int) {
+        val tapIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingTap = PendingIntent.getActivity(
+            applicationContext,
+            SUMMARY_NOTIFICATION_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val text = buildString {
+            append("Found $newVideosCount new video${if (newVideosCount == 1) "" else "s"}")
+            if (queuedDownloadsCount > 0) {
+                append(", queued $queuedDownloadsCount download${if (queuedDownloadsCount == 1) "" else "s"}")
+            }
+        }
+
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Subscriptions updated")
+            .setContentText(text)
+            .setContentIntent(pendingTap)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(applicationContext).notify(SUMMARY_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun parseQuality(quality: String): Int {

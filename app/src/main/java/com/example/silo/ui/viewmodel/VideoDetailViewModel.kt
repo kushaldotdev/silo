@@ -125,7 +125,14 @@ class VideoDetailViewModel @Inject constructor(
             HomeViewModel.lastResultCache.remove(videoId)
             viewModelScope.launch {
                 try {
-                    syncManager.sync()
+                    val workId = com.example.silo.worker.WorkScheduler.enqueueOneTimeSync(context)
+                    kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                        androidx.work.WorkManager.getInstance(context)
+                            .getWorkInfoByIdFlow(workId)
+                            .first { it == null || it.state.isFinished }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     android.util.Log.e("VideoDetailViewModel", "Failed to sync during pull-to-refresh", e)
                 }

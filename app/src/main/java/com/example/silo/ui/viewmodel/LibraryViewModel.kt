@@ -794,33 +794,25 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun deleteFolder(folder: FolderEntity, deleteDownloads: Boolean) {
-        viewModelScope.launch {
-            if (deleteDownloads) {
-                try {
-                    val videosInFolder = getVideosInFolderRecursive(folder.id)
-                    videosInFolder.forEach { video ->
-                        if (video.localFilePath.isNotEmpty()) {
-                            try {
-                                val file = File(video.localFilePath)
-                                if (file.exists()) file.delete()
-                            } catch (e: Exception) {}
-                            videoDao.update(video.copy(localFilePath = ""))
-                        }
-                        val downloads = downloadRepository.getLocalDownloadsForVideo(video.id)
-                        downloads.forEach { download ->
-                            downloadRepository.delete(download)
-                        }
-                    }
-                } catch (e: Exception) {}
+        val currentStack = _uiState.value.folderStack.filter { it.id != folder.id }
+        val currentSelected = if (_uiState.value.selectedFolder?.id == folder.id) {
+            currentStack.lastOrNull()
+        } else {
+            _uiState.value.selectedFolder
+        }
+        _uiState.value = _uiState.value.copy(selectedFolder = currentSelected, folderStack = currentStack)
+
+        if (deleteDownloads) {
+            com.example.silo.worker.WorkScheduler.enqueueLibraryFolderDeletion(
+                context = context,
+                folderId = folder.id,
+                folderName = folder.name,
+                deleteDownloads = true
+            )
+        } else {
+            viewModelScope.launch {
+                folderDao.delete(folder)
             }
-            folderDao.delete(folder)
-            val currentStack = _uiState.value.folderStack.filter { it.id != folder.id }
-            val currentSelected = if (_uiState.value.selectedFolder?.id == folder.id) {
-                currentStack.lastOrNull()
-            } else {
-                _uiState.value.selectedFolder
-            }
-            _uiState.value = _uiState.value.copy(selectedFolder = currentSelected, folderStack = currentStack)
         }
     }
 
@@ -918,11 +910,20 @@ class LibraryViewModel @Inject constructor(
     fun deleteSelectedVideos(deleteDownloads: Boolean) {
         val videoIds = _uiState.value.selectedVideoIds.toList()
         if (videoIds.isEmpty()) return
-        viewModelScope.launch {
-            videoIds.forEach { vid ->
-                deleteSingleVideo(vid, deleteDownloads)
+        _uiState.value = _uiState.value.copy(selectedVideoIds = emptySet(), isSelectionMode = false)
+
+        if (deleteDownloads) {
+            com.example.silo.worker.WorkScheduler.enqueueLibraryVideosDeletion(
+                context = context,
+                videoIds = videoIds,
+                deleteDownloads = true
+            )
+        } else {
+            viewModelScope.launch {
+                videoIds.forEach { vid ->
+                    deleteSingleVideo(vid, deleteDownload = false)
+                }
             }
-            _uiState.value = _uiState.value.copy(selectedVideoIds = emptySet(), isSelectionMode = false)
         }
     }
 

@@ -95,7 +95,23 @@ class SiloApp : Application(), Configuration.Provider, ImageLoaderFactory {
             .build()
         NotificationManagerCompat.from(this).createNotificationChannel(updateChannel)
 
+        val subscriptionsChannel = NotificationChannelCompat.Builder("subscriptions", NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName("Subscriptions")
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(subscriptionsChannel)
+
+        val syncChannel = NotificationChannelCompat.Builder("sync", NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName("Cloud Sync")
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(syncChannel)
+
+        val libraryOpsChannel = NotificationChannelCompat.Builder("library_operations", NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName("Library Operations")
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(libraryOpsChannel)
+
         WorkScheduler.scheduleSubscriptionCheck(this)
+        WorkScheduler.enqueueSubscriptionNormalization(this)
 
         // Schedule auto update-check on app startup if enabled
         MainScope().launch {

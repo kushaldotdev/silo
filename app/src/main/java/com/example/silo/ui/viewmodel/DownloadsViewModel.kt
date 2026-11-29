@@ -229,7 +229,14 @@ class DownloadsViewModel @Inject constructor(
 
     private suspend fun syncAfterLocalReconcile() {
         try {
-            syncManager.sync()
+            val workId = WorkScheduler.enqueueOneTimeSync(context)
+            kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                androidx.work.WorkManager.getInstance(context)
+                    .getWorkInfoByIdFlow(workId)
+                    .first { it == null || it.state.isFinished }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("DownloadsViewModel", "Failed to sync during pull-to-refresh", e)
         }
