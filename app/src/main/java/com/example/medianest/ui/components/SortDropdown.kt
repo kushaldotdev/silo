@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.ripple
@@ -23,10 +22,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 /**
  * Data model for sortable options in MediaNest.
@@ -162,13 +164,13 @@ fun MediaNestSortBottomSheet(
         containerColor = MediaNestColors.Raised,
         contentColor = MediaNestColors.TextPrimary,
         scrimColor = MediaNestColors.Scrim,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = MediaNestShapes.Sheet,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .width(40.dp)
-                    .height(4.dp)
+                    .padding(top = MediaNestSpacing.md, bottom = MediaNestSpacing.xs)
+                    .width(MediaNestSpacing.section)
+                    .height(MediaNestSpacing.xs)
                     .clip(CircleShape)
                     .background(MediaNestColors.Border)
             )
@@ -178,16 +180,16 @@ fun MediaNestSortBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = MediaNestSpacing.lg)
+                .padding(bottom = MediaNestSpacing.xxl)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.lg)
         ) {
             // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = MediaNestSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -208,27 +210,27 @@ fun MediaNestSortBottomSheet(
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_close),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Small)
                     )
                 }
             }
 
             HorizontalDivider(
-                thickness = 1.dp,
+                thickness = MediaNestSizes.Hairline,
                 color = MediaNestColors.Border
             )
 
             // Category section
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
             ) {
                 Text(
-                    text = "SORT BY",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MediaNestColors.TextSecondary,
-                    letterSpacing = 0.5.sp
+                    text = "Sort by",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediaNestColors.TextSecondary
+                    )
                 )
 
                 options.forEach { option ->
@@ -247,14 +249,14 @@ fun MediaNestSortBottomSheet(
             if (showDirectionSection) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm)
                 ) {
                     Text(
-                        text = "ORDER",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediaNestColors.TextSecondary,
-                        letterSpacing = 0.5.sp
+                        text = "Order",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaNestColors.TextSecondary
+                        )
                     )
 
                     val directionOptions = listOf(
@@ -280,7 +282,7 @@ fun MediaNestSortBottomSheet(
             // Full titles section
             if (fullTitles != null && onFullTitlesChange != null) {
                 HorizontalDivider(
-                    thickness = 1.dp,
+                    thickness = MediaNestSizes.Hairline,
                     color = MediaNestColors.Border
                 )
                 FullTitlesToggle(
@@ -290,12 +292,12 @@ fun MediaNestSortBottomSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
             // Action buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 MediaNestButton(
                     text = "Cancel",
@@ -331,11 +333,11 @@ private fun SortOptionRow(
 
     val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) MediaNestColors.Card else Color.Transparent,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "sortOptionRowBg"
     )
 
-    val border = if (isSelected) BorderStroke(1.dp, MediaNestColors.Border) else null
+    val border = if (isSelected) BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border) else null
 
     Surface(
         modifier = Modifier
@@ -354,15 +356,15 @@ private fun SortOptionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
         ) {
             // Icon
             if (option.iconRes != null) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(MediaNestSizes.RowDefault)
                         .clip(CircleShape)
                         .background(if (isSelected) MediaNestColors.AccentDeep else MediaNestColors.Raised),
                     contentAlignment = Alignment.Center
@@ -371,7 +373,7 @@ private fun SortOptionRow(
                         painter = painterResource(option.iconRes),
                         contentDescription = null,
                         tint = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(MediaNestIconSize.Default)
                     )
                 }
             }
@@ -409,7 +411,7 @@ private fun SortOptionRow(
                     painter = painterResource(R.drawable.ic_mn_check),
                     contentDescription = "Selected",
                     tint = MediaNestColors.Accent,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(MediaNestIconSize.Action)
                 )
             }
         }
@@ -442,7 +444,7 @@ fun MediaNestSortButton(
                 painter = painterResource(R.drawable.ic_mn_sort),
                 contentDescription = "Sort",
                 tint = MediaNestColors.TextPrimary,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(MediaNestIconSize.Small)
             )
         }
     )
@@ -472,7 +474,7 @@ fun MediaNestSortDropdownMenu(
                 text = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                     ) {
                         Text(
                             text = option.label,
@@ -483,7 +485,7 @@ fun MediaNestSortDropdownMenu(
                             Text(
                                 text = if (isAscending) "↑" else "↓",
                                 color = MediaNestColors.Accent,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -494,7 +496,7 @@ fun MediaNestSortDropdownMenu(
                             painter = painterResource(iconRes),
                             contentDescription = null,
                             tint = if (isSelected) MediaNestColors.Accent else MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
                 },
@@ -504,7 +506,7 @@ fun MediaNestSortDropdownMenu(
                             painter = painterResource(R.drawable.ic_mn_check),
                             contentDescription = "Selected",
                             tint = MediaNestColors.Accent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 } else null,

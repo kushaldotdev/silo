@@ -7,8 +7,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.example.medianest.R
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 
 @Composable
 fun WatchCountDialog(
@@ -26,7 +28,7 @@ fun WatchCountDialog(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
             ) {
                 Text(
                     text = videoTitle,
@@ -36,8 +38,8 @@ fun WatchCountDialog(
                 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(vertical = 8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.lg),
+                    modifier = Modifier.padding(vertical = MediaNestSpacing.sm)
                 ) {
                     IconButton(
                         onClick = { if (count > 0) count-- },
@@ -47,13 +49,14 @@ fun WatchCountDialog(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_chevron_down),
-                            contentDescription = "Decrease count"
+                            contentDescription = "Decrease count",
+                            modifier = Modifier.size(MediaNestIconSize.Action)
                         )
                     }
 
                     Text(
                         text = count.toString(),
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge.tabular()
                     )
 
                     IconButton(
@@ -64,7 +67,8 @@ fun WatchCountDialog(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_chevron_up),
-                            contentDescription = "Increase count"
+                            contentDescription = "Increase count",
+                            modifier = Modifier.size(MediaNestIconSize.Action)
                         )
                     }
                 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -22,9 +23,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
 
 /**
@@ -46,7 +49,7 @@ fun <T> PillTabRow(
     label: (T) -> String,
     iconRes: (T) -> Int? = { null },
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.sm),
     scrollState: ScrollState = rememberScrollState()
 ) {
     Row(
@@ -54,14 +57,14 @@ fun <T> PillTabRow(
             .fillMaxWidth()
             .horizontalScroll(scrollState)
             .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { item ->
             val isSelected = item == selected
             val pillBg = if (isSelected) MediaNestColors.AccentDeep else MediaNestColors.Card
             val contentColor = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary
-            val border = if (isSelected) null else BorderStroke(1.dp, MediaNestColors.Border)
+            val border = if (isSelected) null else BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
             val iconDrawableRes = iconRes(item)
             val shape = RoundedCornerShape(999.dp)
             val interactionSource = remember { MutableInteractionSource() }
@@ -81,23 +84,24 @@ fun <T> PillTabRow(
                     )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
                 ) {
                     if (iconDrawableRes != null && iconDrawableRes != 0) {
                         Icon(
                             painter = painterResource(iconDrawableRes),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(MediaNestIconSize.Small),
                             tint = contentColor
                         )
                     }
                     Text(
                         text = label(item),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = contentColor
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = contentColor
+                        )
                     )
                 }
             }

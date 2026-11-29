@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -29,6 +28,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.MediaNestTypography
+import com.example.medianest.ui.theme.tabular
 
 /**
  * Visual variants for MediaNest buttons following Design 2.0 specifications.
@@ -65,49 +70,43 @@ enum class MediaNestButtonSize(
     val iconSize: Dp,
     val iconSpacing: Dp
 ) {
-    /** Standard button size: min-height 40dp, 16dp horizontal padding. */
+    /** Standard button size: min-height 44dp, 16dp horizontal padding. */
     Standard(
-        minHeight = 40.dp,
-        horizontalPadding = 16.dp,
+        minHeight = MediaNestSizes.ButtonDefault,
+        horizontalPadding = MediaNestSpacing.lg,
         verticalPadding = 0.dp,
-        textStyle = TextStyle(
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.1.sp
+        textStyle = MediaNestTypography.labelLarge.copy(
+            fontWeight = FontWeight.SemiBold
         ),
-        defaultShape = RoundedCornerShape(20.dp),
-        iconSize = 18.dp,
-        iconSpacing = 8.dp
+        defaultShape = MediaNestShapes.Panel,
+        iconSize = MediaNestIconSize.Default,
+        iconSpacing = MediaNestSpacing.InlineGap
     ),
 
     /** Small button size: min-height 32dp, 12dp horizontal padding, pill shape. */
     Small(
-        minHeight = 32.dp,
-        horizontalPadding = 12.dp,
+        minHeight = MediaNestSizes.RowCompact,
+        horizontalPadding = MediaNestSpacing.md,
         verticalPadding = 0.dp,
-        textStyle = TextStyle(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.1.sp
+        textStyle = MediaNestTypography.labelMedium.copy(
+            fontWeight = FontWeight.SemiBold
         ),
         defaultShape = CircleShape,
-        iconSize = 16.dp,
-        iconSpacing = 6.dp
+        iconSize = MediaNestIconSize.Small,
+        iconSpacing = MediaNestSpacing.InlineGap
     ),
 
-    /** Extra-small button size: min-height 28dp, 10dp horizontal padding, pill shape. */
+    /** Extra-small button size: min-height 28dp, 12dp horizontal padding, pill shape. */
     ExtraSmall(
         minHeight = 28.dp,
-        horizontalPadding = 10.dp,
+        horizontalPadding = MediaNestSpacing.md,
         verticalPadding = 0.dp,
-        textStyle = TextStyle(
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.1.sp
+        textStyle = MediaNestTypography.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold
         ),
         defaultShape = CircleShape,
-        iconSize = 14.dp,
-        iconSpacing = 4.dp
+        iconSize = MediaNestIconSize.Small,
+        iconSpacing = MediaNestSpacing.xs
     )
 }
 
@@ -120,13 +119,13 @@ enum class MediaNestIconButtonSize(
     val iconSize: Dp
 ) {
     /** Standard icon button (40dp visual target, 20dp icon). */
-    Standard(visualSize = 40.dp, iconSize = 20.dp),
+    Standard(visualSize = 40.dp, iconSize = MediaNestIconSize.Action),
 
     /** Small icon button (32dp visual target, 16dp icon). */
-    Small(visualSize = 32.dp, iconSize = 16.dp),
+    Small(visualSize = MediaNestSizes.RowCompact, iconSize = MediaNestIconSize.Small),
 
-    /** Extra-small icon button (24dp visual target, 14dp icon). */
-    ExtraSmall(visualSize = 24.dp, iconSize = 14.dp)
+    /** Extra-small icon button (24dp visual target, 16dp icon). */
+    ExtraSmall(visualSize = MediaNestSizes.IconBox, iconSize = MediaNestIconSize.Small)
 }
 
 /**
@@ -307,7 +306,7 @@ fun MediaNestIconButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = MediaNestSizes.RowTouch, minHeight = MediaNestSizes.RowTouch)
             .semantics {
                 if (contentDescription != null) {
                     this.contentDescription = contentDescription
@@ -315,7 +314,7 @@ fun MediaNestIconButton(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = false, radius = (size.visualSize / 2) + 4.dp),
+                indication = ripple(bounded = false, radius = (size.visualSize / 2) + MediaNestSpacing.xs),
                 enabled = enabled,
                 role = Role.Button,
                 onClickLabel = contentDescription,
@@ -340,20 +339,22 @@ fun MediaNestIconButton(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp)
-                    .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                    .offset(x = MediaNestSpacing.xxs, y = -MediaNestSpacing.xxs)
+                    .defaultMinSize(minWidth = MediaNestSpacing.lg, minHeight = MediaNestSpacing.lg)
                     .clip(CircleShape)
                     .background(MediaNestColors.Destructive)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = MediaNestSpacing.xs),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = badgeText,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 18.sp
+                    style = MediaNestTypography.labelSmall.tabular().copy(
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 16.sp
+                    ),
+                    textAlign = TextAlign.Center
                 )
             }
         } else if (showBadge) {
@@ -361,7 +362,7 @@ fun MediaNestIconButton(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 0.dp, y = 0.dp)
-                    .size(8.dp)
+                    .size(MediaNestSpacing.sm)
                     .clip(CircleShape)
                     .background(MediaNestColors.Destructive)
             )
@@ -417,12 +418,12 @@ fun MediaNestFloatingActionButton(
     containerColor: Color = MediaNestColors.Accent,
     contentColor: Color = MediaNestColors.OnAccent,
     elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(
-        defaultElevation = 6.dp,
-        pressedElevation = 8.dp
+        defaultElevation = MediaNestSpacing.xs,
+        pressedElevation = MediaNestSpacing.sm
     )
 ) {
     if (text != null) {
-        // Extended Pill FAB (height: 52dp, padding: 0 22px)
+        // Extended Pill FAB (height: 52dp)
         ExtendedFloatingActionButton(
             onClick = onClick,
             modifier = modifier
@@ -439,10 +440,8 @@ fun MediaNestFloatingActionButton(
             text = {
                 Text(
                     text = text,
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.1.sp
+                    style = MediaNestTypography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
             }
@@ -487,7 +486,7 @@ fun MediaNestFloatingActionButton(
             Icon(
                 imageVector = imageVector,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(MediaNestIconSize.Nav)
             )
         },
         enabled = enabled,

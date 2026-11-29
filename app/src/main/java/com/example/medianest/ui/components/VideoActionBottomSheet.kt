@@ -6,10 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
@@ -29,11 +29,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 
 /**
@@ -69,8 +73,8 @@ fun VideoActionBottomSheetContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 4.dp, bottom = 28.dp)
+            .padding(horizontal = MediaNestSpacing.lg)
+            .padding(top = MediaNestSpacing.xs, bottom = MediaNestSpacing.xxl)
     ) {
         // Video Header Summary
         Row(
@@ -80,7 +84,7 @@ fun VideoActionBottomSheetContent(
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MediaNestShapes.Chip)
                     .background(MediaNestColors.Card),
                 contentAlignment = Alignment.Center
             ) {
@@ -97,7 +101,7 @@ fun VideoActionBottomSheetContent(
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_video),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(MediaNestIconSize.Nav),
                         tint = MediaNestColors.TextSecondary
                     )
                 }
@@ -106,23 +110,23 @@ fun VideoActionBottomSheetContent(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(start = MediaNestSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
             ) {
                 Text(
                     text = title,
-                    color = MediaNestColors.TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        color = MediaNestColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 18.sp
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (channelName.isNotBlank()) {
                     Text(
                         text = channelName,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MediaNestColors.TextSecondary,
-                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -130,8 +134,8 @@ fun VideoActionBottomSheetContent(
                 if (durationSeconds > 0) {
                     Text(
                         text = UiUtils.formatDuration(durationSeconds),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MediaNestColors.TextSecondary,
-                        fontSize = 11.5.sp,
                         maxLines = 1
                     )
                 }
@@ -139,9 +143,9 @@ fun VideoActionBottomSheetContent(
         }
 
         HorizontalDivider(
-            thickness = 1.dp,
+            thickness = MediaNestSizes.Hairline,
             color = MediaNestColors.Border,
-            modifier = Modifier.padding(vertical = 12.dp)
+            modifier = Modifier.padding(vertical = MediaNestSpacing.md)
         )
 
         // Action Rows List
@@ -159,28 +163,29 @@ fun VideoActionBottomSheetContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MediaNestShapes.Control)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = ripple(bounded = true),
                             role = Role.Button,
                             onClick = { onAction(action.id) }
                         )
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         painter = painterResource(action.iconRes),
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(MediaNestIconSize.Action),
                         tint = tint
                     )
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(MediaNestSpacing.InlineGap))
                     Text(
                         text = action.label,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = tint
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            color = tint
+                        )
                     )
                 }
             }
@@ -221,13 +226,13 @@ fun VideoActionBottomSheet(
         containerColor = MediaNestColors.Raised,
         contentColor = MediaNestColors.TextPrimary,
         scrimColor = MediaNestColors.Scrim,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = MediaNestShapes.Sheet,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .width(40.dp)
-                    .height(4.dp)
+                    .padding(top = MediaNestSpacing.md, bottom = MediaNestSpacing.xs)
+                    .width(MediaNestSpacing.section)
+                    .height(MediaNestSpacing.xs)
                     .clip(CircleShape)
                     .background(MediaNestColors.Border)
             )
@@ -251,7 +256,7 @@ private fun VideoActionBottomSheetPreview() {
     MediaNestTheme {
         Surface(
             color = MediaNestColors.Raised,
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            shape = MediaNestShapes.Sheet
         ) {
             VideoActionBottomSheetContent(
                 title = "Rick Astley - Never Gonna Give You Up (Official Music Video)",

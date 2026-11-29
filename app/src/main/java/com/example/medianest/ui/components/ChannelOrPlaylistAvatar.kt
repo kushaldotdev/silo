@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
 
 /**
  * Displays a channel avatar or playlist cover with a meaningful local fallback
@@ -34,7 +35,7 @@ fun ChannelOrPlaylistAvatar(
     name: String,
     isPlaylist: Boolean = false,
     size: Dp = 52.dp,
-    shape: Shape = if (isPlaylist) RoundedCornerShape(8.dp) else CircleShape,
+    shape: Shape = if (isPlaylist) MediaNestShapes.Chip else CircleShape,
     modifier: Modifier = Modifier
 ) {
     val avatarFallback: @Composable () -> Unit = {
@@ -42,7 +43,7 @@ fun ChannelOrPlaylistAvatar(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MediaNestColors.PlayerSurface)
-                .border(1.dp, MediaNestColors.Border, shape),
+                .border(MediaNestSizes.Hairline, MediaNestColors.Border, shape),
             contentAlignment = Alignment.Center
         ) {
             val initial = name.trim().firstOrNull()?.takeIf { it.isLetterOrDigit() }?.uppercaseChar()
@@ -51,7 +52,7 @@ fun ChannelOrPlaylistAvatar(
                     text = initial.toString(),
                     color = MediaNestColors.Accent,
                     fontSize = (size.value * 0.4f).sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             } else {
                 Icon(

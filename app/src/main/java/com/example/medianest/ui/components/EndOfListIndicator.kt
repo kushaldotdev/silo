@@ -9,8 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 @Composable
 fun EndOfListIndicator(
@@ -19,13 +18,13 @@ fun EndOfListIndicator(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(vertical = MediaNestSpacing.lg),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "• You have reached the end of the list •",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center
         )
     }

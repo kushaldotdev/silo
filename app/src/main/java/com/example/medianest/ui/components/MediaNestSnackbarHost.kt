@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
@@ -23,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 /**
  * Branded SnackbarHost for MediaNest adhering to the design-2 design system (.mn-toast).
@@ -56,25 +57,25 @@ fun MediaNestSnackbar(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.padding(12.dp),
+        modifier = modifier.padding(MediaNestSpacing.md),
         color = MediaNestColors.Raised,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MediaNestColors.Border)
+        shape = MediaNestShapes.Card,
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(MediaNestSpacing.sm)
                     .clip(CircleShape)
                     .background(MediaNestColors.Accent)
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(MediaNestSpacing.md))
 
             Text(
                 text = snackbarData.visuals.message,
@@ -84,7 +85,7 @@ fun MediaNestSnackbar(
             )
 
             snackbarData.visuals.actionLabel?.let { actionLabel ->
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(MediaNestSpacing.sm))
                 TextButton(
                     onClick = { snackbarData.performAction() },
                     colors = ButtonDefaults.textButtonColors(

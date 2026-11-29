@@ -2,25 +2,26 @@ package com.example.medianest.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
 
 /**
@@ -75,40 +76,38 @@ fun MnNoteBox(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MediaNestShapes.Card,
         color = backgroundColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(MediaNestSizes.Hairline, borderColor)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.md)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
             ) {
                 Icon(
                     painter = effectiveIconPainter,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(MediaNestIconSize.Small),
                     tint = headerColor
                 )
                 Text(
                     text = title,
-                    color = headerColor,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 16.sp
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = headerColor
+                    )
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
-            val contentTextStyle = TextStyle(
-                color = MediaNestColors.TextSecondary,
-                fontSize = 10.5.sp,
-                lineHeight = (10.5 * 1.55).sp
+            val contentTextStyle = MaterialTheme.typography.labelSmall.copy(
+                color = MediaNestColors.TextSecondary
             )
 
             CompositionLocalProvider(LocalTextStyle provides contentTextStyle) {

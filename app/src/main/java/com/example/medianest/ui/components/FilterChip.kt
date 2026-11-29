@@ -10,9 +10,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -32,10 +32,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
 import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 
 /**
  * MediaNest filter chip with pill shape, dark red styling, and active/inactive states.
@@ -72,28 +76,28 @@ fun MediaNestChip(
 
     val backgroundColor by animateColorAsState(
         targetValue = targetBackgroundColor,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "chipBackground"
     )
 
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "chipContent"
     )
 
     val borderColor by animateColorAsState(
         targetValue = targetBorderColor,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
         label = "chipBorder"
     )
 
-    val border = if (selected) null else BorderStroke(1.dp, borderColor)
+    val border = if (selected) null else BorderStroke(MediaNestSizes.Hairline, borderColor)
     val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = 32.dp)
+            .defaultMinSize(minHeight = MediaNestSizes.RowCompact)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -108,9 +112,9 @@ fun MediaNestChip(
         border = border
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
         ) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
                 content()
@@ -135,7 +139,7 @@ fun MediaNestChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(MediaNestIconSize.Small)
             )
         }
     } else null,
@@ -156,8 +160,9 @@ fun MediaNestChip(
 
         Text(
             text = label,
-            fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -167,14 +172,16 @@ fun MediaNestChip(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(if (selected) MediaNestColors.Accent else MediaNestColors.Raised)
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                    .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = badgeText,
-                    color = if (selected) MediaNestColors.OnAccent else MediaNestColors.TextSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.labelSmall.tabular().copy(
+                        color = if (selected) MediaNestColors.OnAccent else MediaNestColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 )
             }
         }
@@ -191,8 +198,8 @@ fun MediaNestChip(
 @Composable
 fun MediaNestFilterRow(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-    horizontalSpacing: Dp = 8.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.xs),
+    horizontalSpacing: Dp = MediaNestSpacing.sm,
     content: @Composable RowScope.() -> Unit
 ) {
     Row(
@@ -235,25 +242,25 @@ fun <T> MediaNestSegmentedControl(
         modifier = modifier.fillMaxWidth(),
         shape = MediaNestShapes.Control,
         color = MediaNestColors.NavigationBar,
-        border = BorderStroke(1.dp, MediaNestColors.Border)
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(MediaNestSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { index, item ->
                 val isSelected = index == selectedIndex
                 val backgroundColor by animateColorAsState(
                     targetValue = if (isSelected) MediaNestColors.AccentDeep else Color.Transparent,
-                    animationSpec = tween(durationMillis = 180),
+                    animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
                     label = "segmentItemBg"
                 )
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary,
-                    animationSpec = tween(durationMillis = 180),
+                    animationSpec = tween(durationMillis = MediaNestMotion.DurationFast, easing = MediaNestMotion.EaseOut),
                     label = "segmentItemText"
                 )
                 val interactionSource = remember { MutableInteractionSource() }
@@ -261,8 +268,8 @@ fun <T> MediaNestSegmentedControl(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 38.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .defaultMinSize(minHeight = MediaNestSizes.RowDefault)
+                        .clip(MediaNestShapes.Keycap)
                         .background(backgroundColor)
                         .clickable(
                             interactionSource = interactionSource,
@@ -270,7 +277,7 @@ fun <T> MediaNestSegmentedControl(
                             role = Role.Tab,
                             onClick = { onItemSelected(index) }
                         )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -284,24 +291,25 @@ fun <T> MediaNestSegmentedControl(
                                 painter = painter,
                                 contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(MediaNestSpacing.InlineGap))
                         } else if (icon != null) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(MediaNestIconSize.Small)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(MediaNestSpacing.InlineGap))
                         }
 
                         Text(
                             text = itemLabel(item),
-                            color = contentColor,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = contentColor,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center

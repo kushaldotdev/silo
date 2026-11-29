@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,7 +41,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
+import com.example.medianest.ui.theme.tabular
 
 /**
  * Sticky MediaNest Top App Bar designed per Design 2.0 specs.
@@ -68,7 +72,7 @@ fun MediaNestTopAppBar(
     containerColor: Color = MediaNestColors.Background,
     borderColor: Color = MediaNestColors.Border,
     showBottomDivider: Boolean = true,
-    height: Dp = 60.dp,
+    height: Dp = MediaNestSizes.TopBarHeight,
     windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0)
 ) {
     Column(
@@ -81,7 +85,7 @@ fun MediaNestTopAppBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = MediaNestSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Navigation Icon / Back Button
@@ -96,8 +100,8 @@ fun MediaNestTopAppBar(
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        start = if (navigationIcon != null || onNavigateBack != null) 4.dp else 8.dp,
-                        end = 8.dp
+                        start = if (navigationIcon != null || onNavigateBack != null) MediaNestSpacing.xs else MediaNestSpacing.sm,
+                        end = MediaNestSpacing.sm
                     )
             ) {
                 if (titleContent != null) {
@@ -115,13 +119,10 @@ fun MediaNestTopAppBar(
                         )
 
                         if (!subtitle.isNullOrBlank()) {
-                            Spacer(Modifier.height(1.dp))
+                            Spacer(Modifier.height(MediaNestSpacing.xxs))
                             Text(
                                 text = subtitle,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Normal
-                                ),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MediaNestColors.TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -145,7 +146,7 @@ fun MediaNestTopAppBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(MediaNestSizes.Hairline)
                     .background(borderColor)
             )
         }
@@ -172,7 +173,7 @@ fun MediaNestBackButton(
             painter = painterResource(R.drawable.ic_mn_back),
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(MediaNestIconSize.Nav)
         )
     }
 }
@@ -205,7 +206,7 @@ fun MediaNestAppBarAction(
             painter = painter,
             contentDescription = contentDescription,
             tint = if (enabled) tint else MediaNestColors.TextSecondary.copy(alpha = 0.4f),
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(MediaNestIconSize.Nav)
         )
 
         if (badgeCount != null && badgeCount > 0) {
@@ -213,7 +214,7 @@ fun MediaNestAppBarAction(
                 count = badgeCount,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(y = (-2).dp)
+                    .offset(y = -MediaNestSpacing.xxs)
             )
         }
     }
@@ -233,19 +234,21 @@ fun MediaNestAppBarBadge(
 
     Box(
         modifier = modifier
-            .widthIn(min = 18.dp)
-            .height(18.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .widthIn(min = MediaNestSpacing.lg)
+            .height(MediaNestSpacing.lg)
+            .clip(MediaNestShapes.Chip)
             .background(backgroundColor)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = MediaNestSpacing.xs),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = displayCount,
-            color = textColor,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 10.sp,
+            style = MaterialTheme.typography.labelSmall.tabular().copy(
+                color = textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 10.sp
+            ),
             textAlign = TextAlign.Center
         )
     }

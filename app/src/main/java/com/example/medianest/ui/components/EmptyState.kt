@@ -37,8 +37,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
 
 /**
@@ -68,12 +70,12 @@ fun EmptyState(
     iconBorderColor: Color = MediaNestColors.Border,
     iconTint: Color = MediaNestColors.TextSecondary,
     iconContainerSize: Dp = 72.dp,
-    iconSize: Dp = 32.dp
+    iconSize: Dp = MediaNestIconSize.EmptyState
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = MediaNestSpacing.xxl, vertical = MediaNestSpacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -84,7 +86,7 @@ fun EmptyState(
                     .size(iconContainerSize)
                     .clip(CircleShape)
                     .background(iconBackgroundColor)
-                    .border(1.dp, iconBorderColor, CircleShape),
+                    .border(MediaNestSizes.Hairline, iconBorderColor, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (iconContent != null) {
@@ -99,30 +101,25 @@ fun EmptyState(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(MediaNestSpacing.lg))
         }
 
         // Title
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
-                letterSpacing = (-0.2).sp
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold
             ),
             color = MediaNestColors.TextPrimary,
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MediaNestSpacing.sm))
 
         // Body Message
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                lineHeight = 20.sp
-            ),
+            style = MaterialTheme.typography.bodyMedium,
             color = MediaNestColors.TextSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 280.dp)
@@ -130,10 +127,10 @@ fun EmptyState(
 
         // Action Slot / MediaNestButton
         if (action != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(MediaNestSpacing.xl))
             action()
         } else if (actionText != null && onActionClick != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(MediaNestSpacing.xl))
             MediaNestButton(
                 text = actionText,
                 onClick = onActionClick,
@@ -143,7 +140,7 @@ fun EmptyState(
                         Icon(
                             imageVector = actionIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Default)
                         )
                     }
                 } else null

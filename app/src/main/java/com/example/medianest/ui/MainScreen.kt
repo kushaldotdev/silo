@@ -76,6 +76,11 @@ import com.example.medianest.ui.components.LocalFullTitles
 import com.example.medianest.ui.navigation.AppNavigation
 import com.example.medianest.ui.navigation.BottomNavItem
 import com.example.medianest.ui.navigation.NavigationRoutes
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
 import com.example.medianest.ui.viewmodel.HomeViewModel
 import com.example.medianest.ui.viewmodel.LibraryViewModel
@@ -271,7 +276,7 @@ fun MainScreen() {
             ) {
                 var miniPlayerWidth by remember { mutableStateOf(0) }
                 var miniPlayerHeight by remember { mutableStateOf(0) }
-                val bottomPadding = if (showBottomBar) 88.dp else 16.dp
+                val bottomPadding = if (showBottomBar) 88.dp else MediaNestSpacing.lg
 
                 MiniPlayer(
                     title = playerUiState.title,
@@ -293,7 +298,7 @@ fun MainScreen() {
                         navController.navigate(route)
                     },
                     modifier = Modifier
-                        .padding(bottom = bottomPadding, start = 16.dp, end = 16.dp)
+                        .padding(bottom = bottomPadding, start = MediaNestSpacing.lg, end = MediaNestSpacing.lg)
                         .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
                         .onGloballyPositioned { coordinates ->
                             miniPlayerWidth = coordinates.size.width
@@ -346,7 +351,7 @@ fun MiniPlayer(
     val canPrev = idx > 0
     val canNext = idx != -1 && idx + 1 < q.size
 
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = MediaNestShapes.Hero
 
     Card(
         modifier = modifier
@@ -359,7 +364,7 @@ fun MiniPlayer(
             contentColor = MediaNestColors.TextPrimary
         ),
         border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = MediaNestSpacing.md)
     ) {
         Box(
             modifier = Modifier
@@ -376,7 +381,7 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, top = 10.dp, end = 6.dp, bottom = 12.dp),
+                    .padding(start = MediaNestSpacing.md, top = MediaNestSpacing.sm, end = MediaNestSpacing.sm, bottom = MediaNestSpacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AsyncImage(
@@ -385,32 +390,30 @@ fun MiniPlayer(
                     placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                     error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
                     modifier = Modifier
-                        .size(58.dp)
-                        .shadow(4.dp, RoundedCornerShape(10.dp), clip = false)
-                        .clip(RoundedCornerShape(10.dp)),
+                        .size(56.dp)
+                        .shadow(MediaNestSpacing.xs, MediaNestShapes.Chip, clip = false)
+                        .clip(MediaNestShapes.Chip),
                     contentScale = ContentScale.Crop
                 )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 12.dp, end = 2.dp),
+                        .padding(start = MediaNestSpacing.md, end = MediaNestSpacing.xxs),
                     verticalArrangement = Arrangement.Center
                 ) {
                     // Row 1: Video Title (Full width across the card)
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = MediaNestColors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
                     // Row 2: Channel Name & Media Controls
                     Row(
@@ -421,34 +424,32 @@ fun MiniPlayer(
                         if (channelName.isNotEmpty()) {
                             Text(
                                 text = channelName,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp
-                                ),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MediaNestColors.TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .weight(1f, fill = false)
-                                    .padding(end = 6.dp)
+                                    .padding(end = MediaNestSpacing.sm)
                             )
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                                 IconButton(
                                     onClick = onTogglePlay,
                                     enabled = !isBuffering,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(MediaNestSizes.RowCompact)
                                 ) {
                                     if (isBuffering) {
                                         CircularProgressIndicator(
                                             color = MediaNestColors.Accent,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(MediaNestIconSize.Small),
                                             strokeWidth = 2.dp
                                         )
                                     } else {
@@ -456,7 +457,7 @@ fun MiniPlayer(
                                             painter = painterResource(if (isPlaying) R.drawable.ic_mn_pause else R.drawable.ic_mn_play),
                                             contentDescription = if (isPlaying) "Pause" else "Play",
                                             tint = MediaNestColors.Accent,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Default)
                                         )
                                     }
                                 }
@@ -468,13 +469,13 @@ fun MiniPlayer(
                                             if (p != null) playerViewModel.initialize(p.id, p.streamIndex, p.downloadId)
                                         },
                                         enabled = canPrev,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(MediaNestSizes.RowCompact)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_prev),
                                             contentDescription = "Previous",
                                             tint = if (canPrev) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary.copy(alpha = 0.35f),
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Small)
                                         )
                                     }
 
@@ -484,26 +485,26 @@ fun MiniPlayer(
                                             if (n != null) playerViewModel.initialize(n.id, n.streamIndex, n.downloadId)
                                         },
                                         enabled = canNext,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(MediaNestSizes.RowCompact)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_mn_next),
                                             contentDescription = "Next",
                                             tint = if (canNext) MediaNestColors.TextPrimary else MediaNestColors.TextSecondary.copy(alpha = 0.35f),
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(MediaNestIconSize.Small)
                                         )
                                     }
                                 }
 
                                 IconButton(
                                     onClick = onClose,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(MediaNestSizes.RowCompact)
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_close),
                                         contentDescription = "Close",
                                         tint = MediaNestColors.TextSecondary,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(MediaNestIconSize.Small)
                                     )
                                 }
                             }
@@ -519,7 +520,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(3.dp)
+                    .height(MediaNestSpacing.xxs)
             ) {
                 LinearProgressIndicator(
                     progress = { bufferProgress.coerceIn(0f, 1f) },

@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 /**
  * Standard centered circular loading indicator for list & collection states.
@@ -21,11 +22,11 @@ fun LoadingState(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
+            .padding(vertical = MediaNestSpacing.xxxl),
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(MediaNestSpacing.xxxl),
             color = MediaNestColors.Accent,
             strokeWidth = 3.dp
         )

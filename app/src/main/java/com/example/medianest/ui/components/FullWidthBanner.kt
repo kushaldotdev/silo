@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 /**
  * Displays a full-width banner/cover image at its natural uncropped height once loaded,
@@ -41,7 +42,7 @@ fun FullWidthBanner(
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(MediaNestSpacing.xxxl),
                     color = MediaNestColors.Accent,
                     strokeWidth = 3.dp
                 )

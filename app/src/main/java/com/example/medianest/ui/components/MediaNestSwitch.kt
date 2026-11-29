@@ -17,8 +17,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 /**
  * Universal Switch colors for MediaNest matching Design & Brand Guidelines:
@@ -78,7 +78,7 @@ fun FullTitlesToggle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MediaNestColors.TextSecondary)
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(MediaNestSpacing.xs))
         MediaNestSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,

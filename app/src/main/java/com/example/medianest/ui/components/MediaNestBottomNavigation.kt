@@ -1,7 +1,6 @@
 package com.example.medianest.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -49,7 +48,13 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
+import com.example.medianest.ui.theme.tabular
 
 /**
  * Data item representing a destination in the MediaNest bottom navigation bar.
@@ -109,7 +114,7 @@ fun MediaNestBottomNavigation(
     onReselect: (route: String) -> Unit = {},
     items: List<MediaNestNavigationItem> = MediaNestBottomNavDefaults.Destinations,
     badgeCounts: Map<String, Int> = emptyMap(),
-    barHeight: Dp = 72.dp,
+    barHeight: Dp = MediaNestSizes.BottomNavHeight,
     windowInsets: WindowInsets = WindowInsets.navigationBars
 ) {
     Column(
@@ -122,7 +127,7 @@ fun MediaNestBottomNavigation(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
+                .height(MediaNestSizes.Hairline)
                 .background(MediaNestColors.Border)
         )
 
@@ -131,7 +136,7 @@ fun MediaNestBottomNavigation(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = MediaNestSpacing.sm),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -179,32 +184,32 @@ fun MediaNestBottomNavigationItemView(
 ) {
     val iconColor by animateColorAsState(
         targetValue = if (selected) MediaNestColors.Accent else MediaNestColors.TextSecondary,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "navIconColor"
     )
 
     val labelColor by animateColorAsState(
         targetValue = if (selected) MediaNestColors.Accent else MediaNestColors.TextSecondary,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "navLabelColor"
     )
 
     val indicatorAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "navIndicatorAlpha"
     )
 
     val scale by animateFloatAsState(
         targetValue = if (selected) 1.05f else 1.0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "navIconScale"
     )
 
     Column(
         modifier = modifier
-            .height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(MediaNestSizes.BottomNavHeight)
+            .clip(MediaNestShapes.Card)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = true, radius = 28.dp),
@@ -216,14 +221,14 @@ fun MediaNestBottomNavigationItemView(
         // Top active indicator bar (Design 2.0 CSS .mn-nav__item__indicator)
         Box(
             modifier = Modifier
-                .width(40.dp)
-                .height(3.dp)
+                .width(MediaNestSpacing.section)
+                .height(MediaNestSpacing.xxs)
                 .graphicsLayer { alpha = indicatorAlpha }
-                .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                .clip(RoundedCornerShape(bottomStart = MediaNestSpacing.xxs, bottomEnd = MediaNestSpacing.xxs))
                 .background(MediaNestColors.Accent)
         )
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(MediaNestSpacing.xs))
 
         // Icon with Badge
         Box(
@@ -234,7 +239,7 @@ fun MediaNestBottomNavigationItemView(
                 contentDescription = item.label,
                 tint = iconColor,
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(MediaNestIconSize.Nav)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -247,35 +252,35 @@ fun MediaNestBottomNavigationItemView(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 6.dp, y = (-4).dp)
-                        .widthIn(min = 16.dp)
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .offset(x = MediaNestSpacing.xs, y = -MediaNestSpacing.xs)
+                        .widthIn(min = MediaNestSpacing.lg)
+                        .height(MediaNestSpacing.lg)
+                        .clip(MediaNestShapes.Chip)
                         .background(MediaNestColors.Destructive)
-                        .padding(horizontal = 3.dp),
+                        .padding(horizontal = MediaNestSpacing.xs),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = displayCount,
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 9.sp,
+                        style = MaterialTheme.typography.labelSmall.tabular().copy(
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 10.sp
+                        ),
                         textAlign = TextAlign.Center
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(MediaNestSpacing.xxs))
 
         // Text Label
         Text(
             text = item.label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                letterSpacing = 0.2.sp
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = labelColor,
             maxLines = 1,

@@ -1,6 +1,5 @@
 package com.example.medianest.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,9 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestMotion
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
+import com.example.medianest.ui.theme.tabular
 
 /**
  * Download stages with associated brand colors.
@@ -91,7 +92,7 @@ fun DownloadProgressBar(
     elapsed: String? = null,
     isIndeterminate: Boolean = false,
     showMetadata: Boolean = true,
-    barHeight: Dp = 6.dp,
+    barHeight: Dp = MediaNestSpacing.xs,
     trackColor: Color = MediaNestColors.ProgressTrack
 ) {
     val effectivePercentage = percentage ?: (progress.coerceIn(0f, 1f) * 100).toInt()
@@ -99,7 +100,7 @@ fun DownloadProgressBar(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
     ) {
         if (showMetadata) {
             // Header Row: Status text and Percentage
@@ -125,8 +126,7 @@ fun DownloadProgressBar(
                 if (!isIndeterminate && stage != DownloadProgressStage.FAILED && stage != DownloadProgressStage.CANCELED) {
                     Text(
                         text = "$effectivePercentage%",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium.tabular().copy(
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = when (stage) {
@@ -163,7 +163,7 @@ fun DownloadProgressBar(
             val targetProgress = progress.coerceIn(0f, 1f)
             val animatedProgress by animateFloatAsState(
                 targetValue = targetProgress,
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
                 label = "singleProgress"
             )
 
@@ -198,7 +198,7 @@ fun DownloadProgressBar(
                 if (startInfo.isNotEmpty()) {
                     Text(
                         text = startInfo,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MediaNestColors.TextSecondary
                     )
                 } else {
@@ -208,7 +208,7 @@ fun DownloadProgressBar(
                 if (eta != null) {
                     Text(
                         text = if (eta.startsWith("ETA", ignoreCase = true)) eta else "ETA $eta",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MediaNestColors.TextSecondary
                     )
                 }
@@ -224,7 +224,7 @@ fun DownloadProgressBar(
 fun SingleSegmentProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 6.dp,
+    barHeight: Dp = MediaNestSpacing.xs,
     fillColor: Color = MediaNestColors.Accent,
     trackColor: Color = MediaNestColors.ProgressTrack
 ) {
@@ -267,19 +267,19 @@ fun DualSegmentProgressBar(
     modifier: Modifier = Modifier,
     videoWeight: Float = 0.8f,
     audioWeight: Float = 0.2f,
-    barHeight: Dp = 6.dp,
+    barHeight: Dp = MediaNestSpacing.xs,
     trackColor: Color = MediaNestColors.ProgressTrack,
     videoColor: Color = MediaNestColors.ProgressVideo,
     audioColor: Color = MediaNestColors.ProgressAudio
 ) {
     val animatedVideo by animateFloatAsState(
         targetValue = videoProgress.coerceIn(0f, 1f),
-        animationSpec = tween(300, easing = FastOutSlowInEasing),
+        animationSpec = tween(MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "dualVideoProgress"
     )
     val animatedAudio by animateFloatAsState(
         targetValue = audioProgress.coerceIn(0f, 1f),
-        animationSpec = tween(300, easing = FastOutSlowInEasing),
+        animationSpec = tween(MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut),
         label = "dualAudioProgress"
     )
 
@@ -336,7 +336,7 @@ fun DualSegmentProgressBar(
 fun MultiSegmentProgressBar(
     segments: List<DownloadProgressSegment>,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 6.dp,
+    barHeight: Dp = MediaNestSpacing.xs,
     trackColor: Color = MediaNestColors.ProgressTrack
 ) {
     Canvas(
@@ -378,7 +378,7 @@ fun MultiSegmentProgressBar(
 @Composable
 fun IndeterminateProgressBar(
     modifier: Modifier = Modifier,
-    barHeight: Dp = 6.dp,
+    barHeight: Dp = MediaNestSpacing.xs,
     color: Color = MediaNestColors.ProgressMerge,
     trackColor: Color = MediaNestColors.ProgressTrack
 ) {

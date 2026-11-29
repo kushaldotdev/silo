@@ -9,8 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestSpacing
 
 @Composable
 fun YoutubeSubscribeButton(
@@ -37,13 +37,13 @@ fun YoutubeSubscribeButton(
             contentColor = contentColor
         ),
         shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = MediaNestSpacing.lg, vertical = MediaNestSpacing.sm),
         modifier = modifier
     ) {
         Text(
             text = if (isSubscribed) "Subscribed" else "Subscribe",
             style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         )
     }

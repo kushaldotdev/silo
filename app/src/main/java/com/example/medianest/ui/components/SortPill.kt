@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -19,9 +20,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.medianest.R
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
 import com.example.medianest.ui.theme.MediaNestTheme
 
 /**
@@ -47,7 +50,7 @@ fun SortPill(
         shape = shape,
         color = MediaNestColors.Card,
         contentColor = MediaNestColors.TextPrimary,
-        border = BorderStroke(1.dp, MediaNestColors.Border),
+        border = BorderStroke(MediaNestSizes.Hairline, MediaNestColors.Border),
         modifier = modifier
             .clip(shape)
             .clickable(
@@ -58,23 +61,24 @@ fun SortPill(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.InlineGap)
         ) {
             Icon(
                 painter = painterResource(
                     if (ascending) R.drawable.ic_mn_arrow_up else R.drawable.ic_mn_arrow_down
                 ),
                 contentDescription = if (ascending) "Sort ascending" else "Sort descending",
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(MediaNestIconSize.Small),
                 tint = MediaNestColors.Accent
             )
             Text(
                 text = categoryLabel,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MediaNestColors.TextPrimary
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = MediaNestColors.TextPrimary
+                )
             )
         }
     }

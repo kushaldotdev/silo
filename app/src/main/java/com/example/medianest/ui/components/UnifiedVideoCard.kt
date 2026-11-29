@@ -2,6 +2,7 @@ package com.example.medianest.ui.components
 
 import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,12 @@ import com.example.medianest.data.local.entity.FolderEntity
 import com.example.medianest.data.model.ExtractedVideoInfo
 import com.example.medianest.data.model.StreamSource
 import com.example.medianest.ui.theme.MediaNestColors
+import com.example.medianest.ui.theme.MediaNestIconSize
+import com.example.medianest.ui.theme.MediaNestMotion
+import com.example.medianest.ui.theme.MediaNestShapes
+import com.example.medianest.ui.theme.MediaNestSizes
+import com.example.medianest.ui.theme.MediaNestSpacing
+import com.example.medianest.ui.theme.tabular
 import com.example.medianest.ui.utils.UiUtils
 
 /**
@@ -61,20 +68,20 @@ data class VideoCardConfig(
 private fun FolderBadges(folders: List<FolderEntity>) {
     if (folders.isNotEmpty()) {
         Row(
-            modifier = Modifier.padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(top = MediaNestSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val firstFolder = folders.first()
             Surface(
-                shape = RoundedCornerShape(4.dp),
+                shape = MediaNestShapes.Keycap,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mn_folder),
@@ -95,19 +102,19 @@ private fun FolderBadges(folders: List<FolderEntity>) {
                 var expanded by remember { mutableStateOf(false) }
                 Box {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = MediaNestShapes.Keycap,
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.clickable { expanded = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                         ) {
                             Text(
                                 text = "+${folders.size - 1}",
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall.tabular()
                             )
                         }
                     }
@@ -121,7 +128,7 @@ private fun FolderBadges(folders: List<FolderEntity>) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_mn_folder),
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(MediaNestIconSize.Small),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 },
@@ -184,7 +191,7 @@ fun UnifiedVideoCard(
     GlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MediaNestShapes.Card)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -214,8 +221,8 @@ fun UnifiedVideoCard(
                         tint = MediaNestColors.Success,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(20.dp)
+                            .padding(MediaNestSpacing.sm)
+                            .size(MediaNestIconSize.Action)
                             .background(MediaNestColors.PlayerSurface.copy(alpha = 0.6f), RoundedCornerShape(50))
                     )
                 }
@@ -226,19 +233,19 @@ fun UnifiedVideoCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp)
+                            .padding(MediaNestSpacing.sm)
                             .background(
                                 color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = MediaNestShapes.Keycap
                             )
-                            .padding(3.dp),
+                            .padding(MediaNestSpacing.xs),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
                             contentDescription = if (isAudio) "Audio" else "Video",
                             tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(MediaNestIconSize.Small)
                         )
                     }
                 }
@@ -248,14 +255,14 @@ fun UnifiedVideoCard(
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(6.dp)
+                            .padding(MediaNestSpacing.sm)
                             .background(
                                 color = MediaNestColors.PlayerSurface.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = MediaNestShapes.Keycap
                             )
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mn_eye),
@@ -266,7 +273,7 @@ fun UnifiedVideoCard(
                         Text(
                             text = watchCount.toString(),
                             color = MediaNestColors.TextPrimary,
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall.tabular()
                         )
                     }
                 }
@@ -276,15 +283,15 @@ fun UnifiedVideoCard(
                     Text(
                         text = UiUtils.formatDuration(durationSeconds),
                         color = MediaNestColors.TextPrimary,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(8.dp)
+                            .padding(MediaNestSpacing.sm)
                             .background(
                                 color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = MediaNestShapes.Keycap
                             )
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                     )
                 }
 
@@ -293,14 +300,14 @@ fun UnifiedVideoCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(2.dp)
+                            .height(MediaNestSpacing.xxs)
                             .align(Alignment.BottomCenter)
                             .background(MediaNestColors.ProgressTrack.copy(alpha = 0.3f))
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(playbackProgressFraction.coerceIn(0f, 1f))
-                                .height(2.dp)
+                                .height(MediaNestSpacing.xxs)
                                 .background(MediaNestColors.YouTubeRed)
                         )
                     }
@@ -310,12 +317,14 @@ fun UnifiedVideoCard(
             // Info Column
             Column(
                 modifier = Modifier
-                    .padding(12.dp)
-                    .animateContentSize()
+                    .padding(MediaNestSpacing.CardPaddingCompact)
+                    .animateContentSize(
+                        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
+                    )
             ) {
                 if (config.showFolderBadges) {
                     FolderBadges(folders)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
                 }
 
                 Row(
@@ -333,7 +342,7 @@ fun UnifiedVideoCard(
                             modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
 
                         // Channel & Date in separate rows for grid view
                         if (channelName.isNotEmpty()) {
@@ -349,7 +358,7 @@ fun UnifiedVideoCard(
                         val formattedDate = UiUtils.formatReleaseDate(uploadDate)
                         if (!formattedDate.isNullOrEmpty()) {
                             if (channelName.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(MediaNestSpacing.xxs))
                             }
                             Text(
                                 text = formattedDate,
@@ -365,14 +374,14 @@ fun UnifiedVideoCard(
                         Checkbox(
                             checked = isSelected,
                             onCheckedChange = { onSelectionToggle() },
-                            modifier = Modifier.padding(start = 4.dp)
+                            modifier = Modifier.padding(start = MediaNestSpacing.xs)
                         )
                     }
                 }
 
                 // Action 3-dot button (if selection mode is disabled)
                 if (!config.showSelectionCheckbox && config.showMoreButton) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -381,39 +390,39 @@ fun UnifiedVideoCard(
                         if (onPlayClick != null && config.showPlayButton) {
                             IconButton(
                                 onClick = onPlayClick,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_play),
                                     contentDescription = "Play",
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                         }
                         if (isFavorite || config.showFavoriteButton) {
                             IconButton(
                                 onClick = onFavoriteToggle,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart),
                                     contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                                     tint = if (isFavorite) MediaNestColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                         }
                         Box {
                             IconButton(
                                 onClick = { showActionSheet = true },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_more),
                                     contentDescription = "More actions",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                             downloadMenuContent?.invoke()
@@ -486,7 +495,7 @@ fun UnifiedVideoRow(
     GlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MediaNestShapes.Card)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -495,21 +504,21 @@ fun UnifiedVideoRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(MediaNestSpacing.sm),
             verticalAlignment = Alignment.Top
         ) {
             // Left Column: Thumbnail Box + Folder Badges
             Column(
                 modifier = Modifier
                     .width(120.dp)
-                    .padding(top = 4.dp),
+                    .padding(top = MediaNestSpacing.xs),
                 horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
             ) {
                 Box(
                     modifier = Modifier
                         .size(width = 120.dp, height = 68.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MediaNestShapes.Chip)
                 ) {
                     AsyncImage(
                         model = thumbnailUrl,
@@ -528,8 +537,8 @@ fun UnifiedVideoRow(
                             tint = MediaNestColors.Success,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(16.dp)
+                                .padding(MediaNestSpacing.xs)
+                                .size(MediaNestIconSize.Small)
                                 .background(MediaNestColors.PlayerSurface.copy(alpha = 0.6f), RoundedCornerShape(50))
                         )
                     }
@@ -540,12 +549,12 @@ fun UnifiedVideoRow(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(4.dp)
+                                .padding(MediaNestSpacing.xs)
                                 .background(
                                     color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = MediaNestShapes.Keycap
                                 )
-                                .padding(2.dp),
+                                .padding(MediaNestSpacing.xxs),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -562,25 +571,25 @@ fun UnifiedVideoRow(
                         Row(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(4.dp)
+                                .padding(MediaNestSpacing.xs)
                                 .background(
                                     color = MediaNestColors.PlayerSurface.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = MediaNestShapes.Keycap
                                 )
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xxs)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_mn_eye),
                                 contentDescription = "Watch count",
                                 tint = MediaNestColors.TextPrimary,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = watchCount.toString(),
                                 color = MediaNestColors.TextPrimary,
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall.tabular()
                             )
                         }
                     }
@@ -590,15 +599,15 @@ fun UnifiedVideoRow(
                         Text(
                             text = UiUtils.formatDuration(durationSeconds),
                             color = MediaNestColors.TextPrimary,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(4.dp)
+                                .padding(MediaNestSpacing.xs)
                                 .background(
                                     color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = MediaNestShapes.Keycap
                                 )
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                         )
                     }
 
@@ -607,14 +616,14 @@ fun UnifiedVideoRow(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(2.dp)
+                                .height(MediaNestSpacing.xxs)
                                 .align(Alignment.BottomCenter)
                                 .background(MediaNestColors.ProgressTrack.copy(alpha = 0.3f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(playbackProgressFraction.coerceIn(0f, 1f))
-                                    .height(2.dp)
+                                    .height(MediaNestSpacing.xxs)
                                     .background(MediaNestColors.YouTubeRed)
                             )
                         }
@@ -627,13 +636,15 @@ fun UnifiedVideoRow(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(MediaNestSpacing.sm))
 
             // Info and controls column
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .animateContentSize()
+                    .animateContentSize(
+                        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
+                    )
             ) {
 
                 Row(
@@ -651,7 +662,7 @@ fun UnifiedVideoRow(
                             modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
                         )
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(MediaNestSpacing.xxs))
 
                         // Metadata
                         val formattedDate = UiUtils.formatReleaseDate(uploadDate)
@@ -679,7 +690,7 @@ fun UnifiedVideoRow(
                         Checkbox(
                             checked = isSelected,
                             onCheckedChange = { onSelectionToggle() },
-                            modifier = Modifier.padding(start = 4.dp)
+                            modifier = Modifier.padding(start = MediaNestSpacing.xs)
                         )
                     }
                 }
@@ -694,39 +705,39 @@ fun UnifiedVideoRow(
                         if (onPlayClick != null && config.showPlayButton) {
                             IconButton(
                                 onClick = onPlayClick,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_play),
                                     contentDescription = "Play",
                                     tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                         }
                         if (isFavorite || config.showFavoriteButton) {
                             IconButton(
                                 onClick = onFavoriteToggle,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart),
                                     contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                                     tint = if (isFavorite) MediaNestColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                         }
                         Box {
                             IconButton(
                                 onClick = { showActionSheet = true },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(MediaNestSizes.RowCompact)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_mn_more),
                                     contentDescription = "More actions",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
                                 )
                             }
                             downloadMenuContent?.invoke()
@@ -881,7 +892,7 @@ fun QuickDownloadMenu(
         if (isFetching) {
             DropdownMenuItem(
                 text = { Text("Loading formats...") },
-                leadingIcon = { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) },
+                leadingIcon = { CircularProgressIndicator(modifier = Modifier.size(MediaNestIconSize.Action), strokeWidth = 2.dp) },
                 onClick = { }
             )
         } else if (fetchedStreams != null) {
@@ -896,14 +907,26 @@ fun QuickDownloadMenu(
                 downloadedEntities.forEach { entity ->
                     DropdownMenuItem(
                         text = { Text("Delete ${if (entity.format == "audio" || entity.format == "audio_extracted") "Audio" else entity.quality}") },
-                        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_mn_trash), contentDescription = "Delete") },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_trash),
+                                contentDescription = "Delete",
+                                modifier = Modifier.size(MediaNestIconSize.Default)
+                            )
+                        },
                         onClick = { onDeleteDownload(entity); onDismiss() }
                     )
                     if ((entity.format == "video" || entity.format == "video_only") &&
                         !downloadedEntities.any { it.format == "audio_extracted" }) {
                         DropdownMenuItem(
                             text = { Text("Extract Audio from ${entity.quality}") },
-                            leadingIcon = { Icon(painter = painterResource(R.drawable.ic_mn_extract), contentDescription = "Extract") },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_extract),
+                                    contentDescription = "Extract",
+                                    modifier = Modifier.size(MediaNestIconSize.Default)
+                                )
+                            },
                             onClick = { onExtractAudio(entity); onDismiss() }
                         )
                     }
@@ -928,7 +951,7 @@ fun QuickDownloadMenu(
                 )
                 sortedResolutions.forEach { resolution ->
                     DropdownMenuItem(
-                        text = { Text(resolution, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) },
+                        text = { Text(resolution, style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.primary) },
                         onClick = { }
                     )
                     val streamsInResolution = groupedVideos[resolution] ?: emptyList()
@@ -949,9 +972,15 @@ fun QuickDownloadMenu(
                                     } ?: ""
                                     val typeLabel = "Video"
                                     val codecLabel = if (stream.codec.isNotEmpty()) " (${stream.codec.uppercase()})" else ""
-                                    Text("$typeLabel$codecLabel$sizeStr")
+                                    Text("$typeLabel$codecLabel$sizeStr", style = MaterialTheme.typography.bodyMedium.tabular())
                                 },
-                                leadingIcon = { Icon(painter = painterResource(R.drawable.ic_mn_download), contentDescription = "Download") },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_download),
+                                        contentDescription = "Download",
+                                        modifier = Modifier.size(MediaNestIconSize.Default)
+                                    )
+                                },
                                 onClick = { onEnqueueDownload(fetchedStreams, stream); onDismiss() }
                             )
                         }
