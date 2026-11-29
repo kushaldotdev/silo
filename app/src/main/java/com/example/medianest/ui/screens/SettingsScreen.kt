@@ -3070,14 +3070,14 @@ private fun ThemeLivePreviewCard(theme: MediaNestThemeOption) {
                         verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
                     ) {
                         Text(
-                            text = "Offline Media Card",
+                            text = "Surface & Card",
                             style = MaterialTheme.typography.titleSmall,
                             color = p.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "1080p · 42 MB",
+                            text = "Secondary text · 1080p",
                             style = MaterialTheme.typography.labelSmall,
                             color = p.textSecondary,
                             maxLines = 1
@@ -3086,13 +3086,13 @@ private fun ThemeLivePreviewCard(theme: MediaNestThemeOption) {
 
                     Box(
                         modifier = Modifier
-                            .clip(MediaNestShapes.Control)
+                            .clip(MediaNestShapes.Keycap)
                             .background(p.accent)
-                            .padding(horizontal = MediaNestSpacing.md, vertical = MediaNestSpacing.xs)
+                            .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs)
                     ) {
                         Text(
-                            text = "Play",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Accent",
+                            style = MaterialTheme.typography.labelSmall,
                             color = p.onAccent
                         )
                     }

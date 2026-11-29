@@ -285,7 +285,7 @@ enum class MediaNestThemeOption(
     );
 
     companion object {
-        val Default = ROSEWOOD
+        val Default = GRAPHITE_CORAL
 
         fun fromId(id: String?): MediaNestThemeOption =
             entries.firstOrNull { it.id == id } ?: Default
