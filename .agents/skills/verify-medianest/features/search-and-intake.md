@@ -8,7 +8,7 @@ that survives restarts.
 
 ## Sub-features
 
-- `intake-topbar` — `MediaNest` / `Offline Media Hub`, the `Switch to list view` / `Switch to grid view`
+- `intake-topbar` — `Silo` / `Offline Media Hub`, the `Switch to list view` / `Switch to grid view`
   toggle, and the `Notifications` bell with its unread badge.
 - `intake-field` — the pill accepts text, `Paste` fills it from the clipboard, `Extract` submits it,
   `Clear` empties it, and the small `Clear` link under the panel resets the result.

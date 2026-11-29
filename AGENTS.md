@@ -1,4 +1,4 @@
-# MediaNest — agent instructions
+# Silo — agent instructions
 
 ## Where the code lives (one copy only)
 
@@ -12,7 +12,7 @@ Windows: \\wsl.localhost\Ubuntu-24.04\home\kushal\projects\media-nest
 Open that UNC path in VS Code / Cursor / Explorer (Remote-WSL).
 
 **GitHub is the only remote and the only backup.** There is one working tree (WSL ext4) and one
-copy of the history (`origin` → `github.com/kushaldotdev/media-nest`). No bare repo on `D:`, no
+copy of the history (`origin` → `github.com/kushaldotdev/silo`). No bare repo on `D:`, no
 `backup` remote, no second Windows tree — never sync with `cp`/`rsync`, and never re-add a
 filesystem remote.
 
@@ -63,102 +63,17 @@ ALWAYS prefer MCP graph tools over grep/glob/file-search for code discovery.
 
 ## Testing the app (read before claiming it works)
 
-If asked to **test, verify, check, or run the app**, follow [`docs/TESTING.md`](docs/TESTING.md),
-[`.agents/skills/medianest-app-testing/SKILL.md`](.agents/skills/medianest-app-testing/SKILL.md),
-and — for a real feature proof — [`verify-medianest`](.agents/skills/verify-medianest/SKILL.md):
+If asked to **test, verify, check, or run the app**, read [`docs/TESTING.md`](docs/TESTING.md)
+and the [`medianest-app-testing`](.agents/skills/medianest-app-testing/SKILL.md) /
+[`verify-medianest`](.agents/skills/verify-medianest/SKILL.md) skills.
 
-- **The loop** lives in [`.agents/skills/verify-medianest/SKILL.md`](.agents/skills/verify-medianest/SKILL.md)
-  (Launch → Doctor → Drive → Evidence → Cleanup).
-- **What to drive** lives in [`.agents/skills/verify-medianest/features/README.md`](.agents/skills/verify-medianest/features/README.md).
-  Look up the affected feature and read its `.md` *before* tapping; a feature with no file there is
-  **not driven**.
-- **Persisted state** is checked with
-  [`.agents/skills/verify-medianest/scripts/nest-state.sh`](.agents/skills/verify-medianest/scripts/nest-state.sh)
-  (`db-count`, `db-query`, `db-push-sql`, `pref-bool`, `pref-dump`, `crash-check`). A screen that
-  re-rendered is not a value that reached disk — pair every toggle with `pref-bool` and every row
-  with `db-count`.
-
-**The bar.** "Tested" means the app **launched on an emulator, a control was driven, the screen
-changed, the screenshot was looked at, and logcat had no `FATAL`**. Not a pass:
-
-- `./gradlew assembleDebug` succeeding — that is compiled, not tested
-- green unit tests — logic only, no UI
-- `adb shell input tap` exiting `0` — meaningless, it returns `0` against a crashed process too
-
-**The loop.**
-
-```bash
-scripts/nest.sh up                # build (if changed) + boot Windows host emulator + install APK
-scripts/ad.sh launch              # open com.example.medianest.debug via agent-device (auto-bridges ADB)
-```
-
-`scripts/nest.sh up` is idempotent: repeat runs reuse the APK, the running emulator, and the
-installed package. `--force` rebuilds. Drive and verify UI screens using **`scripts/ad.sh`**
-(`click @e* --settle`, `snapshot -i`, `wait text "..."`, `is checked`, `screenshot`, `logs`,
-`close`), and check `adb logcat` for `FATAL EXCEPTION` / `ANR in com.example.medianest.debug`.
-
-`scripts/ad.sh` can arrive **non-executable** in a fresh worktree (git only tracks the exec bit when
-it was set): `chmod +x scripts/ad.sh`, or call it as `bash scripts/ad.sh …`. Same for
-`.agents/skills/verify-medianest/scripts/nest-state.sh`.
-
-**One emulator, one driver.** `nest_hw` is a single AVD with a single `agent-device` session. Never
-run two agents against it in parallel — they fight over the screen and both runs are invalid.
-Serialize the work, or give each lane its own device.
-
-**Do not run the emulator inside WSL.** Its framebuffer cannot be read back
-(`Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma`), so `screencap`,
-`screenrecord` **and** `uiautomator` all return nothing — the app can be installed there but
-never driven or verified. `-gpu swiftshader`/`swiftshader_indirect`/`off` and
-`-feature -ReadColorBufferDma` were all tried and all fail. Run the emulator on the host OS
-(`scripts/dev/host-emulator.sh up`); `scripts/lib/common.sh` detects WSL, finds the host adb
-server on the default gateway and exports `ADB_SERVER_SOCKET`, so every other script works
-unchanged.
-
-**A real device** works the same way — `scripts/phone.sh` (Wi-Fi pairing, USB routes,
-`install`). Wi-Fi reaches the LAN from WSL2 directly; USB either lets Windows own the
-phone while WSL borrows its adb server, or needs `usbipd-win`.
-
-**Driving (`scripts/ad.sh` / `agent-device`)** — see `.agents/skills/medianest-app-testing/SKILL.md`:
-
-| Command | Does |
-| --- | --- |
-| `scripts/ad.sh launch` | launches app via `agent-device` and returns initial `@e*` refs |
-| `scripts/ad.sh prep-emulator` | disables window/transition/animator animations (faster `--settle`) |
-| `scripts/ad.sh jump downloads\|updates\|settings\|collections\|home` | deep-links straight to a root tab |
-| `scripts/ad.sh click @e24 --settle` | taps element, waits for UI settle, prints diff |
-| `scripts/ad.sh snapshot -i` | captures interactive UI tree with fresh `@e*` refs |
-| `scripts/ad.sh wait text "Downloads"` | waits for expected text without fixed sleeps |
-| `scripts/ad.sh screenshot <path>` | captures screenshot evidence |
-| `scripts/ad.sh close` | closes the driving session |
-
-Fast-driving tips: run `scripts/ad.sh prep-emulator` once per boot, use `jump` instead of tapping bottom-nav tabs, avoid `scroll bottom` near the bottom gesture bar (prefer `scroll down 0.5`), omit `--settle` on intermediate scrolls, and use `snapshot -i` for interactive elements.
-
-**Live view.** The Windows host emulator window (`Android Emulator - nest_hw:5554`) opens
-directly on your Windows desktop so you can watch and interact with the app in real time.
-
-**Environment facts that waste hours if rediscovered:**
-
-- The debug package id is **`com.example.medianest.debug`** (`applicationIdSuffix`). Using
-  `com.example.medianest` gives `Activity not found`, which reads like a crash but is a typo.
-- Build inside WSL on **ext4** (`~/projects/media-nest`), not `/mnt/d`. 9p mounts are several
-  times slower for Gradle's file churn and break file watching.
-- `/dev/kvm` must be **openable**, not merely present — it shows as `660 root:kvm` either way.
-  Probe: `python3 -c "import os; os.open('/dev/kvm', os.O_RDWR)"`. Fix:
-  `sudo usermod -aG kvm $USER` then re-login (from Windows without a password prompt:
-  `wsl -d Ubuntu-24.04 -u root -- usermod -aG kvm $USER`).
-- `-gpu swiftshader_indirect` is required on a host with no GPU passthrough. Without it the
-  guest renders nothing and screenshots are black **while adb reports the app healthy**. Do not
-  *also* set `hw.gpu.enabled=no` in `config.ini` — the two conflict and kill the display stack,
-  which makes `screencap` emit a 72-byte file and `monkey` fail with a null `DisplayManager`.
-- `uiautomator dump` returns "could not get idle state" while an animation runs. Wait, retry;
-  it is not a broken app.
-- Compose `IconButton`s often carry no `text`; match `content-desc` first.
-- A large APK (~196 MB here, 103 MB of `.so`) fails `adb install` with
-  `Failure calling service package: Broken pipe`. Use `adb push` then
-  `adb shell pm install -r -t /data/local/tmp/app.apk`.
-- Test with the `debug` build; `signingConfigs.release` reads `$user.home/.android/debug.keystore`.
-- An emulator launched with a bare `nohup ... &` is killed when the WSL session exits. Use
-  `setsid nohup ... < /dev/null &` so it survives.
+- **The bar:** "Tested" means `scripts/nest.sh up` + `scripts/ad.sh launch`, real UI controls
+  driven, persisted state checked via `nest-state.sh`, screenshots inspected, and `crash-check`
+  clean. Building or unit tests alone are not a UI pass.
+- **Guardrails:** Debug package ID is `com.example.medianest.debug` (never `com.example.medianest`);
+  `nest_hw` is a single emulator so **never run two agents against it in parallel**; **never run
+  the emulator inside WSL** (framebuffer readback is broken — `scripts/nest.sh up` runs it on the
+  Windows host and bridges ADB automatically).
 
 ## Parallel work: worktrees in, worktrees out
 

@@ -218,7 +218,7 @@ Preconditions:
   (the `Button` merges `Icon(contentDescription = "YouTube Logo")` and `Text("YouTube")`, so a bare
   `label="YouTube"` can fail to match the button), and run `scripts/ad.sh click @eN --settle`. It
   fires `ACTION_VIEW` for `https://www.youtube.com/watch?v=<videoId>`; `scripts/ad.sh appstate` should
-  no longer name MediaNest. Come back with `scripts/ad.sh launch`. On an emulator without a browser
+  no longer name Silo. Come back with `scripts/ad.sh launch`. On an emulator without a browser
   this can raise `Unable to open YouTube link` instead — record which happened.
 - **Crash gate.** `$S crash-check`.
 - **Proof.** `ART=$($S evidence-dir video-detail)`, one

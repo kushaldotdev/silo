@@ -89,7 +89,7 @@ ART=$($S evidence-dir settings)
   `Auto-mark as Watched` → `$S pref-bool playback_prefs auto_mark_watched`.
 - **Export.** Tap `Export Backup`; the dialog `Export Backup Options` appears with the radio rows
   `Metadata Only` and `Full Backup`, then `Export` / `Cancel`. `Export` launches a **system**
-  create-document picker pre-named `MediaNest_Metadata_Backup.zip` or `MediaNest_Backup.zip`.
+  create-document picker pre-named `Silo_Metadata_Backup.zip` or `Silo_Backup.zip`.
   Either complete it and assert the file exists, or record "picker appeared, not completed". Success
   is reported by an **inline status card inside the Backup & Restore card**, not a snackbar: an
   `Exporting... <n>%` row with a progress bar, then `Export complete` in a bordered success card. Only
