@@ -15,12 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -229,6 +224,7 @@ fun LibraryScreen(
     val tabScrollState = rememberScrollState()
     val tabListState = key(uiState.currentTab) { rememberLazyListState() }
     val tabGridState = key(uiState.currentTab) { rememberLazyGridState() }
+    val tabGridListState = key(uiState.currentTab) { rememberLazyListState() }
 
     LaunchedEffect(reselectCount) {
         if (reselectCount > lastHandledReselectCount) {
@@ -244,8 +240,14 @@ fun LibraryScreen(
             showSortBottomSheet = false
             showWatchCountDialog = false
             if (uiState.viewMode == ViewMode.GRID) {
-                if (tabGridState.firstVisibleItemIndex > 0 || tabGridState.firstVisibleItemScrollOffset > 0) {
-                    tabGridState.animateScrollToItem(0)
+                if (uiState.currentTab in listOf(LibraryTab.PLAYLISTS, LibraryTab.SUBSCRIPTIONS)) {
+                    if (tabGridState.firstVisibleItemIndex > 0 || tabGridState.firstVisibleItemScrollOffset > 0) {
+                        tabGridState.animateScrollToItem(0)
+                    }
+                } else {
+                    if (tabGridListState.firstVisibleItemIndex > 0 || tabGridListState.firstVisibleItemScrollOffset > 0) {
+                        tabGridListState.animateScrollToItem(0)
+                    }
                 }
             } else {
                 if (tabListState.firstVisibleItemIndex > 0 || tabListState.firstVisibleItemScrollOffset > 0) {
@@ -535,7 +537,7 @@ fun LibraryScreen(
                                 fullTitles = fullTitles,
                                 onCopyLink = copyVideoLink,
                                 listState = tabListState,
-                                gridState = tabGridState,
+                                gridListState = tabGridListState,
                                 headerContent = headerContent
                             )
                         }
@@ -630,7 +632,7 @@ fun LibraryScreen(
                                 fullTitles = fullTitles,
                                 onCopyLink = copyVideoLink,
                                 listState = tabListState,
-                                gridState = tabGridState,
+                                gridListState = tabGridListState,
                                 headerContent = headerContent
                             )
                         }
@@ -725,7 +727,7 @@ fun LibraryScreen(
                                 fullTitles = fullTitles,
                                 onCopyLink = copyVideoLink,
                                 listState = tabListState,
-                                gridState = tabGridState,
+                                gridListState = tabGridListState,
                                 headerContent = headerContent
                             )
                         }
@@ -802,7 +804,7 @@ fun LibraryScreen(
                                 }
                             },
                             listState = tabListState,
-                            gridState = tabGridState,
+                            gridListState = tabGridListState,
                             headerContent = headerContent
                         )
                     }
@@ -1956,17 +1958,24 @@ private fun ContinueWatchingRow(
             )
         }
 
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
-            contentPadding = PaddingValues(vertical = MediaNestSpacing.sm)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = MediaNestSpacing.sm)
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
         ) {
-            items(items, key = { "cw_${it.video.id}" }) { item ->
-                ContinueWatchingCard(
-                    video = item.video,
-                    positionMillis = item.positionMillis,
-                    progressFraction = item.progressFraction,
-                    onClick = { onVideoClick(item.video.id) }
-                )
+            items.forEach { item ->
+                key("cw_${item.video.id}") {
+                    ContinueWatchingCard(
+                        video = item.video,
+                        positionMillis = item.positionMillis,
+                        progressFraction = item.progressFraction,
+                        onClick = { onVideoClick(item.video.id) },
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                }
             }
         }
     }
@@ -1991,100 +2000,101 @@ private fun ContinueWatchingCard(
             .clip(MediaNestShapes.Card),
         shape = MediaNestShapes.Card
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-            ) {
-                AsyncImage(
-                    model = video.thumbnailUrl,
-                    contentDescription = video.title,
-                    placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Media type badge - top start
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(MediaNestSpacing.sm)
-                        .background(
-                            color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                            shape = MediaNestShapes.Keycap
-                        )
-                        .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
+                        .fillMaxWidth()
+                        .height(120.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
-                        contentDescription = if (isAudio) "Audio" else "Video",
-                        tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(12.dp)
+                    AsyncImage(
+                        model = video.thumbnailUrl,
+                        contentDescription = video.title,
+                        placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
+                        error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                }
 
-                // Play icon in center
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp)
-                        .background(
-                            color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_play),
-                        contentDescription = "Play",
-                        tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(MediaNestIconSize.Action)
-                    )
-                }
-
-                // Duration badge - bottom right
-                if (video.durationSeconds > 0) {
-                    Text(
-                        text = UiUtils.formatDuration(video.durationSeconds),
-                        color = MediaNestColors.TextPrimary,
-                        style = MaterialTheme.typography.labelSmall.tabular(),
+                    // Media type badge - top start
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
+                            .align(Alignment.TopStart)
                             .padding(MediaNestSpacing.sm)
                             .background(
-                                color = MediaNestColors.PlayerSurface.copy(alpha = 0.75f),
+                                color = if (isAudio) MediaNestColors.AccentDeep.copy(alpha = 0.85f) else MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
                                 shape = MediaNestShapes.Keycap
                             )
                             .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
-                    )
-                }
-
-                // Playback progress bar at bottom edge
-                if (progressFraction > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(MediaNestSpacing.xs)
-                            .align(Alignment.BottomCenter)
-                            .background(MediaNestColors.ProgressTrack.copy(alpha = 0.4f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                                .height(MediaNestSpacing.xs)
-                                .background(MediaNestColors.YouTubeRed)
+                        Icon(
+                            painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
+                            contentDescription = if (isAudio) "Audio" else "Video",
+                            tint = MediaNestColors.TextPrimary,
+                            modifier = Modifier.size(12.dp)
                         )
                     }
-                }
-            }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(MediaNestSpacing.CardPaddingCompact)
-            ) {
+                    // Play icon in center
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(40.dp)
+                            .background(
+                                color = MediaNestColors.PlayerSurface.copy(alpha = 0.7f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_play),
+                            contentDescription = "Play",
+                            tint = MediaNestColors.TextPrimary,
+                            modifier = Modifier.size(MediaNestIconSize.Action)
+                        )
+                    }
+
+                    // Duration badge - bottom right
+                    if (video.durationSeconds > 0) {
+                        Text(
+                            text = UiUtils.formatDuration(video.durationSeconds),
+                            color = MediaNestColors.TextPrimary,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(MediaNestSpacing.sm)
+                                .background(
+                                    color = MediaNestColors.PlayerSurface.copy(alpha = 0.75f),
+                                    shape = MediaNestShapes.Keycap
+                                )
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
+                        )
+                    }
+
+                    // Playback progress bar at bottom edge
+                    if (progressFraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(MediaNestSpacing.xs)
+                                .align(Alignment.BottomCenter)
+                                .background(MediaNestColors.ProgressTrack.copy(alpha = 0.4f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                                    .height(MediaNestSpacing.xs)
+                                    .background(MediaNestColors.YouTubeRed)
+                            )
+                        }
+                    }
+                }
+
                 Text(
                     text = video.title,
                     style = MaterialTheme.typography.titleSmall.copy(
@@ -2092,11 +2102,25 @@ private fun ContinueWatchingCard(
                     ),
                     color = MediaNestColors.TextPrimary,
                     maxLines = if (LocalFullTitles.current) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        start = MediaNestSpacing.CardPaddingCompact,
+                        end = MediaNestSpacing.CardPaddingCompact,
+                        top = MediaNestSpacing.CardPaddingCompact
+                    )
                 )
+            }
 
-                Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
-
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = MediaNestSpacing.CardPaddingCompact,
+                        end = MediaNestSpacing.CardPaddingCompact,
+                        top = MediaNestSpacing.xs,
+                        bottom = MediaNestSpacing.CardPaddingCompact
+                    )
+            ) {
                 if (video.channelName.isNotEmpty()) {
                     Text(
                         text = video.channelName,
@@ -2149,7 +2173,7 @@ private fun VideoListLayout(
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
     listState: LazyListState = rememberLazyListState(),
-    gridState: LazyGridState = rememberLazyGridState(),
+    gridListState: LazyListState = rememberLazyListState(),
     headerContent: @Composable () -> Unit = {}
 ) {
     val onMoveToFolderClick = LocalMoveToFolder.current
@@ -2177,7 +2201,7 @@ private fun VideoListLayout(
     if (onLoadMore != null) {
         val shouldLoadMoreGrid = remember {
             derivedStateOf {
-                val layoutInfo = gridState.layoutInfo
+                val layoutInfo = gridListState.layoutInfo
                 val totalItems = layoutInfo.totalItemsCount
                 val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                 lastVisibleItem >= totalItems - 5 && totalItems > 0
@@ -2204,95 +2228,118 @@ private fun VideoListLayout(
     }
 
     if (viewMode == ViewMode.GRID) {
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Adaptive(160.dp),
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
-            contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
-            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                .padding(horizontal = MediaNestSpacing.ScreenHorizontal)
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                headerContent()
-            }
-            if (continueWatchingList.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ContinueWatchingRow(
-                        items = continueWatchingList,
-                        onVideoClick = onVideoClick
-                    )
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        text = "All videos",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = MediaNestColors.TextPrimary,
-                        modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
-                    )
-                }
-            }
-            items(videos, key = { it.id }) { video ->
-                val history = playbackHistory.find { it.videoId == video.id }
-                val positionMillis = history?.positionMillis ?: 0L
-                val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
-                    ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
-                } else 0f
+            val columns = (maxWidth / 160.dp).toInt().coerceAtLeast(1)
+            val videoRows = remember(videos, columns) { videos.chunked(columns) }
 
-                UnifiedVideoCard(
-                    title = video.title,
-                    channelName = video.channelName,
-                    thumbnailUrl = video.thumbnailUrl,
-                    durationSeconds = video.durationSeconds,
-                    uploadDate = video.uploadDate,
-                    isFavorite = video.favorite,
-                    isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
-                    isSelected = selectedIds.contains(video.id),
-                    playbackProgressFraction = progressFraction,
-                    watchCount = video.watchCount,
-                    folders = videoFolderMap[video.id] ?: emptyList(),
-                    mediaType = video.mediaType,
-                    config = VideoCardConfig(
-                        showFavoriteButton = !isSelectionMode,
-                        showMoveToFolderButton = !isSelectionMode,
-                        showDownloadButton = !isSelectionMode,
-                        showSelectionCheckbox = isSelectionMode,
-                        showFolderBadges = true,
-                        showPlaybackProgress = true,
-                        showDownloadedBadge = true,
-                        showMarkWatchedButton = !isSelectionMode,
-                        showMediaTypeBadge = true,
-                        fullTitles = fullTitles
-                    ),
-                    onClick = { if (isSelectionMode) onToggleSelection(video.id) else onVideoClick(video.id) },
-                    onLongClick = { onVideoLongClick(video.id) },
-                    onFavoriteToggle = { onFavoriteToggle(video) },
-                    onMoveToFolder = { onMoveToFolderClick(video.id) },
-                    onDownloadClick = { onDownloadIconClick(video.id) },
-                    onMarkWatched = { onMarkWatched(video.id) },
-                    onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
-                    onSelectionToggle = { onToggleSelection(video.id) },
-                    downloadMenuContent = {
-                        QuickDownloadMenu(
-                            isExpanded = expandedDownloadVideoId == video.id,
-                            onDismiss = onDismissDownloadMenu,
-                            isFetching = fetchingStreamsFor == video.id,
-                            fetchedStreams = fetchedStreams,
-                            allDownloads = allDownloads,
-                            videoId = video.id,
-                            onEnqueueDownload = onEnqueueDownload,
-                            onDeleteDownload = onDeleteDownload,
-                            onExtractAudio = onExtractAudio
+            LazyColumn(
+                state = gridListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+            ) {
+                item(key = "header") {
+                    headerContent()
+                }
+                if (continueWatchingList.isNotEmpty()) {
+                    item(key = "continue_watching") {
+                        ContinueWatchingRow(
+                            items = continueWatchingList,
+                            onVideoClick = onVideoClick
                         )
                     }
-                )
-            }
-            if (isEndReached) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EndOfListIndicator()
+                    item(key = "all_videos_header") {
+                        Text(
+                            text = "All videos",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MediaNestColors.TextPrimary,
+                            modifier = Modifier.padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xs)
+                        )
+                    }
+                }
+                items(
+                    items = videoRows,
+                    key = { row -> "row_${row.joinToString(",") { it.id }}" }
+                ) { rowVideos ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                    ) {
+                        rowVideos.forEach { video ->
+                            val history = playbackHistory.find { it.videoId == video.id }
+                            val positionMillis = history?.positionMillis ?: 0L
+                            val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
+                                ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+
+                            UnifiedVideoCard(
+                                title = video.title,
+                                channelName = video.channelName,
+                                thumbnailUrl = video.thumbnailUrl,
+                                durationSeconds = video.durationSeconds,
+                                uploadDate = video.uploadDate,
+                                isFavorite = video.favorite,
+                                isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
+                                isSelected = selectedIds.contains(video.id),
+                                playbackProgressFraction = progressFraction,
+                                watchCount = video.watchCount,
+                                folders = videoFolderMap[video.id] ?: emptyList(),
+                                mediaType = video.mediaType,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                config = VideoCardConfig(
+                                    showFavoriteButton = !isSelectionMode,
+                                    showMoveToFolderButton = !isSelectionMode,
+                                    showDownloadButton = !isSelectionMode,
+                                    showSelectionCheckbox = isSelectionMode,
+                                    showFolderBadges = true,
+                                    showPlaybackProgress = true,
+                                    showDownloadedBadge = true,
+                                    showMarkWatchedButton = !isSelectionMode,
+                                    showMediaTypeBadge = true,
+                                    fullTitles = fullTitles
+                                ),
+                                onClick = { if (isSelectionMode) onToggleSelection(video.id) else onVideoClick(video.id) },
+                                onLongClick = { onVideoLongClick(video.id) },
+                                onFavoriteToggle = { onFavoriteToggle(video) },
+                                onMoveToFolder = { onMoveToFolderClick(video.id) },
+                                onDownloadClick = { onDownloadIconClick(video.id) },
+                                onMarkWatched = { onMarkWatched(video.id) },
+                                onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
+                                onSelectionToggle = { onToggleSelection(video.id) },
+                                downloadMenuContent = {
+                                    QuickDownloadMenu(
+                                        isExpanded = expandedDownloadVideoId == video.id,
+                                        onDismiss = onDismissDownloadMenu,
+                                        isFetching = fetchingStreamsFor == video.id,
+                                        fetchedStreams = fetchedStreams,
+                                        allDownloads = allDownloads,
+                                        videoId = video.id,
+                                        onEnqueueDownload = onEnqueueDownload,
+                                        onDeleteDownload = onDeleteDownload,
+                                        onExtractAudio = onExtractAudio
+                                    )
+                                }
+                            )
+                        }
+                        repeat(columns - rowVideos.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (isEndReached) {
+                    item(key = "end_of_list") {
+                        EndOfListIndicator()
+                    }
                 }
             }
         }
@@ -2428,20 +2475,33 @@ private fun FolderContent(
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
     listState: LazyListState = rememberLazyListState(),
-    gridState: LazyGridState = rememberLazyGridState(),
+    gridListState: LazyListState = rememberLazyListState(),
     headerContent: @Composable () -> Unit = {}
 ) {
     if (onLoadMoreVideos != null) {
-        val shouldLoadMore = remember {
+        val shouldLoadMoreGrid = remember {
             derivedStateOf {
-                val layoutInfo = gridState.layoutInfo
+                val layoutInfo = gridListState.layoutInfo
                 val totalItems = layoutInfo.totalItemsCount
                 val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                 lastVisibleItem >= totalItems - 5 && totalItems > 0
             }
         }
-        LaunchedEffect(shouldLoadMore.value) {
-            if (shouldLoadMore.value) {
+        val shouldLoadMoreList = remember {
+            derivedStateOf {
+                val layoutInfo = listState.layoutInfo
+                val totalItems = layoutInfo.totalItemsCount
+                val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                lastVisibleItem >= totalItems - 5 && totalItems > 0
+            }
+        }
+        LaunchedEffect(shouldLoadMoreGrid.value) {
+            if (shouldLoadMoreGrid.value) {
+                onLoadMoreVideos()
+            }
+        }
+        LaunchedEffect(shouldLoadMoreList.value) {
+            if (shouldLoadMoreList.value) {
                 onLoadMoreVideos()
             }
         }
@@ -2504,36 +2564,53 @@ private fun FolderContent(
             }
         } else {
             if (viewMode == ViewMode.GRID) {
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Fixed(2),
+                val folderRows = remember(nonNullFolders) { nonNullFolders.chunked(2) }
+                LazyColumn(
+                    state = gridListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
                     contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
-                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "header") {
                         headerContent()
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "root_folder_header") {
                         RootFolderHeaderRow(
                             count = nonNullFolders.size,
                             onCreateFolderClick = onCreateFolderClick
                         )
                     }
-                    items(nonNullFolders, key = { it.id }) { folder ->
-                        FolderCard(
-                            folder = folder,
-                            stats = folderStatsMap[folder.id],
-                            fullTitles = fullTitles,
-                            onClick = { onFolderClick(folder) },
-                            onRename = { onRenameFolder(folder) },
-                            onDelete = { onDeleteFolder(folder) }
-                        )
+                    items(
+                        items = folderRows,
+                        key = { row -> "folder_row_${row.joinToString(",") { it.id.toString() }}" }
+                    ) { rowFolders ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                        ) {
+                            rowFolders.forEach { folder ->
+                                FolderCard(
+                                    folder = folder,
+                                    stats = folderStatsMap[folder.id],
+                                    fullTitles = fullTitles,
+                                    onClick = { onFolderClick(folder) },
+                                    onRename = { onRenameFolder(folder) },
+                                    onDelete = { onDeleteFolder(folder) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            if (rowFolders.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "end_of_list") {
                         EndOfListIndicator()
                     }
                 }
@@ -2609,21 +2686,21 @@ private fun FolderContent(
             }
         } else {
             if (viewMode == ViewMode.GRID) {
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Fixed(2),
+                val folderRows = remember(currentFolders) { currentFolders.chunked(2) }
+                val videoRows = remember(currentVideos) { currentVideos.chunked(2) }
+                LazyColumn(
+                    state = gridListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = MediaNestSpacing.ScreenHorizontal),
                     contentPadding = PaddingValues(bottom = MediaNestSpacing.ListBottomClearance),
-                    horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "header") {
                         headerContent()
                     }
                     if (selectedFolder == null) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "root_folder_header") {
                             RootFolderHeaderRow(
                                 count = nonNullFolders.size,
                                 onCreateFolderClick = onCreateFolderClick
@@ -2631,7 +2708,7 @@ private fun FolderContent(
                         }
                     }
                     if (currentFolders.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "folders_section_header") {
                             Text(
                                 text = if (searchQuery.isNotEmpty()) "Folders" else "Subfolders",
                                 style = MaterialTheme.typography.titleSmall.copy(
@@ -2641,20 +2718,38 @@ private fun FolderContent(
                                 modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
-                        items(currentFolders, key = { "folder_${it.id}" }) { folder ->
-                            FolderCard(
-                                folder = folder,
-                                stats = folderStatsMap[folder.id],
-                                fullTitles = fullTitles,
-                                onClick = { onFolderClick(folder) },
-                                onRename = { onRenameFolder(folder) },
-                                onDelete = { onDeleteFolder(folder) }
-                            )
+                        items(
+                            items = folderRows,
+                            key = { row -> "folder_row_${row.joinToString(",") { it.id.toString() }}" }
+                        ) { rowFolders ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                            ) {
+                                rowFolders.forEach { folder ->
+                                    FolderCard(
+                                        folder = folder,
+                                        stats = folderStatsMap[folder.id],
+                                        fullTitles = fullTitles,
+                                        onClick = { onFolderClick(folder) },
+                                        onRename = { onRenameFolder(folder) },
+                                        onDelete = { onDeleteFolder(folder) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    )
+                                }
+                                if (rowFolders.size < 2) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
 
                     if (currentVideos.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "videos_section_header") {
                             Text(
                                 text = "Videos (${currentVideos.size})",
                                 style = MaterialTheme.typography.titleSmall.copy(
@@ -2664,69 +2759,87 @@ private fun FolderContent(
                                 modifier = Modifier.padding(vertical = MediaNestSpacing.xs)
                             )
                         }
-                        items(currentVideos, key = { "video_${it.id}" }) { video ->
-                            val history = playbackHistory.find { it.videoId == video.id }
-                            val positionMillis = history?.positionMillis ?: 0L
-                            val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
-                                ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
-                            } else 0f
-                            val onMoveToFolderClick = LocalMoveToFolder.current
+                        items(
+                            items = videoRows,
+                            key = { row -> "video_row_${row.joinToString(",") { it.id }}" }
+                        ) { rowVideos ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.md)
+                            ) {
+                                rowVideos.forEach { video ->
+                                    val history = playbackHistory.find { it.videoId == video.id }
+                                    val positionMillis = history?.positionMillis ?: 0L
+                                    val progressFraction = if (video.durationSeconds > 0 && positionMillis > 0) {
+                                        ((positionMillis.toFloat() / 1000f) / video.durationSeconds.toFloat()).coerceIn(0f, 1f)
+                                    } else 0f
+                                    val onMoveToFolderClick = LocalMoveToFolder.current
 
-                            UnifiedVideoCard(
-                                title = video.title,
-                                channelName = video.channelName,
-                                thumbnailUrl = video.thumbnailUrl,
-                                durationSeconds = video.durationSeconds,
-                                uploadDate = video.uploadDate,
-                                isFavorite = video.favorite,
-                                isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
-                                isSelected = selectedIds.contains(video.id),
-                                playbackProgressFraction = progressFraction,
-                                watchCount = video.watchCount,
-                                folders = (videoFolderMap[video.id] ?: emptyList()).let { list ->
-                                    if (selectedFolder != null) list.filterNot { it.id == selectedFolder.id } else list
-                                },
-                                mediaType = video.mediaType,
-                                config = VideoCardConfig(
-                                    showFavoriteButton = !isSelectionMode,
-                                    showMoveToFolderButton = !isSelectionMode,
-                                    showRemoveFromFolderButton = !isSelectionMode && selectedFolder != null,
-                                    showDownloadButton = !isSelectionMode,
-                                    showSelectionCheckbox = isSelectionMode,
-                                    showFolderBadges = true,
-                                    showPlaybackProgress = true,
-                                    showDownloadedBadge = true,
-                                    showMarkWatchedButton = !isSelectionMode,
-                                    showMediaTypeBadge = true,
-                                    fullTitles = fullTitles
-                                ),
-                                onClick = { if (isSelectionMode) onToggleSelection(video.id) else onVideoClick(video.id) },
-                                onLongClick = { onVideoLongClick(video.id) },
-                                onFavoriteToggle = { onFavoriteToggle(video) },
-                                onMoveToFolder = { onMoveToFolderClick(video.id) },
-                                onRemoveFromFolder = { selectedFolder?.let { onRemoveFromFolder(video.id, it.id) } },
-                                onDownloadClick = { onDownloadIconClick(video.id) },
-                                onMarkWatched = { onMarkWatched(video.id) },
-                                onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
-                                onSelectionToggle = { onToggleSelection(video.id) },
-                                downloadMenuContent = {
-                                    QuickDownloadMenu(
-                                        isExpanded = expandedDownloadVideoId == video.id,
-                                        onDismiss = onDismissDownloadMenu,
-                                        isFetching = fetchingStreamsFor == video.id,
-                                        fetchedStreams = fetchedStreams,
-                                        allDownloads = allDownloads,
-                                        videoId = video.id,
-                                        onEnqueueDownload = onEnqueueDownload,
-                                        onDeleteDownload = onDeleteDownload,
-                                        onExtractAudio = onExtractAudio
+                                    UnifiedVideoCard(
+                                        title = video.title,
+                                        channelName = video.channelName,
+                                        thumbnailUrl = video.thumbnailUrl,
+                                        durationSeconds = video.durationSeconds,
+                                        uploadDate = video.uploadDate,
+                                        isFavorite = video.favorite,
+                                        isDownloaded = video.localFilePath.isNotEmpty() && File(video.localFilePath).exists(),
+                                        isSelected = selectedIds.contains(video.id),
+                                        playbackProgressFraction = progressFraction,
+                                        watchCount = video.watchCount,
+                                        folders = (videoFolderMap[video.id] ?: emptyList()).let { list ->
+                                            if (selectedFolder != null) list.filterNot { it.id == selectedFolder.id } else list
+                                        },
+                                        mediaType = video.mediaType,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        config = VideoCardConfig(
+                                            showFavoriteButton = !isSelectionMode,
+                                            showMoveToFolderButton = !isSelectionMode,
+                                            showRemoveFromFolderButton = !isSelectionMode && selectedFolder != null,
+                                            showDownloadButton = !isSelectionMode,
+                                            showSelectionCheckbox = isSelectionMode,
+                                            showFolderBadges = true,
+                                            showPlaybackProgress = true,
+                                            showDownloadedBadge = true,
+                                            showMarkWatchedButton = !isSelectionMode,
+                                            showMediaTypeBadge = true,
+                                            fullTitles = fullTitles
+                                        ),
+                                        onClick = { if (isSelectionMode) onToggleSelection(video.id) else onVideoClick(video.id) },
+                                        onLongClick = { onVideoLongClick(video.id) },
+                                        onFavoriteToggle = { onFavoriteToggle(video) },
+                                        onMoveToFolder = { onMoveToFolderClick(video.id) },
+                                        onRemoveFromFolder = { selectedFolder?.let { onRemoveFromFolder(video.id, it.id) } },
+                                        onDownloadClick = { onDownloadIconClick(video.id) },
+                                        onMarkWatched = { onMarkWatched(video.id) },
+                                        onCopyLink = onCopyLink?.let { cb -> { cb(video.id) } },
+                                        onSelectionToggle = { onToggleSelection(video.id) },
+                                        downloadMenuContent = {
+                                            QuickDownloadMenu(
+                                                isExpanded = expandedDownloadVideoId == video.id,
+                                                onDismiss = onDismissDownloadMenu,
+                                                isFetching = fetchingStreamsFor == video.id,
+                                                fetchedStreams = fetchedStreams,
+                                                allDownloads = allDownloads,
+                                                videoId = video.id,
+                                                onEnqueueDownload = onEnqueueDownload,
+                                                onDeleteDownload = onDeleteDownload,
+                                                onExtractAudio = onExtractAudio
+                                            )
+                                        }
                                     )
                                 }
-                            )
+                                if (rowVideos.size < 2) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                     if (isEndReached) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "end_of_list") {
                             EndOfListIndicator()
                         }
                     }
@@ -2888,94 +3001,100 @@ private fun FolderCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .padding(MediaNestSpacing.CardPaddingCompact),
-            verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Row: Folder Icon Badge and Overflow Action
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(MediaNestSpacing.ItemGap)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MediaNestColors.AccentDeep),
-                    contentAlignment = Alignment.Center
+                // Top Row: Folder Icon Badge and Overflow Action
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_folder),
-                        contentDescription = null,
-                        tint = MediaNestColors.TextPrimary,
-                        modifier = Modifier.size(MediaNestIconSize.Action)
-                    )
-                }
-
-                Box {
-                    MediaNestIconButton(
-                        onClick = { menuExpanded = true },
-                        size = MediaNestIconButtonSize.ExtraSmall,
-                        contentDescription = "Folder options"
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MediaNestColors.AccentDeep),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_mn_more),
+                            painter = painterResource(R.drawable.ic_mn_folder),
                             contentDescription = null,
-                            tint = MediaNestColors.TextSecondary,
-                            modifier = Modifier.size(MediaNestIconSize.Small)
+                            tint = MediaNestColors.TextPrimary,
+                            modifier = Modifier.size(MediaNestIconSize.Action)
                         )
                     }
 
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.background(MediaNestColors.Raised)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Rename", color = MediaNestColors.TextPrimary) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_edit),
-                                    contentDescription = "Rename",
-                                    tint = MediaNestColors.TextSecondary,
-                                    modifier = Modifier.size(MediaNestIconSize.Default)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onRename()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete", color = MediaNestColors.Destructive) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_trash),
-                                    contentDescription = "Delete",
-                                    tint = MediaNestColors.Destructive,
-                                    modifier = Modifier.size(MediaNestIconSize.Default)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            }
-                        )
+                    Box {
+                        MediaNestIconButton(
+                            onClick = { menuExpanded = true },
+                            size = MediaNestIconButtonSize.ExtraSmall,
+                            contentDescription = "Folder options"
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_more),
+                                contentDescription = null,
+                                tint = MediaNestColors.TextSecondary,
+                                modifier = Modifier.size(MediaNestIconSize.Small)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.background(MediaNestColors.Raised)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Rename", color = MediaNestColors.TextPrimary) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_edit),
+                                        contentDescription = "Rename",
+                                        tint = MediaNestColors.TextSecondary,
+                                        modifier = Modifier.size(MediaNestIconSize.Default)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRename()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete", color = MediaNestColors.Destructive) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_trash),
+                                        contentDescription = "Delete",
+                                        tint = MediaNestColors.Destructive,
+                                        modifier = Modifier.size(MediaNestIconSize.Default)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDelete()
+                                }
+                            )
+                        }
                     }
                 }
-            }
 
-            // Folder Title
-            Text(
-                text = folder.name,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MediaNestColors.TextPrimary,
-                minLines = 2,
-                maxLines = if (LocalFullTitles.current) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis
-            )
+                // Folder Title
+                Text(
+                    text = folder.name,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MediaNestColors.TextPrimary,
+                    minLines = 2,
+                    maxLines = if (LocalFullTitles.current) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             // Item Count and Size Badge
             val itemCount = stats?.itemCount ?: 0
@@ -2985,6 +3104,7 @@ private fun FolderCard(
 
             Box(
                 modifier = Modifier
+                    .padding(top = MediaNestSpacing.ItemGap)
                     .clip(MediaNestShapes.Chip)
                     .background(MediaNestColors.Raised)
                     .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xs)

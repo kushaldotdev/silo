@@ -200,238 +200,257 @@ fun UnifiedVideoCard(
                 onLongClick = onLongClick
             )
     ) {
-        Column {
-            // Thumbnail Box
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-            ) {
-                AsyncImage(
-                    model = thumbnailUrl,
-                    contentDescription = title,
-                    placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Green Downloaded badge - TOP RIGHT corner on thumbnail
-                if (config.showDownloadedBadge && isDownloaded) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mn_check_circle),
-                        contentDescription = "Downloaded",
-                        tint = MediaNestColors.Success,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(MediaNestSpacing.sm)
-                            .size(MediaNestIconSize.Action)
-                            .background(MediaNestColors.PlayerSurface.copy(alpha = 0.6f), RoundedCornerShape(50))
+        val showBottomActions = !config.showSelectionCheckbox && config.showMoreButton
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Thumbnail Box
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                ) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = title,
+                        placeholder = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
+                        error = ColorPainter(MediaNestColors.ThumbnailPlaceholder),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                }
 
-                // Media type badge - TOP LEFT corner on thumbnail
-                if (config.showMediaTypeBadge) {
-                    val isAudio = mediaType.equals("AUDIO", ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(MediaNestSpacing.sm)
-                            .background(
-                                color = Color.Black.copy(alpha = 0.65f),
-                                shape = MediaNestShapes.Keycap
-                            )
-                            .padding(MediaNestSpacing.xs),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    // Green Downloaded badge - TOP RIGHT corner on thumbnail
+                    if (config.showDownloadedBadge && isDownloaded) {
                         Icon(
-                            painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
-                            contentDescription = if (isAudio) "Audio" else "Video",
-                            tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(MediaNestIconSize.Small)
+                            painter = painterResource(R.drawable.ic_mn_check_circle),
+                            contentDescription = "Downloaded",
+                            tint = MediaNestColors.Success,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(MediaNestSpacing.sm)
+                                .size(MediaNestIconSize.Action)
+                                .background(MediaNestColors.PlayerSurface.copy(alpha = 0.6f), RoundedCornerShape(50))
                         )
                     }
-                }
 
-                // Eye icon with view count - BOTTOM LEFT corner on thumbnail
-                if (watchCount > 0) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(MediaNestSpacing.sm)
-                            .background(
-                                color = Color.Black.copy(alpha = 0.65f),
-                                shape = MediaNestShapes.Keycap
-                            )
-                            .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_eye),
-                            contentDescription = "Watch count",
-                            tint = MediaNestColors.TextPrimary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = watchCount.toString(),
-                            color = MediaNestColors.TextPrimary,
-                            style = MaterialTheme.typography.labelSmall.tabular()
-                        )
-                    }
-                }
-
-                // Duration badge - BOTTOM RIGHT corner
-                if (durationSeconds > 0) {
-                    Text(
-                        text = UiUtils.formatDuration(durationSeconds),
-                        color = MediaNestColors.TextPrimary,
-                        style = MaterialTheme.typography.labelSmall.tabular(),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(MediaNestSpacing.sm)
-                            .background(
-                                color = Color.Black.copy(alpha = 0.65f),
-                                shape = MediaNestShapes.Keycap
-                            )
-                            .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
-                    )
-                }
-
-                // Playback progress bar (bottom edge of thumbnail)
-                if (config.showPlaybackProgress && playbackProgressFraction > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(MediaNestSpacing.xxs)
-                            .align(Alignment.BottomCenter)
-                            .background(MediaNestColors.ProgressTrack.copy(alpha = 0.3f))
-                    ) {
+                    // Media type badge - TOP LEFT corner on thumbnail
+                    if (config.showMediaTypeBadge) {
+                        val isAudio = mediaType.equals("AUDIO", ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(playbackProgressFraction.coerceIn(0f, 1f))
-                                .height(MediaNestSpacing.xxs)
-                                .background(MediaNestColors.YouTubeRed)
+                                .align(Alignment.TopStart)
+                                .padding(MediaNestSpacing.sm)
+                                .background(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    shape = MediaNestShapes.Keycap
+                                )
+                                .padding(MediaNestSpacing.xs),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(if (isAudio) R.drawable.ic_mn_music else R.drawable.ic_mn_video),
+                                contentDescription = if (isAudio) "Audio" else "Video",
+                                tint = MediaNestColors.TextPrimary,
+                                modifier = Modifier.size(MediaNestIconSize.Small)
+                            )
+                        }
+                    }
+
+                    // Eye icon with view count - BOTTOM LEFT corner on thumbnail
+                    if (watchCount > 0) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(MediaNestSpacing.sm)
+                                .background(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    shape = MediaNestShapes.Keycap
+                                )
+                                .padding(horizontal = MediaNestSpacing.sm, vertical = MediaNestSpacing.xxs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(MediaNestSpacing.xs)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_eye),
+                                contentDescription = "Watch count",
+                                tint = MediaNestColors.TextPrimary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = watchCount.toString(),
+                                color = MediaNestColors.TextPrimary,
+                                style = MaterialTheme.typography.labelSmall.tabular()
+                            )
+                        }
+                    }
+
+                    // Duration badge - BOTTOM RIGHT corner
+                    if (durationSeconds > 0) {
+                        Text(
+                            text = UiUtils.formatDuration(durationSeconds),
+                            color = MediaNestColors.TextPrimary,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(MediaNestSpacing.sm)
+                                .background(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    shape = MediaNestShapes.Keycap
+                                )
+                                .padding(horizontal = MediaNestSpacing.xs, vertical = MediaNestSpacing.xxs)
                         )
+                    }
+
+                    // Playback progress bar (bottom edge of thumbnail)
+                    if (config.showPlaybackProgress && playbackProgressFraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(MediaNestSpacing.xxs)
+                                .align(Alignment.BottomCenter)
+                                .background(MediaNestColors.ProgressTrack.copy(alpha = 0.3f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(playbackProgressFraction.coerceIn(0f, 1f))
+                                    .height(MediaNestSpacing.xxs)
+                                    .background(MediaNestColors.YouTubeRed)
+                            )
+                        }
+                    }
+                }
+
+                // Info Column
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = MediaNestSpacing.CardPaddingCompact,
+                            end = MediaNestSpacing.CardPaddingCompact,
+                            top = MediaNestSpacing.CardPaddingCompact,
+                            bottom = if (showBottomActions) 0.dp else MediaNestSpacing.CardPaddingCompact
+                        )
+                        .animateContentSize(
+                            animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
+                        )
+                ) {
+                    if (config.showFolderBadges && folders.isNotEmpty()) {
+                        FolderBadges(folders)
+                        Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            // Title (Tap to expand/collapse)
+                            val displayTitle = if (serialNumber != null && title.isNotEmpty()) "$serialNumber. $title" else title
+                            Text(
+                                text = displayTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                minLines = if (isTitleExpanded) 1 else 2,
+                                maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
+                            )
+
+                            Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
+
+                            // Channel & Date in separate rows for grid view
+                            if (channelName.isNotEmpty()) {
+                                Text(
+                                    text = channelName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            val formattedDate = UiUtils.formatReleaseDate(uploadDate)
+                            if (!formattedDate.isNullOrEmpty()) {
+                                if (channelName.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(MediaNestSpacing.xxs))
+                                }
+                                Text(
+                                    text = formattedDate,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (config.showSelectionCheckbox) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = { onSelectionToggle() },
+                                modifier = Modifier.padding(start = MediaNestSpacing.xs)
+                            )
+                        }
                     }
                 }
             }
 
-            // Info Column
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(MediaNestSpacing.CardPaddingCompact)
-                    .animateContentSize(
-                        animationSpec = tween(durationMillis = MediaNestMotion.DurationMedium, easing = MediaNestMotion.EaseOut)
-                    )
-            ) {
-                if (config.showFolderBadges && folders.isNotEmpty()) {
-                    FolderBadges(folders)
-                    Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
-                }
-
+            // Action 3-dot button (pinned to bottom of card when selection mode is disabled)
+            if (showBottomActions) {
                 Row(
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = MediaNestSpacing.CardPaddingCompact,
+                            end = MediaNestSpacing.CardPaddingCompact,
+                            top = MediaNestSpacing.xs,
+                            bottom = MediaNestSpacing.CardPaddingCompact
+                        ),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        // Title (Tap to expand/collapse)
-                        val displayTitle = if (serialNumber != null && title.isNotEmpty()) "$serialNumber. $title" else title
-                        Text(
-                            text = displayTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            minLines = if (isTitleExpanded) 1 else 2,
-                            maxLines = if (isTitleExpanded) Int.MAX_VALUE else 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
-                        )
-
-                        Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
-
-                        // Channel & Date in separate rows for grid view
-                        if (channelName.isNotEmpty()) {
-                            Text(
-                                text = channelName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        val formattedDate = UiUtils.formatReleaseDate(uploadDate)
-                        if (!formattedDate.isNullOrEmpty()) {
-                            if (channelName.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(MediaNestSpacing.xxs))
-                            }
-                            Text(
-                                text = formattedDate,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
-                                overflow = TextOverflow.Ellipsis
+                    if (onPlayClick != null && config.showPlayButton) {
+                        IconButton(
+                            onClick = onPlayClick,
+                            modifier = Modifier.size(MediaNestSizes.RowCompact)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_play),
+                                contentDescription = "Play",
+                                tint = MediaNestColors.Accent,
+                                modifier = Modifier.size(MediaNestIconSize.Default)
                             )
                         }
                     }
-
-                    if (config.showSelectionCheckbox) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onSelectionToggle() },
-                            modifier = Modifier.padding(start = MediaNestSpacing.xs)
-                        )
+                    if (isFavorite || config.showFavoriteButton) {
+                        IconButton(
+                            onClick = onFavoriteToggle,
+                            modifier = Modifier.size(MediaNestSizes.RowCompact)
+                        ) {
+                            Icon(
+                                painter = painterResource(if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart),
+                                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                                tint = if (isFavorite) MediaNestColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(MediaNestIconSize.Default)
+                            )
+                        }
                     }
-                }
-
-                // Action 3-dot button (if selection mode is disabled)
-                if (!config.showSelectionCheckbox && config.showMoreButton) {
-                    Spacer(modifier = Modifier.height(MediaNestSpacing.xs))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (onPlayClick != null && config.showPlayButton) {
-                            IconButton(
-                                onClick = onPlayClick,
-                                modifier = Modifier.size(MediaNestSizes.RowCompact)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_play),
-                                    contentDescription = "Play",
-                                    tint = MediaNestColors.Accent,
-                                    modifier = Modifier.size(MediaNestIconSize.Default)
-                                )
-                            }
+                    Box {
+                        IconButton(
+                            onClick = { showActionSheet = true },
+                            modifier = Modifier.size(MediaNestSizes.RowCompact)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_more),
+                                contentDescription = "More actions",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(MediaNestIconSize.Default)
+                            )
                         }
-                        if (isFavorite || config.showFavoriteButton) {
-                            IconButton(
-                                onClick = onFavoriteToggle,
-                                modifier = Modifier.size(MediaNestSizes.RowCompact)
-                            ) {
-                                Icon(
-                                    painter = painterResource(if (isFavorite) R.drawable.ic_mn_heart_filled else R.drawable.ic_mn_heart),
-                                    contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                                    tint = if (isFavorite) MediaNestColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(MediaNestIconSize.Default)
-                                )
-                            }
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { showActionSheet = true },
-                                modifier = Modifier.size(MediaNestSizes.RowCompact)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_mn_more),
-                                    contentDescription = "More actions",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(MediaNestIconSize.Default)
-                                )
-                            }
-                            downloadMenuContent?.invoke()
-                        }
+                        downloadMenuContent?.invoke()
                     }
                 }
             }
