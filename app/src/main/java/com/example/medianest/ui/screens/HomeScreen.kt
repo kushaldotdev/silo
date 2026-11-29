@@ -318,7 +318,6 @@ fun HomeScreen(
                                             onClick = { onVideoSelected(vEntity.id) }
                                         )
                                     }
-                                    item { EndOfListIndicator() }
                                 }
                             }
                         }
