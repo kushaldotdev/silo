@@ -87,6 +87,7 @@ data class BackupVideo(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastPlayedAt: Long? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val downloadedAt: Long? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val syncVersion: Long = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val watchCount: Int = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val mediaType: String = "VIDEO"
 )
 

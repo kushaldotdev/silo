@@ -1,7 +1,6 @@
 package com.example.silo.data.backup
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.room.withTransaction
 import com.example.silo.data.local.AppDatabase
 import com.example.silo.data.local.dao.DownloadDao
@@ -78,6 +77,13 @@ class RestoreRepository @Inject constructor(
         private const val PROGRESS_THROTTLE_MS = 120L
     }
 
+    internal var runInTransaction: suspend (suspend () -> Unit) -> Unit = { block ->
+        database.withTransaction {
+            database.clearAllTables()
+            block()
+        }
+    }
+
     suspend fun getExistingLibrarySummary(): ExistingLibrarySummary {
         return withContext(Dispatchers.IO) {
             ExistingLibrarySummary(
@@ -141,300 +147,489 @@ class RestoreRepository @Inject constructor(
         totalZipBytes: Long,
         onProgress: (BackupProgress) -> Unit
     ) {
-        withContext(Dispatchers.IO) {
-            var databaseJson: String? = null
-            var preferencesJson: String? = null
+        restoreBackupFromZip(
+            filesDir = context.filesDir,
+            customFolder = downloadPreferences.downloadFolder.first(),
+            json = json,
+            videoDao = videoDao,
+            downloadDao = downloadDao,
+            historyDao = historyDao,
+            folderDao = folderDao,
+            videoFolderDao = videoFolderDao,
+            playlistDao = playlistDao,
+            subscriptionDao = subscriptionDao,
+            linkHistoryDao = linkHistoryDao,
+            runInTransaction = runInTransaction,
+            onApplyPreferences = { prefs ->
+                prefs.downloads["max_concurrent"]?.toIntOrNull()?.let {
+                    downloadPreferences.setMaxConcurrentDownloads(it)
+                }
+                prefs.playback["playback_speed"]?.toFloatOrNull()?.let {
+                    playbackPreferences.setPlaybackSpeed(it)
+                }
+            },
+            inputStream = inputStream,
+            restoreMedia = restoreMedia,
+            totalZipBytes = totalZipBytes,
+            onProgress = onProgress
+        )
+    }
+}
 
-            val customFolder = downloadPreferences.downloadFolder.first()
-            val videoDir = if (customFolder.isNotEmpty()) {
-                File(File(customFolder), "video")
-            } else {
-                File(context.filesDir, "Silo/video")
-            }.also { it.mkdirs() }
+private const val RESTORE_IO_BUFFER_SIZE = 256 * 1024
+private const val RESTORE_PROGRESS_THROTTLE_MS = 120L
 
-            val audioDir = if (customFolder.isNotEmpty()) {
-                File(File(customFolder), "audio")
-            } else {
-                File(context.filesDir, "Silo/audio")
-            }.also { it.mkdirs() }
+internal suspend fun restoreBackupFromZip(
+    filesDir: File,
+    customFolder: String,
+    json: Json,
+    videoDao: VideoDao,
+    downloadDao: DownloadDao,
+    historyDao: HistoryDao,
+    folderDao: FolderDao,
+    videoFolderDao: VideoFolderDao,
+    playlistDao: PlaylistDao,
+    subscriptionDao: SubscriptionDao,
+    linkHistoryDao: LinkHistoryDao,
+    runInTransaction: suspend (suspend () -> Unit) -> Unit,
+    onApplyPreferences: suspend (BackupPreferences) -> Unit,
+    inputStream: InputStream,
+    restoreMedia: Boolean,
+    totalZipBytes: Long,
+    onProgress: (BackupProgress) -> Unit
+) {
+    withContext(Dispatchers.IO) {
+        var databaseJson: String? = null
+        var preferencesJson: String? = null
 
-            val countingStream = CountingInputStream(BufferedInputStream(inputStream, IO_BUFFER_SIZE))
-            val effectiveTotal = totalZipBytes.coerceAtLeast(0L)
-            var lastEmitMs = 0L
+        val videoDir = mediaSubdir(filesDir, customFolder, "video").also { it.mkdirs() }
+        val audioDir = mediaSubdir(filesDir, customFolder, "audio").also { it.mkdirs() }
 
-            fun emitZipProgress(stage: String, force: Boolean = false) {
-                val now = SystemClock.elapsedRealtime()
-                if (force || now - lastEmitMs >= PROGRESS_THROTTLE_MS) {
-                    lastEmitMs = now
-                    val bytesRead = countingStream.bytesRead
-                    val fraction = if (effectiveTotal > 0L) {
-                        ((bytesRead.toDouble() / effectiveTotal.toDouble()) * 0.85).toFloat().coerceIn(0f, 0.85f)
-                    } else {
-                        0.1f
-                    }
-                    onProgress(
-                        BackupProgress(
-                            operation = "Restoring",
-                            stage = stage,
-                            bytesProcessed = bytesRead,
-                            totalBytes = effectiveTotal,
-                            progress = fraction
-                        )
+        val countingStream = CountingInputStream(BufferedInputStream(inputStream, RESTORE_IO_BUFFER_SIZE))
+        val effectiveTotal = totalZipBytes.coerceAtLeast(0L)
+        var lastEmitMs = 0L
+
+        fun emitZipProgress(stage: String, force: Boolean = false) {
+            val now = System.nanoTime() / 1_000_000L
+            if (force || now - lastEmitMs >= RESTORE_PROGRESS_THROTTLE_MS) {
+                lastEmitMs = now
+                val bytesRead = countingStream.bytesRead
+                val fraction = if (effectiveTotal > 0L) {
+                    ((bytesRead.toDouble() / effectiveTotal.toDouble()) * 0.85).toFloat().coerceIn(0f, 0.85f)
+                } else {
+                    0.1f
+                }
+                onProgress(
+                    BackupProgress(
+                        operation = "Restoring",
+                        stage = stage,
+                        bytesProcessed = bytesRead,
+                        totalBytes = effectiveTotal,
+                        progress = fraction
                     )
-                }
+                )
             }
+        }
 
-            emitZipProgress("Reading backup archive...", force = true)
-            val buffer = ByteArray(IO_BUFFER_SIZE)
+        emitZipProgress("Reading backup archive...", force = true)
+        val buffer = ByteArray(RESTORE_IO_BUFFER_SIZE)
 
-            ZipInputStream(countingStream).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    coroutineContext.ensureActive()
-                    when {
-                        entry.name == "database.json" -> {
-                            emitZipProgress("Reading database records...", force = true)
-                            databaseJson = zip.readBytes().toString(Charsets.UTF_8)
-                        }
-                        entry.name == "preferences.json" -> {
-                            emitZipProgress("Reading preferences...", force = true)
-                            preferencesJson = zip.readBytes().toString(Charsets.UTF_8)
-                        }
-                        entry.name.startsWith("media/") && !entry.isDirectory -> {
-                            if (restoreMedia) {
-                                val name = entry.name.removePrefix("media/")
-                                val target = if (name.contains("_audio") || name.contains("kbps")) audioDir else videoDir
-                                val file = File(target, name)
-                                if (!file.canonicalPath.startsWith(target.canonicalPath + File.separator)) {
-                                    throw SecurityException("Zip Slip detected: entry path is outside destination directory")
-                                }
-                                val stageLabel = "Extracting: $name"
-                                emitZipProgress(stageLabel, force = true)
-                                BufferedOutputStream(file.outputStream(), IO_BUFFER_SIZE).use { fos ->
-                                    var read = zip.read(buffer)
-                                    while (read != -1) {
-                                        coroutineContext.ensureActive()
-                                        fos.write(buffer, 0, read)
-                                        emitZipProgress(stageLabel)
-                                        read = zip.read(buffer)
-                                    }
-                                }
-                            } else {
-                                // Skip reading media entry
-                                emitZipProgress("Skipping media: ${entry.name.removePrefix("media/")}")
+        ZipInputStream(countingStream).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                coroutineContext.ensureActive()
+                when {
+                    entry.name == "database.json" -> {
+                        emitZipProgress("Reading database records...", force = true)
+                        databaseJson = zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                    entry.name == "preferences.json" -> {
+                        emitZipProgress("Reading preferences...", force = true)
+                        preferencesJson = zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                    entry.name.startsWith("media/") && !entry.isDirectory -> {
+                        if (restoreMedia) {
+                            val rawName = entry.name.removePrefix("media/")
+                            if (rawName.contains("..")) {
+                                throw SecurityException("Zip Slip detected: entry path is outside destination directory")
                             }
+                            val name = File(rawName).name
+                            if (name.isEmpty()) {
+                                zip.closeEntry()
+                                entry = zip.nextEntry
+                                continue
+                            }
+                            val target = when {
+                                rawName.startsWith("audio/") -> audioDir
+                                rawName.startsWith("video/") -> videoDir
+                                isAudioFileName(name) -> audioDir
+                                else -> videoDir
+                            }
+                            val file = File(target, name)
+                            if (!file.canonicalPath.startsWith(target.canonicalPath + File.separator)) {
+                                throw SecurityException("Zip Slip detected: entry path is outside destination directory")
+                            }
+                            val stageLabel = "Extracting: $name"
+                            emitZipProgress(stageLabel, force = true)
+                            BufferedOutputStream(file.outputStream(), RESTORE_IO_BUFFER_SIZE).use { fos ->
+                                var read = zip.read(buffer)
+                                while (read != -1) {
+                                    coroutineContext.ensureActive()
+                                    fos.write(buffer, 0, read)
+                                    emitZipProgress(stageLabel)
+                                    read = zip.read(buffer)
+                                }
+                            }
+                        } else {
+                            // Skip reading media entry
+                            emitZipProgress("Skipping media: ${entry.name.removePrefix("media/")}")
                         }
-                    }
-                    zip.closeEntry()
-                    entry = zip.nextEntry
-                }
-            }
-
-            val finalReadBytes = if (effectiveTotal > 0L) effectiveTotal else countingStream.bytesRead
-            onProgress(
-                BackupProgress(
-                    operation = "Restoring",
-                    stage = "Restoring database records...",
-                    bytesProcessed = finalReadBytes,
-                    totalBytes = finalReadBytes,
-                    progress = 0.85f
-                )
-            )
-
-            var decodedBackupData: BackupData? = null
-            if (databaseJson != null) {
-                val data = json.decodeFromString<BackupData>(databaseJson!!)
-                decodedBackupData = data
-
-                // Preserve sections not included in a partial backup
-                val meta = data.metadata
-                val existingHistory = if (!meta.includeHistory) historyDao.getAllHistory().first() else emptyList()
-                val existingSessions = if (!meta.includeHistory) historyDao.getAllWatchSessions() else emptyList()
-                val existingFolders = if (!meta.includeFoldersAndPlaylists) folderDao.getAllFolders().first() else emptyList()
-                val existingJoins = if (!meta.includeFoldersAndPlaylists) videoFolderDao.getAllJoins() else emptyList()
-                val existingPlaylists = if (!meta.includeFoldersAndPlaylists) playlistDao.getAllPlaylists().first() else emptyList()
-                val existingSubscriptions = if (!meta.includeSubscriptions) subscriptionDao.getAllSubscriptions().first() else emptyList()
-                val existingLinkHistory = if (!meta.includePreferencesAndLinks) linkHistoryDao.getAllLinkHistory().first() else emptyList()
-
-                database.withTransaction {
-                    database.clearAllTables()
-
-                    for (video in data.videos) {
-                        videoDao.insert(video.toEntity(customFolder))
-                    }
-                    for (download in data.downloads) {
-                        downloadDao.insert(download.toEntity(customFolder))
-                    }
-
-                    if (meta.includeHistory) {
-                        for (hist in data.history) historyDao.upsert(hist.toEntity())
-                        for (session in data.watchSessions) historyDao.insertWatchSession(session.toEntity())
-                    } else {
-                        for (hist in existingHistory) historyDao.upsert(hist)
-                        for (session in existingSessions) historyDao.insertWatchSession(session)
-                    }
-
-                    if (meta.includeFoldersAndPlaylists) {
-                        for (folder in data.folders) folderDao.insert(folder.toEntity())
-                        for (join in data.videoFolderJoins) videoFolderDao.addVideoToFolder(join.toEntity())
-                        for (playlist in data.playlists) playlistDao.insert(playlist.toEntity())
-                    } else {
-                        for (folder in existingFolders) folderDao.insert(folder)
-                        for (join in existingJoins) videoFolderDao.addVideoToFolder(join)
-                        for (playlist in existingPlaylists) playlistDao.insert(playlist)
-                    }
-
-                    if (meta.includeSubscriptions) {
-                        for (sub in data.subscriptions) subscriptionDao.insert(sub.toEntity())
-                    } else {
-                        for (sub in existingSubscriptions) subscriptionDao.insert(sub)
-                    }
-
-                    if (meta.includePreferencesAndLinks) {
-                        for (lh in data.linkHistory) linkHistoryDao.insert(lh.toEntity())
-                    } else {
-                        for (lh in existingLinkHistory) linkHistoryDao.insert(lh)
                     }
                 }
+                zip.closeEntry()
+                entry = zip.nextEntry
             }
-
-            onProgress(
-                BackupProgress(
-                    operation = "Restoring",
-                    stage = "Restoring preferences...",
-                    bytesProcessed = finalReadBytes,
-                    totalBytes = finalReadBytes,
-                    progress = 0.95f
-                )
-            )
-
-            // Restore preferences if included
-            val shouldRestorePrefs = decodedBackupData?.metadata?.includePreferencesAndLinks ?: true
-            if (shouldRestorePrefs) {
-                if (preferencesJson != null) {
-                    try {
-                        val prefs = json.decodeFromString<BackupPreferences>(preferencesJson!!)
-                        prefs.downloads["max_concurrent"]?.toIntOrNull()?.let {
-                            downloadPreferences.setMaxConcurrentDownloads(it)
-                        }
-                        prefs.playback["playback_speed"]?.toFloatOrNull()?.let {
-                            playbackPreferences.setPlaybackSpeed(it)
-                        }
-                    } catch (_: Exception) { }
-                } else if (decodedBackupData != null) {
-                    try {
-                        decodedBackupData.preferences.downloads["max_concurrent"]?.toIntOrNull()?.let {
-                            downloadPreferences.setMaxConcurrentDownloads(it)
-                        }
-                        decodedBackupData.preferences.playback["playback_speed"]?.toFloatOrNull()?.let {
-                            playbackPreferences.setPlaybackSpeed(it)
-                        }
-                    } catch (_: Exception) { }
-                }
-            }
-
-            onProgress(
-                BackupProgress(
-                    operation = "Restoring",
-                    stage = "Restore complete",
-                    bytesProcessed = finalReadBytes,
-                    totalBytes = finalReadBytes,
-                    progress = 1.0f
-                )
-            )
         }
-    }
 
-    private fun resolveMediaPath(fileName: String, customFolder: String, format: String? = null): String {
-        if (fileName.isEmpty()) return ""
-        val subfolder = if (fileName.contains("_audio") || fileName.contains("kbps") || format == "audio" || format == "audio_extracted") "audio" else "video"
-        return if (customFolder.isNotEmpty()) {
-            File(File(customFolder), "$subfolder/$fileName").absolutePath
-        } else {
-            File(context.filesDir, "Silo/$subfolder/$fileName").absolutePath
+        val finalReadBytes = if (effectiveTotal > 0L) effectiveTotal else countingStream.bytesRead
+        onProgress(
+            BackupProgress(
+                operation = "Restoring",
+                stage = "Restoring database records...",
+                bytesProcessed = finalReadBytes,
+                totalBytes = finalReadBytes,
+                progress = 0.85f
+            )
+        )
+
+        var decodedBackupData: BackupData? = null
+        if (databaseJson != null) {
+            val data = json.decodeFromString<BackupData>(databaseJson!!)
+            decodedBackupData = data
+
+            // Preserve sections not included in a partial backup
+            val meta = data.metadata
+            val existingHistory = if (!meta.includeHistory) historyDao.getAllHistory().first() else emptyList()
+            val existingSessions = if (!meta.includeHistory) historyDao.getAllWatchSessions() else emptyList()
+            val existingFolders = if (!meta.includeFoldersAndPlaylists) folderDao.getAllFolders().first() else emptyList()
+            val existingJoins = if (!meta.includeFoldersAndPlaylists) videoFolderDao.getAllJoins() else emptyList()
+            val existingPlaylists = if (!meta.includeFoldersAndPlaylists) playlistDao.getAllPlaylists().first() else emptyList()
+            val existingSubscriptions = if (!meta.includeSubscriptions) subscriptionDao.getAllSubscriptions().first() else emptyList()
+            val existingLinkHistory = if (!meta.includePreferencesAndLinks) linkHistoryDao.getAllLinkHistory().first() else emptyList()
+
+            val sessionCountsByVideoId = data.watchSessions.groupingBy { it.videoId }.eachCount()
+
+            runInTransaction {
+                val restoredVideosById = mutableMapOf<String, VideoEntity>()
+                for (video in data.videos) {
+                    val entity = video.toEntity(
+                        filesDir = filesDir,
+                        customFolder = customFolder,
+                        derivedWatchCount = sessionCountsByVideoId[video.id] ?: 0
+                    )
+                    videoDao.insert(entity)
+                    restoredVideosById[entity.id] = entity
+                }
+                for (download in data.downloads) {
+                    var entity = download.toEntity(filesDir, customFolder)
+                    if (entity.filePath.isEmpty() && download.format != "audio_extracted") {
+                        val videoPath = restoredVideosById[download.videoId]?.localFilePath.orEmpty()
+                        if (videoPath.isNotEmpty() && File(videoPath).exists()) {
+                            val originalStatus = try {
+                                DownloadStatus.valueOf(download.status)
+                            } catch (_: Exception) {
+                                DownloadStatus.COMPLETED
+                            }
+                            entity = entity.copy(
+                                filePath = videoPath,
+                                status = originalStatus,
+                                errorMessage = if (originalStatus == DownloadStatus.COMPLETED) null else download.errorMessage
+                            )
+                        }
+                    }
+                    val existingVideo = restoredVideosById[download.videoId]
+                    if (existingVideo == null) {
+                        val fallbackVideo = VideoEntity(
+                            id = download.videoId,
+                            title = download.title.ifEmpty { "Downloaded Video" },
+                            channelName = "",
+                            thumbnailUrl = download.thumbnailUrl,
+                            localFilePath = entity.filePath,
+                            addedAt = download.downloadedAt,
+                            lastPlayedAt = download.lastPlayedAt,
+                            downloadedAt = download.downloadedAt,
+                            watchCount = sessionCountsByVideoId[download.videoId] ?: 0,
+                            mediaType = if (download.format.contains("audio")) "AUDIO" else "VIDEO"
+                        )
+                        videoDao.insert(fallbackVideo)
+                        restoredVideosById[fallbackVideo.id] = fallbackVideo
+                    } else if (existingVideo.localFilePath.isEmpty() &&
+                        entity.filePath.isNotEmpty() &&
+                        entity.status == DownloadStatus.COMPLETED &&
+                        download.format != "audio_extracted"
+                    ) {
+                        val updatedVideo = existingVideo.copy(localFilePath = entity.filePath)
+                        videoDao.insert(updatedVideo)
+                        restoredVideosById[updatedVideo.id] = updatedVideo
+                    }
+                    downloadDao.insert(entity)
+                }
+
+                if (meta.includeHistory) {
+                    for (hist in data.history) {
+                        if (hist.videoId !in restoredVideosById) {
+                            val fallback = VideoEntity(
+                                id = hist.videoId,
+                                title = "Video",
+                                channelName = "",
+                                addedAt = hist.playedAt,
+                                lastPlayedAt = hist.playedAt,
+                                watchCount = sessionCountsByVideoId[hist.videoId] ?: 0
+                            )
+                            videoDao.insert(fallback)
+                            restoredVideosById[fallback.id] = fallback
+                        }
+                        historyDao.upsert(hist.toEntity())
+                    }
+                    for (session in data.watchSessions) {
+                        if (session.videoId !in restoredVideosById) {
+                            val fallback = VideoEntity(
+                                id = session.videoId,
+                                title = "Video",
+                                channelName = "",
+                                addedAt = session.watchedAt,
+                                lastPlayedAt = session.watchedAt,
+                                watchCount = sessionCountsByVideoId[session.videoId] ?: 1
+                            )
+                            videoDao.insert(fallback)
+                            restoredVideosById[fallback.id] = fallback
+                        }
+                        historyDao.insertWatchSession(session.toEntity())
+                    }
+                } else {
+                    for (hist in existingHistory) historyDao.upsert(hist)
+                    for (session in existingSessions) historyDao.insertWatchSession(session)
+                }
+
+                if (meta.includeFoldersAndPlaylists) {
+                    val restoredFolderIds = data.folders.map { it.id }.toSet()
+                    for (folder in data.folders) folderDao.insert(folder.toEntity())
+                    for (join in data.videoFolderJoins) {
+                        if (join.videoId in restoredVideosById && join.folderId in restoredFolderIds) {
+                            videoFolderDao.addVideoToFolder(join.toEntity())
+                        }
+                    }
+                    for (playlist in data.playlists) playlistDao.insert(playlist.toEntity())
+                } else {
+                    for (folder in existingFolders) folderDao.insert(folder)
+                    for (join in existingJoins) videoFolderDao.addVideoToFolder(join)
+                    for (playlist in existingPlaylists) playlistDao.insert(playlist)
+                }
+
+                if (meta.includeSubscriptions) {
+                    for (sub in data.subscriptions) subscriptionDao.insert(sub.toEntity())
+                } else {
+                    for (sub in existingSubscriptions) subscriptionDao.insert(sub)
+                }
+
+                if (meta.includePreferencesAndLinks) {
+                    for (lh in data.linkHistory) linkHistoryDao.insert(lh.toEntity())
+                } else {
+                    for (lh in existingLinkHistory) linkHistoryDao.insert(lh)
+                }
+            }
         }
-    }
 
-    private fun BackupVideo.toEntity(customFolder: String): VideoEntity {
-        val resolvedPath = if (localFilePath.isNotEmpty()) {
-            val filename = File(localFilePath).name
-            resolveMediaPath(filename, customFolder)
-        } else ""
-        val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
-        return VideoEntity(
-            id = id, title = title, channelName = channelName, channelId = channelId,
-            durationSeconds = durationSeconds, thumbnailUrl = thumbnailUrl,
-            description = description, uploadDate = uploadDate,
-            localFilePath = if (exists) resolvedPath else "",
-            favorite = favorite, addedAt = addedAt,
-            lastPlayedAt = lastPlayedAt, downloadedAt = downloadedAt, syncVersion = syncVersion,
-            mediaType = mediaType
+        onProgress(
+            BackupProgress(
+                operation = "Restoring",
+                stage = "Restoring preferences...",
+                bytesProcessed = finalReadBytes,
+                totalBytes = finalReadBytes,
+                progress = 0.95f
+            )
+        )
+
+        // Restore preferences if included
+        val shouldRestorePrefs = decodedBackupData?.metadata?.includePreferencesAndLinks ?: true
+        if (shouldRestorePrefs) {
+            if (preferencesJson != null) {
+                try {
+                    val prefs = json.decodeFromString<BackupPreferences>(preferencesJson!!)
+                    onApplyPreferences(prefs)
+                } catch (_: Exception) { }
+            } else if (decodedBackupData != null) {
+                try {
+                    onApplyPreferences(decodedBackupData.preferences)
+                } catch (_: Exception) { }
+            }
+        }
+
+        onProgress(
+            BackupProgress(
+                operation = "Restoring",
+                stage = "Restore complete",
+                bytesProcessed = finalReadBytes,
+                totalBytes = finalReadBytes,
+                progress = 1.0f
+            )
         )
     }
+}
 
-    private fun BackupDownload.toEntity(customFolder: String): DownloadEntity {
-        val resolvedPath = if (filePath.isNotEmpty()) {
-            val filename = File(filePath).name
-            resolveMediaPath(filename, customFolder, format)
-        } else ""
-        val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
-        val originalStatus = try { DownloadStatus.valueOf(status) } catch (_: Exception) { DownloadStatus.COMPLETED }
-        val finalStatus = if (originalStatus == DownloadStatus.COMPLETED && !exists) {
-            DownloadStatus.FAILED
-        } else {
-            originalStatus
-        }
-        val finalErrorMessage = if (originalStatus == DownloadStatus.COMPLETED && !exists) {
-            "Media file not found in backup"
-        } else {
-            errorMessage
-        }
-        return DownloadEntity(
-            id = id, videoId = videoId, url = url, format = format, quality = quality,
-            title = title, thumbnailUrl = thumbnailUrl,
-            filePath = if (exists) resolvedPath else "",
-            fileSizeBytes = fileSizeBytes, downloadedAt = downloadedAt,
-            lastPlayedAt = lastPlayedAt,
-            status = finalStatus,
-            progress = progress, errorMessage = finalErrorMessage, retryCount = retryCount,
-            videoUrl = videoUrl, updatedAt = if (updatedAt > 0) updatedAt else System.currentTimeMillis(),
-            syncVersion = syncVersion,
-            downloadUuid = java.util.UUID.randomUUID().toString(),
-            outputRoot = customFolder
-        )
+private fun isAudioFileName(fileName: String): Boolean {
+    val lower = fileName.lowercase()
+    return lower.contains("_audio") ||
+        lower.contains("kbps") ||
+        lower.endsWith(".m4a") ||
+        lower.endsWith(".mp3") ||
+        lower.endsWith(".opus") ||
+        lower.endsWith(".ogg") ||
+        lower.endsWith(".aac") ||
+        lower.endsWith(".flac") ||
+        lower.endsWith(".wav")
+}
+
+private fun extractFileName(path: String): String {
+    if (path.isEmpty()) return ""
+    return path.substringAfterLast('/').substringAfterLast('\\')
+}
+
+private fun mediaSubdir(filesDir: File, customFolder: String, subfolder: String): File {
+    return if (customFolder.isNotEmpty()) {
+        File(File(customFolder), subfolder)
+    } else {
+        File(filesDir, "Silo/$subfolder")
+    }
+}
+
+private fun resolveMediaPath(
+    filesDir: File,
+    fileName: String,
+    customFolder: String,
+    format: String? = null,
+    videoId: String? = null
+): String {
+    val isAudio = (fileName.isNotEmpty() && isAudioFileName(fileName)) ||
+        format == "audio" ||
+        format == "audio_extracted"
+    val primarySubfolder = if (isAudio) "audio" else "video"
+    val secondarySubfolder = if (isAudio) "video" else "audio"
+    val primaryDir = mediaSubdir(filesDir, customFolder, primarySubfolder)
+    val secondaryDir = mediaSubdir(filesDir, customFolder, secondarySubfolder)
+
+    if (fileName.isNotEmpty()) {
+        val primaryFile = File(primaryDir, fileName)
+        if (primaryFile.exists()) return primaryFile.absolutePath
+
+        val secondaryFile = File(secondaryDir, fileName)
+        if (secondaryFile.exists()) return secondaryFile.absolutePath
     }
 
-    private fun BackupHistory.toEntity() = HistoryEntity(
-        videoId = videoId, positionMillis = positionMillis, playedAt = playedAt,
-        totalWatchTimeMillis = totalWatchTimeMillis, syncVersion = syncVersion
-    )
+    if (!videoId.isNullOrEmpty() && format != "audio_extracted") {
+        val prefix = "${videoId}_"
+        val matched = primaryDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith(prefix) }
+            ?: secondaryDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith(prefix) }
+        if (matched != null) return matched.absolutePath
+    }
 
-    private fun BackupWatchSession.toEntity() = com.example.silo.data.local.entity.WatchSessionEntity(
-        videoId = videoId, watchedAt = watchedAt
-    )
+    return if (fileName.isNotEmpty()) {
+        File(primaryDir, fileName).absolutePath
+    } else {
+        ""
+    }
+}
 
-    private fun BackupFolder.toEntity() = FolderEntity(
-        id = id, name = name, parentId = parentId, createdAt = createdAt, updatedAt = updatedAt
+private fun BackupVideo.toEntity(
+    filesDir: File,
+    customFolder: String,
+    derivedWatchCount: Int = 0
+): VideoEntity {
+    val resolvedPath = resolveMediaPath(
+        filesDir = filesDir,
+        fileName = extractFileName(localFilePath),
+        customFolder = customFolder,
+        format = if (mediaType.equals("AUDIO", ignoreCase = true)) "audio" else null,
+        videoId = id
     )
-
-    private fun BackupVideoFolderJoin.toEntity() = VideoFolderJoin(
-        videoId = videoId, folderId = folderId, addedAt = addedAt
-    )
-
-    private fun BackupPlaylist.toEntity() = PlaylistEntity(
-        id = id, name = name, description = description, thumbnailUrl = thumbnailUrl,
-        youtubePlaylistId = youtubePlaylistId, uploaderName = uploaderName,
-        videoCount = videoCount, createdAt = createdAt, updatedAt = updatedAt
-    )
-
-    private fun BackupSubscription.toEntity() = SubscriptionEntity(
-        id = id, sourceType = sourceType, sourceId = sourceId, name = name,
-        thumbnailUrl = thumbnailUrl, uploaderName = uploaderName,
-        autoDownload = autoDownload, audioOnly = audioOnly,
-        lastCheckedAt = lastCheckedAt, createdAt = createdAt, updatedAt = updatedAt
-    )
-
-    private fun BackupLinkHistory.toEntity() = LinkHistoryEntity(
-        url = url, title = title, extractedAt = extractedAt, linkType = linkType
+    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
+    return VideoEntity(
+        id = id, title = title, channelName = channelName, channelId = channelId,
+        durationSeconds = durationSeconds, thumbnailUrl = thumbnailUrl,
+        description = description, uploadDate = uploadDate,
+        localFilePath = if (exists) resolvedPath else "",
+        favorite = favorite, addedAt = addedAt,
+        lastPlayedAt = lastPlayedAt, downloadedAt = downloadedAt, syncVersion = syncVersion,
+        watchCount = maxOf(watchCount, derivedWatchCount),
+        mediaType = mediaType
     )
 }
+
+private fun BackupDownload.toEntity(filesDir: File, customFolder: String): DownloadEntity {
+    val resolvedPath = resolveMediaPath(
+        filesDir = filesDir,
+        fileName = extractFileName(filePath),
+        customFolder = customFolder,
+        format = format,
+        videoId = videoId
+    )
+    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
+    val originalStatus = try { DownloadStatus.valueOf(status) } catch (_: Exception) { DownloadStatus.COMPLETED }
+    val finalStatus = if (originalStatus == DownloadStatus.COMPLETED && !exists) {
+        DownloadStatus.FAILED
+    } else {
+        originalStatus
+    }
+    val finalErrorMessage = if (originalStatus == DownloadStatus.COMPLETED && !exists) {
+        "Media file not found in backup"
+    } else {
+        errorMessage
+    }
+    return DownloadEntity(
+        id = id, videoId = videoId, url = url, format = format, quality = quality,
+        title = title, thumbnailUrl = thumbnailUrl,
+        filePath = if (exists) resolvedPath else "",
+        fileSizeBytes = fileSizeBytes, downloadedAt = downloadedAt,
+        lastPlayedAt = lastPlayedAt,
+        status = finalStatus,
+        progress = progress, errorMessage = finalErrorMessage, retryCount = retryCount,
+        videoUrl = videoUrl, updatedAt = if (updatedAt > 0) updatedAt else System.currentTimeMillis(),
+        syncVersion = syncVersion,
+        downloadUuid = java.util.UUID.randomUUID().toString(),
+        outputRoot = customFolder
+    )
+}
+
+private fun BackupHistory.toEntity() = HistoryEntity(
+    videoId = videoId, positionMillis = positionMillis, playedAt = playedAt,
+    totalWatchTimeMillis = totalWatchTimeMillis, syncVersion = syncVersion
+)
+
+private fun BackupWatchSession.toEntity() = com.example.silo.data.local.entity.WatchSessionEntity(
+    videoId = videoId, watchedAt = watchedAt
+)
+
+private fun BackupFolder.toEntity() = FolderEntity(
+    id = id, name = name, parentId = parentId, createdAt = createdAt, updatedAt = updatedAt
+)
+
+private fun BackupVideoFolderJoin.toEntity() = VideoFolderJoin(
+    videoId = videoId, folderId = folderId, addedAt = addedAt
+)
+
+private fun BackupPlaylist.toEntity() = PlaylistEntity(
+    id = id, name = name, description = description, thumbnailUrl = thumbnailUrl,
+    youtubePlaylistId = youtubePlaylistId, uploaderName = uploaderName,
+    videoCount = videoCount, createdAt = createdAt, updatedAt = updatedAt
+)
+
+private fun BackupSubscription.toEntity() = SubscriptionEntity(
+    id = id, sourceType = sourceType, sourceId = sourceId, name = name,
+    thumbnailUrl = thumbnailUrl, uploaderName = uploaderName,
+    autoDownload = autoDownload, audioOnly = audioOnly,
+    lastCheckedAt = lastCheckedAt, createdAt = createdAt, updatedAt = updatedAt
+)
+
+private fun BackupLinkHistory.toEntity() = LinkHistoryEntity(
+    url = url, title = title, extractedAt = extractedAt, linkType = linkType
+)
