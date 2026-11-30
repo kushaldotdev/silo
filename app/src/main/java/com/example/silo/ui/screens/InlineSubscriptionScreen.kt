@@ -434,8 +434,6 @@ fun InlineSubscriptionScreen(
                                 else -> "DATE_PUBLISHED"
                             },
                             isAscending = sortDirection == SortDirection.ASC,
-                            fullTitles = fullTitles,
-                            onFullTitlesChange = { checked -> fullTitles = checked },
                             onSortSelected = { sortBy, isAscending ->
                                 sortCategory = when (sortBy.uppercase()) {
                                     "DATE_PUBLISHED" -> SortCategory.DATE_PUBLISHED
@@ -629,8 +627,6 @@ fun InlineSubscriptionScreen(
                                 else -> "DATE_PUBLISHED"
                             },
                             isAscending = sortDirection == SortDirection.ASC,
-                            fullTitles = fullTitles,
-                            onFullTitlesChange = { checked -> fullTitles = checked },
                             onSortSelected = { sortBy, isAscending ->
                                 sortCategory = when (sortBy.uppercase()) {
                                     "DATE_PUBLISHED" -> SortCategory.DATE_PUBLISHED

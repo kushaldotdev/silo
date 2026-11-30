@@ -152,9 +152,7 @@ fun SiloSortBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     title: String = "Sort By",
     options: List<SiloSortOption> = SiloSortOption.DefaultMediaOptions,
-    showDirectionSection: Boolean = true,
-    fullTitles: Boolean? = null,
-    onFullTitlesChange: ((Boolean) -> Unit)? = null
+    showDirectionSection: Boolean = true
 ) {
     var tempSortBy by remember(selectedSortBy) { mutableStateOf(selectedSortBy) }
     var tempIsAscending by remember(isAscending) { mutableStateOf(isAscending) }
@@ -287,19 +285,6 @@ fun SiloSortBottomSheet(
                             }
                         )
                     }
-                }
-
-                // Full titles section
-                if (fullTitles != null && onFullTitlesChange != null) {
-                    HorizontalDivider(
-                        thickness = SiloSizes.Hairline,
-                        color = SiloColors.Border
-                    )
-                    FullTitlesToggle(
-                        checked = fullTitles,
-                        onCheckedChange = onFullTitlesChange,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
 

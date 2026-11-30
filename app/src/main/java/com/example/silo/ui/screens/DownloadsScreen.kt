@@ -1208,8 +1208,6 @@ fun DownloadsScreen(
             selectedSortBy = if (currentCategory == DownloadSortCategory.DATE) "DATE_ADDED" else currentCategory.name,
             isAscending = isAsc,
             options = SiloSortOption.DefaultDownloadOptions,
-            fullTitles = fullTitles,
-            onFullTitlesChange = { fullTitles = it },
             onSortSelected = { newCat, newAsc ->
                 val mappedCat = if (newCat == "DATE_ADDED") "DATE" else newCat
                 val dir = if (newAsc) "ASC" else "DESC"
