@@ -16,6 +16,7 @@ import com.example.silo.R
 import com.example.silo.data.local.dao.VideoDao
 import com.example.silo.data.local.entity.DownloadEntity
 import com.example.silo.data.local.entity.DownloadStatus
+import com.example.silo.data.local.entity.SubscriptionEntity
 import com.example.silo.data.preferences.DownloadPreferences
 import com.example.silo.data.repository.DownloadRepository
 import com.example.silo.data.repository.SubscriptionRepository
@@ -41,6 +42,18 @@ class SubscriptionWorker @AssistedInject constructor(
         const val CHANNEL_ID = "subscriptions"
         const val NOTIFICATION_ID = 2009
         const val SUMMARY_NOTIFICATION_ID = 2010
+
+        internal fun shouldShowScanNotifications(subscriptions: List<SubscriptionEntity>): Boolean {
+            return subscriptions.any { it.autoDownload }
+        }
+
+        internal fun shouldShowSummaryNotification(
+            hasAutoDownload: Boolean,
+            newVideosCount: Int,
+            queuedDownloadsCount: Int
+        ): Boolean {
+            return queuedDownloadsCount > 0 || (hasAutoDownload && newVideosCount > 0)
+        }
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -53,10 +66,14 @@ class SubscriptionWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        try {
-            setForeground(createForegroundInfo(0, subscriptions.size, "Checking subscriptions…"))
-        } catch (e: Exception) {
-            android.util.Log.w("SubscriptionWorker", "Failed to promote to foreground: ${e.message}")
+        val hasAutoDownload = shouldShowScanNotifications(subscriptions)
+
+        if (hasAutoDownload) {
+            try {
+                setForeground(createForegroundInfo(0, subscriptions.size, "Checking subscriptions…"))
+            } catch (e: Exception) {
+                android.util.Log.w("SubscriptionWorker", "Failed to promote to foreground: ${e.message}")
+            }
         }
 
         var shouldRetry = false
@@ -65,15 +82,17 @@ class SubscriptionWorker @AssistedInject constructor(
 
         for ((index, sub) in subscriptions.withIndex()) {
             try {
-                try {
-                    setForeground(
-                        createForegroundInfo(
-                            processed = index,
-                            total = subscriptions.size,
-                            currentName = sub.name.ifBlank { "Checking subscription" }
+                if (hasAutoDownload) {
+                    try {
+                        setForeground(
+                            createForegroundInfo(
+                                processed = index,
+                                total = subscriptions.size,
+                                currentName = sub.name.ifBlank { "Checking subscription" }
+                            )
                         )
-                    )
-                } catch (_: Exception) {
+                    } catch (_: Exception) {
+                    }
                 }
 
                 val newVideos = subscriptionRepository.checkForUpdates(sub)
@@ -131,7 +150,7 @@ class SubscriptionWorker @AssistedInject constructor(
             }
         }
 
-        if (newVideosCount > 0 || queuedDownloadsCount > 0) {
+        if (shouldShowSummaryNotification(hasAutoDownload, newVideosCount, queuedDownloadsCount)) {
             showSummaryNotification(newVideosCount, queuedDownloadsCount)
         }
 
