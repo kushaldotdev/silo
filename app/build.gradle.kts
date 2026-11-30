@@ -18,8 +18,8 @@ android {
         applicationId = "com.example.silo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.1.0"
+        versionCode = 13
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
