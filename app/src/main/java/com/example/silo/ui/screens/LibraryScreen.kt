@@ -221,6 +221,8 @@ fun LibraryScreen(
     var newFolderName by remember { mutableStateOf("") }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var deleteDownloadsWithBatch by remember { mutableStateOf(false) }
+    var showFolderBatchDeleteDialog by remember { mutableStateOf(false) }
+    var deleteDownloadsWithFolderBatch by remember { mutableStateOf(false) }
     var showSortBottomSheet by remember { mutableStateOf(false) }
 
     var showWatchCountDialog by remember { mutableStateOf(false) }
@@ -243,6 +245,7 @@ fun LibraryScreen(
             folderToRename = null
             showCreateFolderDialog = false
             showBatchDeleteDialog = false
+            showFolderBatchDeleteDialog = false
             showSortBottomSheet = false
             showWatchCountDialog = false
             if (uiState.viewMode == ViewMode.GRID) {
@@ -264,9 +267,10 @@ fun LibraryScreen(
     }
 
     // Intercept back navigation
-    BackHandler(enabled = uiState.isSelectionMode || uiState.selectedFolder != null || uiState.searchQuery.isNotEmpty()) {
+    BackHandler(enabled = uiState.isSelectionMode || uiState.isFolderSelectionMode || uiState.selectedFolder != null || uiState.searchQuery.isNotEmpty()) {
         when {
             uiState.isSelectionMode -> viewModel.clearSelection()
+            uiState.isFolderSelectionMode -> viewModel.clearFolderSelection()
             uiState.selectedFolder != null -> viewModel.navigateBackFromFolder()
             uiState.searchQuery.isNotEmpty() -> viewModel.setSearchQuery("")
         }
@@ -281,6 +285,9 @@ fun LibraryScreen(
             LibraryTab.FOLDERS -> folderVideos ?: emptyList()
             else -> emptyList()
         }
+    }
+    val currentFoldersList = remember(uiState.selectedFolder, rootFolders, childFolders) {
+        if (uiState.selectedFolder == null) rootFolders ?: emptyList() else childFolders
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -298,15 +305,16 @@ fun LibraryScreen(
                 SiloTopAppBar(
                     title = when {
                         uiState.isSelectionMode -> "${uiState.selectedVideoIds.size} Selected"
+                        uiState.isFolderSelectionMode -> "${uiState.selectedFolderIds.size} Selected"
                         uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null -> uiState.selectedFolder!!.name
                         else -> "Collections"
                     },
                     subtitle = when {
-                        uiState.isSelectionMode -> "Batch selection active"
+                        uiState.isSelectionMode || uiState.isFolderSelectionMode -> "Batch selection active"
                         uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null -> "Folder collection"
                         else -> "Organized media, playlists & history"
                     },
-                    titleContent = if (!uiState.isSelectionMode && uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null) {
+                    titleContent = if (!uiState.isSelectionMode && !uiState.isFolderSelectionMode && uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null) {
                         {
                             Column(verticalArrangement = Arrangement.Center) {
                                 Text(
@@ -343,6 +351,21 @@ fun LibraryScreen(
                                 }
                             }
                         }
+                        uiState.isFolderSelectionMode -> {
+                            {
+                                SiloIconButton(
+                                    onClick = { viewModel.clearFolderSelection() },
+                                    contentDescription = "Cancel folder selection"
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_close),
+                                        contentDescription = null,
+                                        tint = SiloColors.TextPrimary,
+                                        modifier = Modifier.size(SiloIconSize.Action)
+                                    )
+                                }
+                            }
+                        }
                         uiState.currentTab == LibraryTab.FOLDERS && uiState.selectedFolder != null -> {
                             {
                                 SiloIconButton(
@@ -361,7 +384,7 @@ fun LibraryScreen(
                         else -> null
                     },
                     actions = {
-                        if (!uiState.isSelectionMode) {
+                        if (!uiState.isSelectionMode && !uiState.isFolderSelectionMode) {
                             SiloIconButton(
                                 onClick = { viewModel.toggleViewMode() },
                                 contentDescription = if (uiState.viewMode == ViewMode.GRID) "Switch to list view" else "Switch to grid view"
@@ -395,12 +418,24 @@ fun LibraryScreen(
                 if (uiState.isSelectionMode) {
                     BatchSelectionBar(
                         selectedCount = uiState.selectedVideoIds.size,
-                        allVideoIds = currentVideosList.map { it.id },
-                        selectedVideoIds = uiState.selectedVideoIds,
+                        allIds = currentVideosList.map { it.id },
+                        selectedIds = uiState.selectedVideoIds,
                         onSelectAll = { viewModel.selectAll(currentVideosList.map { it.id }) },
                         onClearSelection = { viewModel.clearSelection() },
                         onMove = { showMoveToFolderDialog = true },
                         onDelete = { showBatchDeleteDialog = true }
+                    )
+                } else if (uiState.isFolderSelectionMode) {
+                    BatchSelectionBar(
+                        selectedCount = uiState.selectedFolderIds.size,
+                        allIds = currentFoldersList.map { it.id },
+                        selectedIds = uiState.selectedFolderIds,
+                        onSelectAll = { viewModel.selectAllFolders(currentFoldersList.map { it.id }) },
+                        onClearSelection = { viewModel.clearFolderSelection() },
+                        onDelete = {
+                            deleteDownloadsWithFolderBatch = false
+                            showFolderBatchDeleteDialog = true
+                        }
                     )
                 }
             }
@@ -754,6 +789,8 @@ fun LibraryScreen(
                             viewMode = uiState.viewMode,
                             isSelectionMode = uiState.isSelectionMode,
                             selectedIds = uiState.selectedVideoIds,
+                            isFolderSelectionMode = uiState.isFolderSelectionMode,
+                            selectedFolderIds = uiState.selectedFolderIds,
                             expandedDownloadVideoId = expandedDownloadVideoId,
                             fetchingStreamsFor = fetchingStreamsFor,
                             fetchedStreams = fetchedStreams,
@@ -762,6 +799,13 @@ fun LibraryScreen(
                             isEndReached = !folderVideos.isNullOrEmpty() && folderVideos!!.size < folderVideosLimit,
                             fullTitles = fullTitles,
                             onFolderClick = { viewModel.selectFolder(it) },
+                            onFolderLongClick = { folderId ->
+                                if (!uiState.isFolderSelectionMode) {
+                                    viewModel.toggleFolderSelectionMode()
+                                }
+                                viewModel.toggleFolderSelection(folderId)
+                            },
+                            onToggleFolderSelection = { viewModel.toggleFolderSelection(it) },
                             onCreateFolderClick = { showCreateFolderDialog = true },
                             onRenameFolder = { folder ->
                                 folderToRename = folder
@@ -1355,6 +1399,93 @@ fun LibraryScreen(
                 )
             }
 
+            // Folder Batch Delete Dialog
+            if (showFolderBatchDeleteDialog) {
+                val count = uiState.selectedFolderIds.size
+                AlertDialog(
+                    onDismissRequest = { showFolderBatchDeleteDialog = false },
+                    containerColor = SiloColors.Raised,
+                    titleContentColor = SiloColors.TextPrimary,
+                    textContentColor = SiloColors.TextSecondary,
+                    shape = SiloShapes.Panel,
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SiloSpacing.InlineGap)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_trash),
+                                contentDescription = null,
+                                tint = SiloColors.Destructive,
+                                modifier = Modifier.size(SiloIconSize.Action)
+                            )
+                            Text(
+                                text = "Delete $count ${if (count == 1) "Folder" else "Folders"}?",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SiloColors.TextPrimary
+                                ).tabular()
+                            )
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(SiloSpacing.md)) {
+                            Text(
+                                text = "This deletes the selected folders and their subfolders. Videos remain in your library unless you also delete downloaded files.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SiloColors.TextSecondary
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(SiloShapes.Control)
+                                    .clickable { deleteDownloadsWithFolderBatch = !deleteDownloadsWithFolderBatch }
+                                    .padding(vertical = SiloSpacing.xs)
+                            ) {
+                                Checkbox(
+                                    checked = deleteDownloadsWithFolderBatch,
+                                    onCheckedChange = { deleteDownloadsWithFolderBatch = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = SiloColors.Destructive,
+                                        uncheckedColor = SiloColors.Border,
+                                        checkmarkColor = SiloColors.TextPrimary
+                                    )
+                                )
+                                Spacer(Modifier.width(SiloSpacing.InlineGap))
+                                Text(
+                                    text = "Also delete downloaded files",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SiloColors.TextPrimary
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        SiloButton(
+                            text = "Delete",
+                            onClick = {
+                                viewModel.deleteSelectedFolders(deleteDownloadsWithFolderBatch)
+                                showFolderBatchDeleteDialog = false
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Deleted $count ${if (count == 1) "folder" else "folders"}")
+                                }
+                            },
+                            variant = SiloButtonVariant.DangerSolid,
+                            size = SiloButtonSize.Small
+                        )
+                    },
+                    dismissButton = {
+                        SiloButton(
+                            text = "Cancel",
+                            onClick = { showFolderBatchDeleteDialog = false },
+                            variant = SiloButtonVariant.Ghost,
+                            size = SiloButtonSize.Small
+                        )
+                    }
+                )
+            }
+
             // Sort Bottom Sheet
             if (showSortBottomSheet) {
                 val sortOptions = SiloSortOption.DefaultMediaOptions
@@ -1745,17 +1876,17 @@ private fun LibrarySearchBar(
  * Bottom Action Bar for multi-item selection actions.
  */
 @Composable
-private fun BatchSelectionBar(
+private fun <T> BatchSelectionBar(
     selectedCount: Int,
-    allVideoIds: List<String>,
-    selectedVideoIds: Set<String>,
+    allIds: List<T>,
+    selectedIds: Set<T>,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
-    onMove: () -> Unit,
     onDelete: () -> Unit,
+    onMove: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isAllSelected = allVideoIds.isNotEmpty() && selectedVideoIds.containsAll(allVideoIds)
+    val isAllSelected = allIds.isNotEmpty() && selectedIds.containsAll(allIds)
 
     Surface(
         modifier = modifier
@@ -1805,21 +1936,23 @@ private fun BatchSelectionBar(
                 horizontalArrangement = Arrangement.spacedBy(SiloSpacing.ItemGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Move Button
-                SiloButton(
-                    text = "Move",
-                    onClick = onMove,
-                    variant = SiloButtonVariant.Secondary,
-                    size = SiloButtonSize.Small,
-                    enabled = selectedCount > 0,
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mn_move),
-                            contentDescription = "Move",
-                            modifier = Modifier.size(SiloIconSize.Small)
-                        )
-                    }
-                )
+                // Move Button (optional, for videos)
+                if (onMove != null) {
+                    SiloButton(
+                        text = "Move",
+                        onClick = onMove,
+                        variant = SiloButtonVariant.Secondary,
+                        size = SiloButtonSize.Small,
+                        enabled = selectedCount > 0,
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_move),
+                                contentDescription = "Move",
+                                modifier = Modifier.size(SiloIconSize.Small)
+                            )
+                        }
+                    )
+                }
 
                 // Delete Button
                 SiloIconButton(
@@ -2460,7 +2593,11 @@ private fun FolderContent(
     viewMode: ViewMode,
     isSelectionMode: Boolean,
     selectedIds: Set<String>,
+    isFolderSelectionMode: Boolean,
+    selectedFolderIds: Set<Long>,
     onFolderClick: (FolderEntity) -> Unit,
+    onFolderLongClick: (Long) -> Unit,
+    onToggleFolderSelection: (Long) -> Unit,
     onCreateFolderClick: () -> Unit,
     onRenameFolder: (FolderEntity) -> Unit,
     onDeleteFolder: (FolderEntity) -> Unit,
@@ -2609,7 +2746,11 @@ private fun FolderContent(
                                     folder = folder,
                                     stats = folderStatsMap[folder.id],
                                     fullTitles = fullTitles,
-                                    onClick = { onFolderClick(folder) },
+                                    isSelectionMode = isFolderSelectionMode,
+                                    isSelected = selectedFolderIds.contains(folder.id),
+                                    onClick = { if (isFolderSelectionMode) onToggleFolderSelection(folder.id) else onFolderClick(folder) },
+                                    onLongClick = { onFolderLongClick(folder.id) },
+                                    onToggleSelection = { onToggleFolderSelection(folder.id) },
                                     onRename = { onRenameFolder(folder) },
                                     onDelete = { onDeleteFolder(folder) },
                                     modifier = Modifier
@@ -2649,7 +2790,11 @@ private fun FolderContent(
                             folder = folder,
                             stats = folderStatsMap[folder.id],
                             fullTitles = fullTitles,
-                            onClick = { onFolderClick(folder) },
+                            isSelectionMode = isFolderSelectionMode,
+                            isSelected = selectedFolderIds.contains(folder.id),
+                            onClick = { if (isFolderSelectionMode) onToggleFolderSelection(folder.id) else onFolderClick(folder) },
+                            onLongClick = { onFolderLongClick(folder.id) },
+                            onToggleSelection = { onToggleFolderSelection(folder.id) },
                             onRename = { onRenameFolder(folder) },
                             onDelete = { onDeleteFolder(folder) }
                         )
@@ -2745,7 +2890,11 @@ private fun FolderContent(
                                         folder = folder,
                                         stats = folderStatsMap[folder.id],
                                         fullTitles = fullTitles,
-                                        onClick = { onFolderClick(folder) },
+                                        isSelectionMode = isFolderSelectionMode,
+                                        isSelected = selectedFolderIds.contains(folder.id),
+                                        onClick = { if (isFolderSelectionMode) onToggleFolderSelection(folder.id) else onFolderClick(folder) },
+                                        onLongClick = { onFolderLongClick(folder.id) },
+                                        onToggleSelection = { onToggleFolderSelection(folder.id) },
                                         onRename = { onRenameFolder(folder) },
                                         onDelete = { onDeleteFolder(folder) },
                                         modifier = Modifier
@@ -2894,7 +3043,11 @@ private fun FolderContent(
                                 folder = folder,
                                 stats = folderStatsMap[folder.id],
                                 fullTitles = fullTitles,
-                                onClick = { onFolderClick(folder) },
+                                isSelectionMode = isFolderSelectionMode,
+                                isSelected = selectedFolderIds.contains(folder.id),
+                                onClick = { if (isFolderSelectionMode) onToggleFolderSelection(folder.id) else onFolderClick(folder) },
+                                onLongClick = { onFolderLongClick(folder.id) },
+                                onToggleSelection = { onToggleFolderSelection(folder.id) },
                                 onRename = { onRenameFolder(folder) },
                                 onDelete = { onDeleteFolder(folder) }
                             )
@@ -2995,7 +3148,11 @@ private fun FolderCard(
     folder: FolderEntity,
     stats: FolderStats?,
     fullTitles: Boolean? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    onToggleSelection: () -> Unit = {},
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
@@ -3010,7 +3167,7 @@ private fun FolderCard(
             .clip(SiloShapes.Card)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = { menuExpanded = true }
+                onLongClick = onLongClick
             ),
         shape = SiloShapes.Card
     ) {
@@ -3044,57 +3201,65 @@ private fun FolderCard(
                             tint = SiloColors.TextPrimary,
                             modifier = Modifier.size(SiloIconSize.Action)
                         )
-                    }
-
-                    Box {
-                        SiloIconButton(
-                            onClick = { menuExpanded = true },
-                            size = SiloIconButtonSize.ExtraSmall,
-                            contentDescription = "Folder options"
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_mn_more),
-                                contentDescription = null,
-                                tint = SiloColors.TextSecondary,
-                                modifier = Modifier.size(SiloIconSize.Small)
+                        if (isSelectionMode) {
+                            ThumbnailSelectionOverlay(
+                                isSelected = isSelected,
+                                onToggle = onToggleSelection
                             )
                         }
+                    }
 
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            modifier = Modifier.background(SiloColors.Raised)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Rename", color = SiloColors.TextPrimary) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_mn_edit),
-                                        contentDescription = "Rename",
-                                        tint = SiloColors.TextSecondary,
-                                        modifier = Modifier.size(SiloIconSize.Default)
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRename()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete", color = SiloColors.Destructive) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_mn_trash),
-                                        contentDescription = "Delete",
-                                        tint = SiloColors.Destructive,
-                                        modifier = Modifier.size(SiloIconSize.Default)
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onDelete()
-                                }
-                            )
+                    if (!isSelectionMode) {
+                        Box {
+                            SiloIconButton(
+                                onClick = { menuExpanded = true },
+                                size = SiloIconButtonSize.ExtraSmall,
+                                contentDescription = "Folder options"
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_more),
+                                    contentDescription = null,
+                                    tint = SiloColors.TextSecondary,
+                                    modifier = Modifier.size(SiloIconSize.Small)
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier.background(SiloColors.Raised)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Rename", color = SiloColors.TextPrimary) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_mn_edit),
+                                            contentDescription = "Rename",
+                                            tint = SiloColors.TextSecondary,
+                                            modifier = Modifier.size(SiloIconSize.Default)
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onRename()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete", color = SiloColors.Destructive) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_mn_trash),
+                                            contentDescription = "Delete",
+                                            tint = SiloColors.Destructive,
+                                            modifier = Modifier.size(SiloIconSize.Default)
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDelete()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -3148,7 +3313,11 @@ private fun FolderRow(
     folder: FolderEntity,
     stats: FolderStats?,
     fullTitles: Boolean? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    onToggleSelection: () -> Unit = {},
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
@@ -3162,7 +3331,7 @@ private fun FolderRow(
             .clip(SiloShapes.Card)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onRename
+                onLongClick = onLongClick
             ),
         shape = SiloShapes.Card
     ) {
@@ -3185,6 +3354,12 @@ private fun FolderRow(
                     tint = SiloColors.TextPrimary,
                     modifier = Modifier.size(SiloIconSize.Action)
                 )
+                if (isSelectionMode) {
+                    ThumbnailSelectionOverlay(
+                        isSelected = isSelected,
+                        onToggle = onToggleSelection
+                    )
+                }
             }
 
             Spacer(Modifier.width(SiloSpacing.md))
@@ -3198,7 +3373,7 @@ private fun FolderRow(
                     color = SiloColors.TextPrimary,
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
+                    modifier = Modifier.clickable(enabled = !isSelectionMode) { isTitleExpanded = !isTitleExpanded }
                 )
                 Spacer(Modifier.height(SiloSpacing.xxs))
                 val itemCount = stats?.itemCount ?: 0
@@ -3211,30 +3386,32 @@ private fun FolderRow(
                 )
             }
 
-            SiloIconButton(
-                onClick = onRename,
-                size = SiloIconButtonSize.Small,
-                contentDescription = "Rename folder"
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mn_edit),
-                    contentDescription = null,
-                    tint = SiloColors.TextSecondary,
-                    modifier = Modifier.size(SiloIconSize.Default)
-                )
-            }
+            if (!isSelectionMode) {
+                SiloIconButton(
+                    onClick = onRename,
+                    size = SiloIconButtonSize.Small,
+                    contentDescription = "Rename folder"
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_edit),
+                        contentDescription = null,
+                        tint = SiloColors.TextSecondary,
+                        modifier = Modifier.size(SiloIconSize.Default)
+                    )
+                }
 
-            SiloIconButton(
-                onClick = onDelete,
-                size = SiloIconButtonSize.Small,
-                contentDescription = "Delete folder"
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mn_trash),
-                    contentDescription = null,
-                    tint = SiloColors.Destructive,
-                    modifier = Modifier.size(SiloIconSize.Default)
-                )
+                SiloIconButton(
+                    onClick = onDelete,
+                    size = SiloIconButtonSize.Small,
+                    contentDescription = "Delete folder"
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_trash),
+                        contentDescription = null,
+                        tint = SiloColors.Destructive,
+                        modifier = Modifier.size(SiloIconSize.Default)
+                    )
+                }
             }
         }
     }

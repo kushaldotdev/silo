@@ -590,6 +590,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun deleteHistoryItems(urls: List<String>) {
+        if (urls.isEmpty()) return
+        viewModelScope.launch {
+            urls.forEach { linkHistoryDao.deleteByUrl(it) }
+        }
+    }
+
     fun clearAllLinkHistory() {
         viewModelScope.launch {
             linkHistoryDao.clearAll()

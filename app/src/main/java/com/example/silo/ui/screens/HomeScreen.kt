@@ -4,13 +4,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -116,10 +120,14 @@ import com.example.silo.ui.components.EndOfListIndicator
 import com.example.silo.ui.components.FullTitlesToggle
 import com.example.silo.ui.components.LoadingState
 import com.example.silo.ui.components.LocalFullTitles
+import com.example.silo.ui.components.SiloChip
+import com.example.silo.ui.components.SiloIconButton
+import com.example.silo.ui.components.SiloIconButtonSize
 import com.example.silo.ui.components.SiloSnackbarHost
 import com.example.silo.ui.components.SiloTopAppBar
 import com.example.silo.ui.components.NotificationBellAction
 import com.example.silo.ui.components.QuickDownloadMenu
+import com.example.silo.ui.components.ThumbnailSelectionOverlay
 import com.example.silo.ui.components.UnifiedVideoCard
 import com.example.silo.ui.components.UnifiedVideoRow
 import com.example.silo.ui.components.VideoCardConfig
@@ -194,6 +202,42 @@ fun HomeScreen(
 
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var historyItemToDelete by remember { mutableStateOf<LinkHistoryEntity?>(null) }
+    var isHistorySelectionMode by remember { mutableStateOf(false) }
+    var selectedHistoryUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchDeleteHistoryDialog by remember { mutableStateOf(false) }
+
+    val toggleHistorySelection: (String) -> Unit = { url ->
+        val next = if (selectedHistoryUrls.contains(url)) selectedHistoryUrls - url else selectedHistoryUrls + url
+        selectedHistoryUrls = next
+        if (next.isEmpty()) {
+            isHistorySelectionMode = false
+        }
+    }
+    val enterHistorySelectionWith: (String) -> Unit = { url ->
+        isHistorySelectionMode = true
+        selectedHistoryUrls = selectedHistoryUrls + url
+    }
+    val clearHistorySelection: () -> Unit = {
+        isHistorySelectionMode = false
+        selectedHistoryUrls = emptySet()
+    }
+
+    BackHandler(enabled = isHistorySelectionMode) {
+        clearHistorySelection()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isHistorySelectionMode = false
+            selectedHistoryUrls = emptySet()
+        }
+    }
+
+    LaunchedEffect(uiState, selectedFormatFilter) {
+        if (uiState !is HomeUiState.Idle) {
+            clearHistorySelection()
+        }
+    }
 
     var showWatchCountDialog by remember { mutableStateOf(false) }
     var watchCountTargetVideoId by remember { mutableStateOf<String?>(null) }
@@ -215,6 +259,8 @@ fun HomeScreen(
             activeVideoForSheet = null
             showClearHistoryDialog = false
             historyItemToDelete = null
+            clearHistorySelection()
+            showBatchDeleteHistoryDialog = false
             showWatchCountDialog = false
             if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
                 listState.animateScrollToItem(0)
@@ -245,6 +291,15 @@ fun HomeScreen(
         }
     }
 
+    val filteredHistoryForBar = remember(linkHistory, selectedFormatFilter) {
+        val current = linkHistory ?: emptyList()
+        when (selectedFormatFilter) {
+            "Videos" -> current.filter { it.linkType.equals("VIDEO", ignoreCase = true) }
+            "Audio" -> current.filter { it.linkType.equals("AUDIO", ignoreCase = true) }
+            else -> current
+        }
+    }
+
     Scaffold(
         topBar = {
             HomeTopBar(
@@ -252,6 +307,85 @@ fun HomeScreen(
                 onToggleViewMode = { viewModel.toggleViewMode() },
                 onNotificationsClick = onNavigateToNotifications
             )
+        },
+        bottomBar = {
+            if (isHistorySelectionMode && uiState is HomeUiState.Idle) {
+                val allUrls = filteredHistoryForBar.map { it.url }
+                val isAllSelected = allUrls.isNotEmpty() && selectedHistoryUrls.containsAll(allUrls)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SiloSpacing.ScreenHorizontal, vertical = SiloSpacing.sm),
+                    shape = SiloShapes.Hero,
+                    color = SiloColors.Raised,
+                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                    shadowElevation = SiloSpacing.sm
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SiloSpacing.CardPadding, vertical = SiloSpacing.CardPaddingCompact),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SiloSpacing.InlineGap)
+                        ) {
+                            Text(
+                                text = "${selectedHistoryUrls.size} selected",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SiloColors.TextPrimary
+                                ).tabular()
+                            )
+                            SiloChip(
+                                label = if (isAllSelected) "Deselect" else "Select All",
+                                selected = isAllSelected,
+                                onClick = {
+                                    if (isAllSelected) {
+                                        clearHistorySelection()
+                                    } else {
+                                        selectedHistoryUrls = allUrls.toSet()
+                                    }
+                                },
+                                shape = SiloShapes.Chip
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(SiloSpacing.ItemGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SiloIconButton(
+                                onClick = { showBatchDeleteHistoryDialog = true },
+                                size = SiloIconButtonSize.Small,
+                                enabled = selectedHistoryUrls.isNotEmpty(),
+                                tint = SiloColors.Destructive,
+                                contentDescription = "Delete selected history items"
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_trash),
+                                    contentDescription = null,
+                                    tint = if (selectedHistoryUrls.isNotEmpty()) SiloColors.Destructive else SiloColors.Destructive.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(SiloIconSize.Small)
+                                )
+                            }
+                            SiloIconButton(
+                                onClick = clearHistorySelection,
+                                size = SiloIconButtonSize.Small,
+                                contentDescription = "Cancel selection"
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_close),
+                                    contentDescription = null,
+                                    tint = SiloColors.TextSecondary,
+                                    modifier = Modifier.size(SiloIconSize.Small)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
         containerColor = SiloColors.Background,
         contentColor = SiloColors.TextPrimary,
@@ -1058,7 +1192,7 @@ fun HomeScreen(
                                     color = SiloColors.TextPrimary
                                 )
                             )
-                            if (filteredHistory.isNotEmpty()) {
+                            if (filteredHistory.isNotEmpty() && !isHistorySelectionMode) {
                                 Row(
                                     modifier = Modifier
                                         .clip(SiloShapes.Control)
@@ -1128,9 +1262,17 @@ fun HomeScreen(
                                 LinkHistoryItemRow(
                                     item = item,
                                     fullTitles = fullTitlesHome,
+                                    isSelectionMode = isHistorySelectionMode,
+                                    isSelected = selectedHistoryUrls.contains(item.url),
                                     onClick = {
-                                        copyUrlWithFeedback(item.url)
+                                        if (isHistorySelectionMode) {
+                                            toggleHistorySelection(item.url)
+                                        } else {
+                                            copyUrlWithFeedback(item.url)
+                                        }
                                     },
+                                    onLongClick = { enterHistorySelectionWith(item.url) },
+                                    onToggleSelection = { toggleHistorySelection(item.url) },
                                     onReExtract = {
                                         viewModel.setUrlInput(item.url)
                                         keyboardController?.hide()
@@ -1374,6 +1516,49 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text("Cancel", color = SiloColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    // 6. Batch Delete History Dialog
+    if (showBatchDeleteHistoryDialog) {
+        val count = selectedHistoryUrls.size
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteHistoryDialog = false },
+            containerColor = SiloColors.Raised,
+            title = {
+                Text(
+                    text = "Delete $count ${if (count == 1) "history item" else "history items"}?",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = SiloColors.TextPrimary
+                    ).tabular()
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove the selected links from your history?",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = SiloColors.TextSecondary)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteHistoryItems(selectedHistoryUrls.toList())
+                        clearHistorySelection()
+                        showBatchDeleteHistoryDialog = false
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Removed $count ${if (count == 1) "history item" else "history items"}")
+                        }
+                    }
+                ) {
+                    Text("Delete", color = SiloColors.Destructive, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteHistoryDialog = false }) {
                     Text("Cancel", color = SiloColors.TextSecondary)
                 }
             }
@@ -2645,12 +2830,17 @@ fun HomeMediaRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LinkHistoryItemRow(
     item: LinkHistoryEntity,
     onClick: () -> Unit,
     onReExtract: () -> Unit,
     onDelete: () -> Unit,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: () -> Unit = {},
+    onToggleSelection: () -> Unit = {},
     fullTitles: Boolean = LocalFullTitles.current,
     modifier: Modifier = Modifier
 ) {
@@ -2669,7 +2859,11 @@ fun LinkHistoryItemRow(
         border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clip(SiloShapes.Card)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Row(
             modifier = Modifier
@@ -2680,6 +2874,7 @@ fun LinkHistoryItemRow(
             Box(
                 modifier = Modifier
                     .size(SiloSizes.RowDefault)
+                    .clip(SiloShapes.Chip)
                     .background(SiloColors.Raised, SiloShapes.Chip)
                     .border(SiloSizes.Hairline, SiloColors.Border, SiloShapes.Chip),
                 contentAlignment = Alignment.Center
@@ -2690,6 +2885,12 @@ fun LinkHistoryItemRow(
                     tint = SiloColors.Accent,
                     modifier = Modifier.size(SiloIconSize.Default)
                 )
+                if (isSelectionMode) {
+                    ThumbnailSelectionOverlay(
+                        isSelected = isSelected,
+                        onToggle = onToggleSelection
+                    )
+                }
             }
 
             Spacer(Modifier.width(SiloSpacing.md))
@@ -2703,7 +2904,7 @@ fun LinkHistoryItemRow(
                     ),
                     maxLines = if (isTitleExpanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { isTitleExpanded = !isTitleExpanded }
+                    modifier = Modifier.clickable(enabled = !isSelectionMode) { isTitleExpanded = !isTitleExpanded }
                 )
                 Spacer(Modifier.height(SiloSpacing.xxs))
                 Text(
@@ -2714,28 +2915,30 @@ fun LinkHistoryItemRow(
                 )
             }
 
-            IconButton(
-                onClick = onReExtract,
-                modifier = Modifier.size(SiloSizes.RowCompact)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mn_play),
-                    contentDescription = "Load",
-                    tint = SiloColors.Accent,
-                    modifier = Modifier.size(SiloIconSize.Small)
-                )
-            }
+            if (!isSelectionMode) {
+                IconButton(
+                    onClick = onReExtract,
+                    modifier = Modifier.size(SiloSizes.RowCompact)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_play),
+                        contentDescription = "Load",
+                        tint = SiloColors.Accent,
+                        modifier = Modifier.size(SiloIconSize.Small)
+                    )
+                }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(SiloSizes.RowCompact)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mn_trash),
-                    contentDescription = "Delete",
-                    tint = SiloColors.Destructive,
-                    modifier = Modifier.size(SiloIconSize.Small)
-                )
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(SiloSizes.RowCompact)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mn_trash),
+                        contentDescription = "Delete",
+                        tint = SiloColors.Destructive,
+                        modifier = Modifier.size(SiloIconSize.Small)
+                    )
+                }
             }
         }
     }

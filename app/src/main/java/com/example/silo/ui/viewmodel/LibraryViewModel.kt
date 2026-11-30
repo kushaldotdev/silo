@@ -87,6 +87,8 @@ data class LibraryUiState(
     val viewMode: ViewMode = ViewMode.GRID,
     val isSelectionMode: Boolean = false,
     val selectedVideoIds: Set<String> = emptySet(),
+    val isFolderSelectionMode: Boolean = false,
+    val selectedFolderIds: Set<Long> = emptySet(),
     val selectedSubscriptionType: String? = null,
     val selectedSubscriptionId: String? = null
 )
@@ -663,6 +665,8 @@ class LibraryViewModel @Inject constructor(
             folderStack = emptyList(),
             isSelectionMode = false,
             selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet(),
             selectedSubscriptionType = null,
             selectedSubscriptionId = null
         )
@@ -673,7 +677,9 @@ class LibraryViewModel @Inject constructor(
             selectedSubscriptionType = sourceType,
             selectedSubscriptionId = sourceId,
             isSelectionMode = false,
-            selectedVideoIds = emptySet()
+            selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
@@ -682,7 +688,9 @@ class LibraryViewModel @Inject constructor(
             selectedSubscriptionType = null,
             selectedSubscriptionId = null,
             isSelectionMode = false,
-            selectedVideoIds = emptySet()
+            selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
@@ -698,6 +706,8 @@ class LibraryViewModel @Inject constructor(
             folderStack = emptyList(),
             isSelectionMode = false,
             selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet(),
             selectedSubscriptionType = null,
             selectedSubscriptionId = null
         )
@@ -743,7 +753,9 @@ class LibraryViewModel @Inject constructor(
             selectedFolder = folder,
             folderStack = newStack,
             isSelectionMode = false,
-            selectedVideoIds = emptySet()
+            selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
@@ -757,14 +769,18 @@ class LibraryViewModel @Inject constructor(
                 selectedFolder = parent,
                 folderStack = newStack,
                 isSelectionMode = false,
-                selectedVideoIds = emptySet()
+                selectedVideoIds = emptySet(),
+                isFolderSelectionMode = false,
+                selectedFolderIds = emptySet()
             )
         } else {
             _uiState.value = _uiState.value.copy(
                 selectedFolder = null,
                 folderStack = emptyList(),
                 isSelectionMode = false,
-                selectedVideoIds = emptySet()
+                selectedVideoIds = emptySet(),
+                isFolderSelectionMode = false,
+                selectedFolderIds = emptySet()
             )
         }
     }
@@ -777,7 +793,9 @@ class LibraryViewModel @Inject constructor(
                 selectedFolder = null,
                 folderStack = emptyList(),
                 isSelectionMode = false,
-                selectedVideoIds = emptySet()
+                selectedVideoIds = emptySet(),
+                isFolderSelectionMode = false,
+                selectedFolderIds = emptySet()
             )
         } else {
             val newStack = currentStack.take(index + 1)
@@ -785,7 +803,9 @@ class LibraryViewModel @Inject constructor(
                 selectedFolder = newStack.last(),
                 folderStack = newStack,
                 isSelectionMode = false,
-                selectedVideoIds = emptySet()
+                selectedVideoIds = emptySet(),
+                isFolderSelectionMode = false,
+                selectedFolderIds = emptySet()
             )
         }
     }
@@ -887,7 +907,9 @@ class LibraryViewModel @Inject constructor(
     fun toggleSelectionMode() {
         _uiState.value = _uiState.value.copy(
             isSelectionMode = !_uiState.value.isSelectionMode,
-            selectedVideoIds = emptySet()
+            selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
@@ -901,19 +923,104 @@ class LibraryViewModel @Inject constructor(
         val isNowSelection = currentSelected.isNotEmpty()
         _uiState.value = _uiState.value.copy(
             selectedVideoIds = currentSelected,
-            isSelectionMode = if (currentSelected.isEmpty()) false else _uiState.value.isSelectionMode || isNowSelection
+            isSelectionMode = if (currentSelected.isEmpty()) false else _uiState.value.isSelectionMode || isNowSelection,
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
     fun selectAll(videoIds: List<String>) {
         _uiState.value = _uiState.value.copy(
             isSelectionMode = true,
-            selectedVideoIds = videoIds.toSet()
+            selectedVideoIds = videoIds.toSet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
         )
     }
 
     fun clearSelection() {
-        _uiState.value = _uiState.value.copy(isSelectionMode = false, selectedVideoIds = emptySet())
+        _uiState.value = _uiState.value.copy(
+            isSelectionMode = false,
+            selectedVideoIds = emptySet(),
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
+        )
+    }
+
+    fun toggleFolderSelectionMode() {
+        _uiState.value = _uiState.value.copy(
+            isFolderSelectionMode = !_uiState.value.isFolderSelectionMode,
+            selectedFolderIds = emptySet(),
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
+        )
+    }
+
+    fun toggleFolderSelection(folderId: Long) {
+        val currentSelected = _uiState.value.selectedFolderIds.toMutableSet()
+        if (currentSelected.contains(folderId)) {
+            currentSelected.remove(folderId)
+        } else {
+            currentSelected.add(folderId)
+        }
+        val isNowSelection = currentSelected.isNotEmpty()
+        _uiState.value = _uiState.value.copy(
+            selectedFolderIds = currentSelected,
+            isFolderSelectionMode = if (currentSelected.isEmpty()) false else _uiState.value.isFolderSelectionMode || isNowSelection,
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
+        )
+    }
+
+    fun selectAllFolders(folderIds: List<Long>) {
+        _uiState.value = _uiState.value.copy(
+            isFolderSelectionMode = true,
+            selectedFolderIds = folderIds.toSet(),
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
+        )
+    }
+
+    fun clearFolderSelection() {
+        _uiState.value = _uiState.value.copy(
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
+        )
+    }
+
+    fun deleteSelectedFolders(deleteDownloads: Boolean) {
+        val folderIds = _uiState.value.selectedFolderIds.toSet()
+        if (folderIds.isEmpty()) return
+
+        val currentStack = _uiState.value.folderStack.filterNot { folderIds.contains(it.id) }
+        val currentSelected = if (_uiState.value.selectedFolder?.id in folderIds) {
+            currentStack.lastOrNull()
+        } else {
+            _uiState.value.selectedFolder
+        }
+
+        _uiState.value = _uiState.value.copy(
+            selectedFolder = currentSelected,
+            folderStack = currentStack,
+            isFolderSelectionMode = false,
+            selectedFolderIds = emptySet()
+        )
+
+        viewModelScope.launch {
+            folderIds.forEach { folderId ->
+                val folder = folderDao.getFolderById(folderId) ?: return@forEach
+                if (deleteDownloads) {
+                    com.example.silo.worker.WorkScheduler.enqueueLibraryFolderDeletion(
+                        context = context,
+                        folderId = folder.id,
+                        folderName = folder.name,
+                        deleteDownloads = true
+                    )
+                } else {
+                    folderDao.delete(folder)
+                }
+            }
+        }
     }
 
     fun moveSelectedToFolder(folderId: Long) {
