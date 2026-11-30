@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -157,6 +158,7 @@ fun SiloSortBottomSheet(
 ) {
     var tempSortBy by remember(selectedSortBy) { mutableStateOf(selectedSortBy) }
     var tempIsAscending by remember(isAscending) { mutableStateOf(isAscending) }
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -180,16 +182,15 @@ fun SiloSortBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
                 .padding(horizontal = SiloSpacing.lg)
                 .padding(bottom = SiloSpacing.xxl)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SiloSpacing.lg)
         ) {
-            // Header
+            // Fixed Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = SiloSpacing.xs),
+                    .padding(top = SiloSpacing.xs, bottom = SiloSpacing.lg),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -220,79 +221,95 @@ fun SiloSortBottomSheet(
                 color = SiloColors.Border
             )
 
-            // Category section
+            // Scrollable Middle Content
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = SiloSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(SiloSpacing.lg)
             ) {
-                Text(
-                    text = "Sort by",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = SiloColors.TextSecondary
-                    )
-                )
-
-                options.forEach { option ->
-                    val isSelected = option.id.equals(tempSortBy, ignoreCase = true)
-                    SortOptionRow(
-                        option = option,
-                        isSelected = isSelected,
-                        onClick = {
-                            tempSortBy = option.id
-                        }
-                    )
-                }
-            }
-
-            // Direction section
-            if (showDirectionSection) {
+                // Category section
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
                 ) {
                     Text(
-                        text = "Order",
+                        text = "Sort by",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = SiloColors.TextSecondary
                         )
                     )
 
-                    val directionOptions = listOf(
-                        SiloSortDirection.DESCENDING,
-                        SiloSortDirection.ASCENDING
-                    )
-                    val selectedDirectionIndex = if (tempIsAscending) 1 else 0
+                    options.forEach { option ->
+                        val isSelected = option.id.equals(tempSortBy, ignoreCase = true)
+                        SortOptionRow(
+                            option = option,
+                            isSelected = isSelected,
+                            onClick = {
+                                tempSortBy = option.id
+                            }
+                        )
+                    }
+                }
 
-                    SiloSegmentedControl(
-                        items = directionOptions,
-                        selectedIndex = selectedDirectionIndex,
-                        onItemSelected = { index ->
-                            tempIsAscending = directionOptions[index].isAscending
-                        },
-                        itemLabel = { it.label },
-                        itemPainter = {
-                            if (it.isAscending) painterResource(R.drawable.ic_mn_arrow_up) else painterResource(R.drawable.ic_mn_arrow_down)
-                        }
+                // Direction section
+                if (showDirectionSection) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
+                    ) {
+                        Text(
+                            text = "Order",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = SiloColors.TextSecondary
+                            )
+                        )
+
+                        val directionOptions = listOf(
+                            SiloSortDirection.DESCENDING,
+                            SiloSortDirection.ASCENDING
+                        )
+                        val selectedDirectionIndex = if (tempIsAscending) 1 else 0
+
+                        SiloSegmentedControl(
+                            items = directionOptions,
+                            selectedIndex = selectedDirectionIndex,
+                            onItemSelected = { index ->
+                                tempIsAscending = directionOptions[index].isAscending
+                            },
+                            itemLabel = { it.label },
+                            itemPainter = {
+                                if (it.isAscending) painterResource(R.drawable.ic_mn_arrow_up) else painterResource(R.drawable.ic_mn_arrow_down)
+                            }
+                        )
+                    }
+                }
+
+                // Full titles section
+                if (fullTitles != null && onFullTitlesChange != null) {
+                    HorizontalDivider(
+                        thickness = SiloSizes.Hairline,
+                        color = SiloColors.Border
+                    )
+                    FullTitlesToggle(
+                        checked = fullTitles,
+                        onCheckedChange = onFullTitlesChange,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
 
-            // Full titles section
-            if (fullTitles != null && onFullTitlesChange != null) {
-                HorizontalDivider(
-                    thickness = SiloSizes.Hairline,
-                    color = SiloColors.Border
-                )
-                FullTitlesToggle(
-                    checked = fullTitles,
-                    onCheckedChange = onFullTitlesChange,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            // Fixed Footer
+            HorizontalDivider(
+                thickness = SiloSizes.Hairline,
+                color = SiloColors.Border
+            )
 
-            Spacer(modifier = Modifier.height(SiloSpacing.xs))
+            Spacer(modifier = Modifier.height(SiloSpacing.lg))
 
             // Action buttons
             Row(
