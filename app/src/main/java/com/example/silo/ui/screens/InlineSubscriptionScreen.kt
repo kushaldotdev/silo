@@ -1,6 +1,7 @@
 package com.example.silo.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,10 +43,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import com.example.silo.ui.components.SiloSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -77,7 +80,12 @@ import com.example.silo.ui.components.GlassCard
 import com.example.silo.ui.components.FullTitlesToggle
 import com.example.silo.ui.components.FullWidthBanner
 import com.example.silo.ui.components.LocalFullTitles
+import com.example.silo.ui.components.SiloButton
+import com.example.silo.ui.components.SiloButtonSize
+import com.example.silo.ui.components.SiloButtonVariant
 import com.example.silo.ui.components.SiloChip
+import com.example.silo.ui.components.SiloIconButton
+import com.example.silo.ui.components.SiloIconButtonSize
 import com.example.silo.ui.components.SiloSnackbarHost
 import com.example.silo.ui.components.SiloSortBottomSheet
 import com.example.silo.ui.components.SiloSortOption
@@ -162,6 +170,42 @@ fun InlineSubscriptionScreen(
     var sortDirection by remember { mutableStateOf(SortDirection.DESC) }
     var showSortSheet by remember { mutableStateOf(false) }
 
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedVideoIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchMoveToFolderDialog by remember { mutableStateOf(false) }
+    var showBatchDownloadQualityDialog by remember { mutableStateOf(false) }
+
+    val clearSelection: () -> Unit = {
+        isSelectionMode = false
+        selectedVideoIds = emptySet()
+    }
+    val toggleVideoSelection: (String) -> Unit = { videoId ->
+        val next = if (selectedVideoIds.contains(videoId)) selectedVideoIds - videoId else selectedVideoIds + videoId
+        selectedVideoIds = next
+        if (next.isEmpty()) {
+            isSelectionMode = false
+        }
+    }
+    val enterSelectionWith: (ExtractedVideoInfo) -> Unit = { video ->
+        isSelectionMode = true
+        selectedVideoIds = selectedVideoIds + video.videoId
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        clearSelection()
+    }
+
+    LaunchedEffect(sourceType, sourceId) {
+        clearSelection()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isSelectionMode = false
+            selectedVideoIds = emptySet()
+        }
+    }
+
     val url = remember(sourceType, sourceId) {
         val trimmed = sourceId.trim()
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
@@ -213,8 +257,102 @@ fun InlineSubscriptionScreen(
         }
     }
 
+    val currentVideos: List<ExtractedVideoInfo> = when (val state = uiState) {
+        is HomeUiState.PlaylistResult -> if (showShorts) state.playlist.videos else state.playlist.videos.filter { !it.isShort }
+        is HomeUiState.ChannelResult -> if (showShorts) state.channel.uploads else state.channel.uploads.filter { !it.isShort }
+        else -> emptyList()
+    }
+
     Scaffold(
         snackbarHost = { SiloSnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (isSelectionMode) {
+                val allVideoIds = currentVideos.map { it.videoId }
+                val isAllSelected = allVideoIds.isNotEmpty() && selectedVideoIds.containsAll(allVideoIds)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SiloSpacing.ScreenHorizontal, vertical = SiloSpacing.sm),
+                    shape = SiloShapes.Hero,
+                    color = SiloColors.Raised,
+                    border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                    shadowElevation = SiloSpacing.sm
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SiloSpacing.CardPadding, vertical = SiloSpacing.CardPaddingCompact),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SiloSpacing.InlineGap)
+                        ) {
+                            Text(
+                                text = "${selectedVideoIds.size} selected",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SiloColors.TextPrimary
+                                ).tabular()
+                            )
+                            SiloChip(
+                                label = if (isAllSelected) "Deselect" else "Select All",
+                                selected = isAllSelected,
+                                onClick = {
+                                    selectedVideoIds = if (isAllSelected) emptySet() else allVideoIds.toSet()
+                                },
+                                shape = SiloShapes.Chip
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(SiloSpacing.ItemGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SiloButton(
+                                text = "Download",
+                                onClick = { showBatchDownloadQualityDialog = true },
+                                variant = SiloButtonVariant.Primary,
+                                size = SiloButtonSize.Small,
+                                enabled = selectedVideoIds.isNotEmpty(),
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_mn_download),
+                                        contentDescription = "Download selected",
+                                        modifier = Modifier.size(SiloIconSize.Small)
+                                    )
+                                }
+                            )
+                            SiloIconButton(
+                                onClick = { showBatchMoveToFolderDialog = true },
+                                size = SiloIconButtonSize.Small,
+                                enabled = selectedVideoIds.isNotEmpty(),
+                                tint = SiloColors.TextPrimary,
+                                contentDescription = "Move selected to folder"
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_move),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SiloIconSize.Default)
+                                )
+                            }
+                            SiloIconButton(
+                                onClick = clearSelection,
+                                size = SiloIconButtonSize.Small,
+                                tint = SiloColors.TextSecondary,
+                                contentDescription = "Cancel selection"
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_mn_close),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SiloIconSize.Default)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             SiloTopAppBar(
                 title = "",
@@ -418,7 +556,11 @@ fun InlineSubscriptionScreen(
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
                         onExtractAudio = { entity -> viewModel.extractAudio(entity) },
-                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) },
+                        isSelectionMode = isSelectionMode,
+                        selectedVideoIds = selectedVideoIds,
+                        onVideoLongClick = enterSelectionWith,
+                        onToggleSelection = toggleVideoSelection
                     )
 
                     if (showSortSheet) {
@@ -611,7 +753,11 @@ fun InlineSubscriptionScreen(
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
                         onExtractAudio = { entity -> viewModel.extractAudio(entity) },
-                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) },
+                        isSelectionMode = isSelectionMode,
+                        selectedVideoIds = selectedVideoIds,
+                        onVideoLongClick = enterSelectionWith,
+                        onToggleSelection = toggleVideoSelection
                     )
 
                     if (showSortSheet) {
@@ -693,19 +839,29 @@ fun InlineSubscriptionScreen(
                         onEnqueueDownload = { info, stream -> viewModel.enqueueDownload(info, stream) },
                         onDeleteDownload = { entity -> viewModel.deleteDownload(entity) },
                         onExtractAudio = { entity -> viewModel.extractAudio(entity) },
-                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) }
+                        onCopyLink = { video -> copyUrlWithFeedback(UiUtils.videoUrl(video.videoId)) },
+                        isSelectionMode = isSelectionMode,
+                        selectedVideoIds = selectedVideoIds,
+                        onVideoLongClick = enterSelectionWith,
+                        onToggleSelection = toggleVideoSelection
                     )
                 }
             }
         }
     }
 
-    if (showBulkQualityDialog) {
+    if (showBulkQualityDialog || showBatchDownloadQualityDialog) {
+        val isBatchDownload = showBatchDownloadQualityDialog
         val qualities = listOf("1080p", "720p", "480p", "360p", "Audio")
         var selectedQuality by remember { mutableStateOf("720p") }
         AlertDialog(
-            onDismissRequest = { viewModel.setBulkQualityDialogVisible(false) },
-            title = { Text("Download all by resolution") },
+            onDismissRequest = {
+                viewModel.setBulkQualityDialogVisible(false)
+                showBatchDownloadQualityDialog = false
+            },
+            title = {
+                Text(if (isBatchDownload) "Download ${selectedVideoIds.size} selected" else "Download all by resolution")
+            },
             text = {
                 Column {
                     Text("Select target resolution or format")
@@ -739,29 +895,40 @@ fun InlineSubscriptionScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val videos = when (val state = uiState) {
-                        is HomeUiState.PlaylistResult -> if (showShorts) state.playlist.videos else state.playlist.videos.filter { !it.isShort }
-                        is HomeUiState.ChannelResult -> if (showShorts) state.channel.uploads else state.channel.uploads.filter { !it.isShort }
-                        else -> emptyList()
+                    val videos = if (isBatchDownload) {
+                        currentVideos.filter { selectedVideoIds.contains(it.videoId) }
+                    } else {
+                        currentVideos
                     }
                     viewModel.setBulkQualityDialogVisible(false)
-                    viewModel.startBulkFetch(videos, selectedQuality)
+                    showBatchDownloadQualityDialog = false
+                    if (isBatchDownload) {
+                        clearSelection()
+                    }
+                    if (videos.isNotEmpty()) {
+                        viewModel.startBulkFetch(videos, selectedQuality)
+                    }
                 }) {
                     Text("Done")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.setBulkQualityDialogVisible(false) }) {
+                TextButton(onClick = {
+                    viewModel.setBulkQualityDialogVisible(false)
+                    showBatchDownloadQualityDialog = false
+                }) {
                     Text("Cancel")
                 }
             }
         )
     }
 
-    if (showMoveToFolderDialog && videoToMove != null) {
+    if ((showMoveToFolderDialog && videoToMove != null) || showBatchMoveToFolderDialog) {
+        val isBatchMove = showBatchMoveToFolderDialog
         AlertDialog(
             onDismissRequest = {
                 showMoveToFolderDialog = false
+                showBatchMoveToFolderDialog = false
                 videoToMove = null
             },
             title = { Text("Move to Folder") },
@@ -770,13 +937,25 @@ fun InlineSubscriptionScreen(
                     items(folders) { folder ->
                         TextButton(
                             onClick = {
-                                videoToMove?.let { vid ->
-                                    viewModel.moveVideoToFolder(vid, folder.id)
-                                }
-                                showMoveToFolderDialog = false
-                                videoToMove = null
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("Moved to ${folder.name}")
+                                if (isBatchMove) {
+                                    val toMove = currentVideos.filter { selectedVideoIds.contains(it.videoId) }
+                                    toMove.forEach { vid ->
+                                        viewModel.moveVideoToFolder(vid, folder.id)
+                                    }
+                                    showBatchMoveToFolderDialog = false
+                                    clearSelection()
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("Moved ${toMove.size} videos to ${folder.name}")
+                                    }
+                                } else {
+                                    videoToMove?.let { vid ->
+                                        viewModel.moveVideoToFolder(vid, folder.id)
+                                    }
+                                    showMoveToFolderDialog = false
+                                    videoToMove = null
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("Moved to ${folder.name}")
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -790,6 +969,7 @@ fun InlineSubscriptionScreen(
             dismissButton = {
                 TextButton(onClick = {
                     showMoveToFolderDialog = false
+                    showBatchMoveToFolderDialog = false
                     videoToMove = null
                 }) { Text("Cancel") }
             }
@@ -839,6 +1019,10 @@ private fun ExtractedVideoListContent(
     onDeleteDownload: (com.example.silo.data.local.entity.DownloadEntity) -> Unit,
     onExtractAudio: (com.example.silo.data.local.entity.DownloadEntity) -> Unit,
     onCopyLink: (ExtractedVideoInfo) -> Unit = {},
+    isSelectionMode: Boolean = false,
+    selectedVideoIds: Set<String> = emptySet(),
+    onVideoLongClick: (ExtractedVideoInfo) -> Unit = {},
+    onToggleSelection: (String) -> Unit = {},
     fullTitles: Boolean = LocalFullTitles.current,
     dateMode: CardDateMode = CardDateMode.PUBLISHED
 ) {
@@ -922,23 +1106,29 @@ private fun ExtractedVideoListContent(
                                     dateMode = dateMode,
                                     isFavorite = isFavorite,
                                     isDownloaded = isDownloaded,
+                                    isSelected = selectedVideoIds.contains(video.videoId),
                                     playbackProgressFraction = progressFraction,
                                     watchCount = watchCounts[video.videoId] ?: 0,
                                     folders = videoFolderMap[video.videoId] ?: emptyList(),
                                     mediaType = "VIDEO",
                                     config = VideoCardConfig(
-                                        showFavoriteButton = true,
-                                        showPlayButton = true,
-                                        showMoveToFolderButton = true,
-                                        showDownloadButton = true,
+                                        showFavoriteButton = !isSelectionMode,
+                                        showPlayButton = !isSelectionMode,
+                                        showMoveToFolderButton = !isSelectionMode,
+                                        showDownloadButton = !isSelectionMode,
+                                        showSelectionCheckbox = isSelectionMode,
                                         showFolderBadges = true,
                                         showPlaybackProgress = true,
                                         showDownloadedBadge = true,
-                                        showMarkWatchedButton = true,
+                                        showMarkWatchedButton = !isSelectionMode,
                                         showMediaTypeBadge = true,
                                         fullTitles = fullTitles
                                     ),
-                                    onClick = { onVideoClick(video) },
+                                    onClick = {
+                                        if (isSelectionMode) onToggleSelection(video.videoId) else onVideoClick(video)
+                                    },
+                                    onLongClick = { onVideoLongClick(video) },
+                                    onSelectionToggle = { onToggleSelection(video.videoId) },
                                     onPlayClick = onPlayClick?.let { cb -> { cb(video) } },
                                     onFavoriteToggle = { onFavoriteToggle(video, !isFavorite) },
                                     onMoveToFolder = { onMoveToFolder(video) },
@@ -1054,23 +1244,29 @@ private fun ExtractedVideoListContent(
                         dateMode = dateMode,
                         isFavorite = isFavorite,
                         isDownloaded = isDownloaded,
+                        isSelected = selectedVideoIds.contains(video.videoId),
                         playbackProgressFraction = progressFraction,
                         watchCount = watchCounts[video.videoId] ?: 0,
                         folders = videoFolderMap[video.videoId] ?: emptyList(),
                         mediaType = "VIDEO",
                         config = VideoCardConfig(
-                            showFavoriteButton = true,
-                            showPlayButton = true,
-                            showMoveToFolderButton = true,
-                            showDownloadButton = true,
+                            showFavoriteButton = !isSelectionMode,
+                            showPlayButton = !isSelectionMode,
+                            showMoveToFolderButton = !isSelectionMode,
+                            showDownloadButton = !isSelectionMode,
+                            showSelectionCheckbox = isSelectionMode,
                             showFolderBadges = true,
                             showPlaybackProgress = true,
                             showDownloadedBadge = true,
-                            showMarkWatchedButton = true,
+                            showMarkWatchedButton = !isSelectionMode,
                             showMediaTypeBadge = true,
                             fullTitles = fullTitles
                         ),
-                        onClick = { onVideoClick(video) },
+                        onClick = {
+                            if (isSelectionMode) onToggleSelection(video.videoId) else onVideoClick(video)
+                        },
+                        onLongClick = { onVideoLongClick(video) },
+                        onSelectionToggle = { onToggleSelection(video.videoId) },
                         onPlayClick = onPlayClick?.let { cb -> { cb(video) } },
                         onFavoriteToggle = { onFavoriteToggle(video, !isFavorite) },
                         onMoveToFolder = { onMoveToFolder(video) },

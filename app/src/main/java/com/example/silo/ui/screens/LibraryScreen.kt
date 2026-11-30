@@ -108,6 +108,12 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearSelection()
+        }
+    }
+
     val selectedSubscriptionType = uiState.selectedSubscriptionType
     val selectedSubscriptionId = uiState.selectedSubscriptionId
     if (selectedSubscriptionType != null && selectedSubscriptionId != null) {

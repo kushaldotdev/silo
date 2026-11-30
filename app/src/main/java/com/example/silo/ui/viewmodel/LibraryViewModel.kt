@@ -671,14 +671,18 @@ class LibraryViewModel @Inject constructor(
     fun openSubscription(sourceType: String, sourceId: String) {
         _uiState.value = _uiState.value.copy(
             selectedSubscriptionType = sourceType,
-            selectedSubscriptionId = sourceId
+            selectedSubscriptionId = sourceId,
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
         )
     }
 
     fun closeSubscription() {
         _uiState.value = _uiState.value.copy(
             selectedSubscriptionType = null,
-            selectedSubscriptionId = null
+            selectedSubscriptionId = null,
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
         )
     }
 
@@ -737,7 +741,9 @@ class LibraryViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             currentTab = LibraryTab.FOLDERS,
             selectedFolder = folder,
-            folderStack = newStack
+            folderStack = newStack,
+            isSelectionMode = false,
+            selectedVideoIds = emptySet()
         )
     }
 
@@ -747,9 +753,19 @@ class LibraryViewModel @Inject constructor(
         if (currentStack.isNotEmpty()) {
             val newStack = currentStack.dropLast(1)
             val parent = newStack.lastOrNull()
-            _uiState.value = _uiState.value.copy(selectedFolder = parent, folderStack = newStack)
+            _uiState.value = _uiState.value.copy(
+                selectedFolder = parent,
+                folderStack = newStack,
+                isSelectionMode = false,
+                selectedVideoIds = emptySet()
+            )
         } else {
-            _uiState.value = _uiState.value.copy(selectedFolder = null, folderStack = emptyList())
+            _uiState.value = _uiState.value.copy(
+                selectedFolder = null,
+                folderStack = emptyList(),
+                isSelectionMode = false,
+                selectedVideoIds = emptySet()
+            )
         }
     }
 
@@ -757,10 +773,20 @@ class LibraryViewModel @Inject constructor(
         _folderVideosLimit.value = 10
         val currentStack = _uiState.value.folderStack
         if (index < 0 || index >= currentStack.size) {
-            _uiState.value = _uiState.value.copy(selectedFolder = null, folderStack = emptyList())
+            _uiState.value = _uiState.value.copy(
+                selectedFolder = null,
+                folderStack = emptyList(),
+                isSelectionMode = false,
+                selectedVideoIds = emptySet()
+            )
         } else {
             val newStack = currentStack.take(index + 1)
-            _uiState.value = _uiState.value.copy(selectedFolder = newStack.last(), folderStack = newStack)
+            _uiState.value = _uiState.value.copy(
+                selectedFolder = newStack.last(),
+                folderStack = newStack,
+                isSelectionMode = false,
+                selectedVideoIds = emptySet()
+            )
         }
     }
 

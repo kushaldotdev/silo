@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -61,6 +62,48 @@ data class VideoCardConfig(
     val showMoreButton: Boolean = true,
     val fullTitles: Boolean? = null
 )
+
+/**
+ * Centered selection overlay for video, download, and subscription thumbnails.
+ * Renders a subtle dark scrim and a centered checkbox so selection mode
+ * never shifts card titles or collides with corner badges.
+ */
+@Composable
+fun ThumbnailSelectionOverlay(
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = if (isSelected) 0.45f else 0.25f))
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(SiloSizes.IconBox)
+                .clip(SiloShapes.Keycap)
+                .background(if (isSelected) SiloColors.Accent else Color.Black.copy(alpha = 0.55f))
+                .border(
+                    width = 1.5.dp,
+                    color = if (isSelected) SiloColors.Accent else Color.White.copy(alpha = 0.85f),
+                    shape = SiloShapes.Keycap
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mn_check),
+                    contentDescription = "Selected",
+                    tint = SiloColors.OnAccent,
+                    modifier = Modifier.size(SiloIconSize.Small)
+                )
+            }
+        }
+    }
+}
 
 /**
  * Folder badges display component.
@@ -329,6 +372,13 @@ fun UnifiedVideoCard(
                             )
                         }
                     }
+
+                    if (config.showSelectionCheckbox) {
+                        ThumbnailSelectionOverlay(
+                            isSelected = isSelected,
+                            onToggle = onSelectionToggle
+                        )
+                    }
                 }
 
                 // Info Column
@@ -396,14 +446,6 @@ fun UnifiedVideoCard(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-
-                        if (config.showSelectionCheckbox) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = { onSelectionToggle() },
-                                modifier = Modifier.padding(start = SiloSpacing.xs)
-                            )
                         }
                     }
                 }
@@ -665,6 +707,13 @@ fun UnifiedVideoRow(
                             )
                         }
                     }
+
+                    if (config.showSelectionCheckbox) {
+                        ThumbnailSelectionOverlay(
+                            isSelected = isSelected,
+                            onToggle = onSelectionToggle
+                        )
+                    }
                 }
 
                 // Folder badges placed under the thumbnail
@@ -725,14 +774,6 @@ fun UnifiedVideoRow(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-
-                    if (config.showSelectionCheckbox) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onSelectionToggle() },
-                            modifier = Modifier.padding(start = SiloSpacing.xs)
-                        )
                     }
                 }
 

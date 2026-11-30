@@ -26,6 +26,15 @@ class SubscriptionsViewModel @Inject constructor(
         }
     }
 
+    fun unsubscribeBatch(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ids.forEach { id ->
+                subscriptionRepository.unsubscribe(id)
+            }
+        }
+    }
+
     fun updateAutoDownload(id: Long, autoDownload: Boolean, audioOnly: Boolean) {
         viewModelScope.launch {
             subscriptionRepository.updateAutoDownload(id, autoDownload, audioOnly)

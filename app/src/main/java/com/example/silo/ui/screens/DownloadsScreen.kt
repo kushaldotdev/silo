@@ -7,9 +7,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -44,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,6 +97,7 @@ import com.example.silo.ui.components.SiloSnackbarHost
 import com.example.silo.ui.components.SiloSortBottomSheet
 import com.example.silo.ui.components.SiloSortOption
 import com.example.silo.ui.components.SiloTopAppBar
+import com.example.silo.ui.components.ThumbnailSelectionOverlay
 import com.example.silo.ui.components.NotificationBellAction
 import com.example.silo.ui.theme.SiloColors
 import com.example.silo.ui.theme.SiloIconSize
@@ -657,6 +661,13 @@ fun DownloadsScreen(
     val listState = rememberLazyListState()
     var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            isBatchMode = false
+            selectedBatchIds = emptySet()
+        }
+    }
+
     LaunchedEffect(reselectCount) {
         if (reselectCount > lastHandledReselectCount) {
             lastHandledReselectCount = reselectCount
@@ -1161,11 +1172,21 @@ fun DownloadsScreen(
                             isBatchMode = isBatchMode,
                             isSelected = selectedBatchIds.contains(download.id),
                             onToggleSelect = { id ->
-                                selectedBatchIds = if (selectedBatchIds.contains(id)) {
+                                val next = if (selectedBatchIds.contains(id)) {
                                     selectedBatchIds - id
                                 } else {
                                     selectedBatchIds + id
                                 }
+                                selectedBatchIds = next
+                                if (next.isEmpty()) {
+                                    isBatchMode = false
+                                }
+                            },
+                            onLongClick = {
+                                if (!isBatchMode) {
+                                    isBatchMode = true
+                                }
+                                selectedBatchIds = selectedBatchIds + download.id
                             },
                             playingVideoId = playingVideoId,
                             playingUri = playingUri,
@@ -2184,6 +2205,7 @@ private fun ActiveDownloadCard(
 // Component: Completed Download Card
 // -----------------------------------------------------------------------------
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompletedDownloadCard(
     download: DownloadEntity,
@@ -2197,6 +2219,7 @@ private fun CompletedDownloadCard(
     isBatchMode: Boolean,
     isSelected: Boolean,
     onToggleSelect: (Long) -> Unit,
+    onLongClick: () -> Unit = {},
     playingVideoId: String?,
     playingUri: String?,
     isPlaying: Boolean,
@@ -2225,10 +2248,19 @@ private fun CompletedDownloadCard(
     val showPause = isCurrentPlaying && isPlaying
 
     GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = if (isBatchMode) {
-            { onToggleSelect(download.id) }
-        } else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SiloShapes.Card)
+            .combinedClickable(
+                onClick = {
+                    if (isBatchMode) {
+                        onToggleSelect(download.id)
+                    } else {
+                        onVideoClick(download.videoId)
+                    }
+                },
+                onLongClick = onLongClick
+            ),
         shape = SiloShapes.Card
     ) {
         Column(
@@ -2240,39 +2272,9 @@ private fun CompletedDownloadCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
-                // Batch Checkbox
-                if (isBatchMode) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .size(SiloSizes.IconBox)
-                            .clip(SiloShapes.Keycap)
-                            .background(if (isSelected) SiloColors.Accent else SiloColors.Raised)
-                            .border(
-                                SiloSizes.Hairline,
-                                if (isSelected) SiloColors.Accent else SiloColors.Border,
-                                SiloShapes.Keycap
-                            )
-                            .clickable { onToggleSelect(download.id) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_mn_check),
-                                contentDescription = "Selected",
-                                tint = SiloColors.OnAccent,
-                                modifier = Modifier.size(SiloIconSize.Small)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(SiloSpacing.md))
-                }
-
-                // Clickable Content Area
+                // Content Area
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(enabled = !isBatchMode) { onVideoClick(download.videoId) },
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.Top
                 ) {
                     // 16:9 Thumbnail with Badges
@@ -2361,6 +2363,13 @@ private fun CompletedDownloadCard(
                                         .background(SiloColors.YouTubeRed)
                                 )
                             }
+                        }
+
+                        if (isBatchMode) {
+                            ThumbnailSelectionOverlay(
+                                isSelected = isSelected,
+                                onToggle = { onToggleSelect(download.id) }
+                            )
                         }
                     }
 

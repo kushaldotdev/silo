@@ -1,7 +1,11 @@
 package com.example.silo.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +38,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import com.example.silo.ui.components.SiloSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,11 +73,15 @@ import com.example.silo.ui.components.FullTitlesToggle
 import com.example.silo.ui.components.LoadingState
 import com.example.silo.ui.components.LocalFullTitles
 import com.example.silo.ui.components.SiloChip
+import com.example.silo.ui.components.SiloIconButton
+import com.example.silo.ui.components.SiloIconButtonSize
 import com.example.silo.ui.components.SiloSnackbarHost
+import com.example.silo.ui.components.ThumbnailSelectionOverlay
 import com.example.silo.ui.theme.SiloIconSize
 import com.example.silo.ui.theme.SiloShapes
 import com.example.silo.ui.theme.SiloSizes
 import com.example.silo.ui.theme.SiloSpacing
+import com.example.silo.ui.theme.tabular
 import com.example.silo.ui.utils.UiUtils
 import com.example.silo.ui.viewmodel.SortCategory
 import com.example.silo.ui.viewmodel.SortDirection
@@ -130,6 +141,36 @@ fun SubscriptionsScreen(
     val effectiveFullTitles = fullTitles ?: localFullTitles
     val showShorts by prefs.showShorts.collectAsStateWithLifecycle(initialValue = SubscriptionsPreferences.DEFAULT_SHOW_SHORTS)
     var pendingUnsubscribe by remember { mutableStateOf<SubscriptionEntity?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+
+    val toggleSelection: (Long) -> Unit = { id ->
+        val next = if (selectedIds.contains(id)) selectedIds - id else selectedIds + id
+        selectedIds = next
+        if (next.isEmpty()) {
+            isSelectionMode = false
+        }
+    }
+    val enterSelectionWith: (Long) -> Unit = { id ->
+        isSelectionMode = true
+        selectedIds = selectedIds + id
+    }
+    val clearSelection: () -> Unit = {
+        isSelectionMode = false
+        selectedIds = emptySet()
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        clearSelection()
+    }
+
+    DisposableEffect(sourceType) {
+        onDispose {
+            isSelectionMode = false
+            selectedIds = emptySet()
+        }
+    }
 
     val currentSubs = subscriptions
     val filtered = currentSubs?.filter { 
@@ -279,7 +320,17 @@ fun SubscriptionsScreen(
                                 },
                                 onUnsubscribe = { pendingUnsubscribe = sub },
                                 onCopyLink = { copySubscriptionLink(sub) },
-                                onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        toggleSelection(sub.id)
+                                    } else {
+                                        onSubscriptionClick(sub.sourceType, sub.sourceId)
+                                    }
+                                },
+                                onLongClick = { enterSelectionWith(sub.id) },
+                                isSelectionMode = isSelectionMode,
+                                isSelected = selectedIds.contains(sub.id),
+                                onSelectionToggle = { toggleSelection(sub.id) },
                                 isGrid = true,
                                 fullTitles = effectiveFullTitles,
                                 modifier = Modifier
@@ -323,7 +374,17 @@ fun SubscriptionsScreen(
                         },
                         onUnsubscribe = { pendingUnsubscribe = sub },
                         onCopyLink = { copySubscriptionLink(sub) },
-                        onClick = { onSubscriptionClick(sub.sourceType, sub.sourceId) },
+                        onClick = {
+                            if (isSelectionMode) {
+                                toggleSelection(sub.id)
+                            } else {
+                                onSubscriptionClick(sub.sourceType, sub.sourceId)
+                            }
+                        },
+                        onLongClick = { enterSelectionWith(sub.id) },
+                        isSelectionMode = isSelectionMode,
+                        isSelected = selectedIds.contains(sub.id),
+                        onSelectionToggle = { toggleSelection(sub.id) },
                         isGrid = false,
                         fullTitles = effectiveFullTitles
                     )
@@ -334,12 +395,141 @@ fun SubscriptionsScreen(
             }
         }
 
+        if (isSelectionMode) {
+            val allSubIds = sortedFiltered.map { it.id }
+            val isAllSelected = allSubIds.isNotEmpty() && selectedIds.containsAll(allSubIds)
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = SiloSpacing.ScreenHorizontal, vertical = SiloSpacing.sm),
+                shape = SiloShapes.Hero,
+                color = SiloColors.Raised,
+                border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
+                shadowElevation = SiloSpacing.sm
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SiloSpacing.CardPadding, vertical = SiloSpacing.CardPaddingCompact),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SiloSpacing.InlineGap)
+                    ) {
+                        Text(
+                            text = "${selectedIds.size} selected",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = SiloColors.TextPrimary
+                            ).tabular()
+                        )
+                        SiloChip(
+                            label = if (isAllSelected) "Deselect" else "Select All",
+                            selected = isAllSelected,
+                            onClick = {
+                                if (isAllSelected) {
+                                    selectedIds = emptySet()
+                                } else {
+                                    selectedIds = allSubIds.toSet()
+                                }
+                            },
+                            shape = SiloShapes.Chip
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(SiloSpacing.ItemGap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SiloIconButton(
+                            onClick = { showBatchDeleteDialog = true },
+                            size = SiloIconButtonSize.Small,
+                            enabled = selectedIds.isNotEmpty(),
+                            tint = SiloColors.Destructive,
+                            contentDescription = "Remove selected"
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_trash),
+                                contentDescription = null,
+                                modifier = Modifier.size(SiloIconSize.Default)
+                            )
+                        }
+                        SiloIconButton(
+                            onClick = clearSelection,
+                            size = SiloIconButtonSize.Small,
+                            tint = SiloColors.TextSecondary,
+                            contentDescription = "Cancel selection"
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mn_close),
+                                contentDescription = null,
+                                modifier = Modifier.size(SiloIconSize.Default)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         SiloSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = SiloSizes.BottomNavHeight + SiloSpacing.lg)
         )
+
+        if (showBatchDeleteDialog) {
+            val itemLabel = if (sourceType.equals("playlist", ignoreCase = true)) {
+                if (selectedIds.size == 1) "playlist" else "playlists"
+            } else {
+                if (selectedIds.size == 1) "channel" else "channels"
+            }
+            AlertDialog(
+                onDismissRequest = { showBatchDeleteDialog = false },
+                title = {
+                    Text(
+                        text = "Remove ${selectedIds.size} $itemLabel?",
+                        color = SiloColors.TextPrimary
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Are you sure you want to remove the selected $itemLabel?",
+                        color = SiloColors.TextSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val idsToRemove = selectedIds
+                            val count = idsToRemove.size
+                            showBatchDeleteDialog = false
+                            clearSelection()
+                            viewModel.unsubscribeBatch(idsToRemove)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Removed $count $itemLabel")
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = "Remove",
+                            color = SiloColors.Destructive
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBatchDeleteDialog = false }) {
+                        Text(
+                            text = "Cancel",
+                            color = SiloColors.TextSecondary
+                        )
+                    }
+                },
+                containerColor = SiloColors.Raised
+            )
+        }
 
         pendingUnsubscribe?.let { sub ->
             AlertDialog(
@@ -387,6 +577,7 @@ fun SubscriptionsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SubscriptionCard(
     subscription: SubscriptionEntity,
@@ -394,6 +585,10 @@ private fun SubscriptionCard(
     onUnsubscribe: () -> Unit,
     onCopyLink: () -> Unit = {},
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onSelectionToggle: () -> Unit = {},
     isGrid: Boolean = false,
     fullTitles: Boolean = LocalFullTitles.current,
     modifier: Modifier = Modifier
@@ -435,9 +630,37 @@ private fun SubscriptionCard(
         }
     }
 
+    val isPlaylist = subscription.sourceType == "playlist"
+    val avatarShape = if (isPlaylist) SiloShapes.Chip else CircleShape
+    val avatarBox: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(avatarShape)
+        ) {
+            ChannelOrPlaylistAvatar(
+                model = avatarModel,
+                name = subscription.name,
+                isPlaylist = isPlaylist,
+                size = 52.dp
+            )
+            if (isSelectionMode) {
+                ThumbnailSelectionOverlay(
+                    isSelected = isSelected,
+                    onToggle = onSelectionToggle
+                )
+            }
+        }
+    }
+
     GlassCard(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(SiloShapes.Card)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Column(
             modifier = Modifier
@@ -452,13 +675,10 @@ private fun SubscriptionCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        ChannelOrPlaylistAvatar(
-                            model = avatarModel,
-                            name = subscription.name,
-                            isPlaylist = subscription.sourceType == "playlist",
-                            size = 52.dp
-                        )
-                        actionButtons()
+                        avatarBox()
+                        if (!isSelectionMode) {
+                            actionButtons()
+                        }
                     }
                     Spacer(Modifier.height(SiloSpacing.sm))
                     Text(
@@ -476,12 +696,7 @@ private fun SubscriptionCard(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ChannelOrPlaylistAvatar(
-                            model = avatarModel,
-                            name = subscription.name,
-                            isPlaylist = subscription.sourceType == "playlist",
-                            size = 52.dp
-                        )
+                        avatarBox()
                         Spacer(Modifier.width(SiloSpacing.GroupGap))
                         Text(
                             text = subscription.name,
@@ -492,8 +707,10 @@ private fun SubscriptionCard(
                                 .weight(1f)
                                 .clickable { isTitleExpanded = !isTitleExpanded }
                         )
-                        Spacer(Modifier.width(SiloSpacing.xs))
-                        actionButtons()
+                        if (!isSelectionMode) {
+                            Spacer(Modifier.width(SiloSpacing.xs))
+                            actionButtons()
+                        }
                     }
                 }
             }
