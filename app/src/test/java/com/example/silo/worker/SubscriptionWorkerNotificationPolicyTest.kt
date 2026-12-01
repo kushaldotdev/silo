@@ -1,6 +1,7 @@
 package com.example.silo.worker
 
 import com.example.silo.data.local.entity.SubscriptionEntity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,6 +55,15 @@ class SubscriptionWorkerNotificationPolicyTest {
                 queuedDownloadsCount = 1
             )
         )
+    }
+
+    @Test
+    fun `subscriptionsToScan skips subscriptions with autoDownload disabled`() {
+        val disabled = subscription(1L, autoDownload = false)
+        val enabled = subscription(2L, autoDownload = true)
+
+        assertEquals(emptyList<SubscriptionEntity>(), SubscriptionWorker.subscriptionsToScan(listOf(disabled)))
+        assertEquals(listOf(enabled), SubscriptionWorker.subscriptionsToScan(listOf(disabled, enabled)))
     }
 
     @Test

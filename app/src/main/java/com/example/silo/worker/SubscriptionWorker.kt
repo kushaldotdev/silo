@@ -43,6 +43,10 @@ class SubscriptionWorker @AssistedInject constructor(
         const val NOTIFICATION_ID = 2009
         const val SUMMARY_NOTIFICATION_ID = 2010
 
+        internal fun subscriptionsToScan(subscriptions: List<SubscriptionEntity>): List<SubscriptionEntity> {
+            return subscriptions.filter { it.autoDownload }
+        }
+
         internal fun shouldShowScanNotifications(subscriptions: List<SubscriptionEntity>): Boolean {
             return subscriptions.any { it.autoDownload }
         }
@@ -61,7 +65,7 @@ class SubscriptionWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
-        val subscriptions = subscriptionRepository.getAllSubscriptionsOnce()
+        val subscriptions = subscriptionsToScan(subscriptionRepository.getAllSubscriptionsOnce())
         if (subscriptions.isEmpty()) {
             return Result.success()
         }
