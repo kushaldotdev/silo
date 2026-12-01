@@ -3,8 +3,12 @@ package com.example.silo.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -32,6 +36,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.silo.BuildConfig
 import com.example.silo.R
@@ -166,6 +173,35 @@ fun SettingsScreen(
     var showLocalDeleteDialog by remember { mutableStateOf(false) }
     var localBackupToDelete by remember { mutableStateOf<LocalBackupInfo?>(null) }
 
+    var showStoragePermissionDialog by remember { mutableStateOf(false) }
+    var pendingStorageAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                showStoragePermissionDialog &&
+                !requiresAllFilesAccess(context, downloadFolder)
+            ) {
+                showStoragePermissionDialog = false
+                val action = pendingStorageAction
+                pendingStorageAction = null
+                action?.invoke()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun runWithStoragePermission(action: () -> Unit) {
+        if (requiresAllFilesAccess(context, downloadFolder)) {
+            pendingStorageAction = action
+            showStoragePermissionDialog = true
+        } else {
+            action()
+        }
+    }
+
     var lastHandledReselectCount by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(reselectCount) {
         if (reselectCount > lastHandledReselectCount) {
@@ -176,6 +212,8 @@ fun SettingsScreen(
             showRepairDetailsDialog = false
             showLocalRestoreDialog = false
             showLocalDeleteDialog = false
+            showStoragePermissionDialog = false
+            pendingStorageAction = null
             if (scrollState.value > 0) {
                 scrollState.animateScrollTo(0)
             }
@@ -1151,7 +1189,11 @@ fun SettingsScreen(
 
                         SiloButton(
                             text = "Import Backup",
-                            onClick = { importLauncher.launch(arrayOf("application/zip")) },
+                            onClick = {
+                                runWithStoragePermission {
+                                    importLauncher.launch(arrayOf("application/zip"))
+                                }
+                            },
                             enabled = !isBackupBusy,
                             variant = SiloButtonVariant.Secondary,
                             size = SiloButtonSize.Small,
@@ -1170,7 +1212,11 @@ fun SettingsScreen(
                     if (downloadFolder.isNotEmpty()) {
                         SiloButton(
                             text = "Quick Save to Local Backup Folder",
-                            onClick = { viewModel.createLocalBackup() },
+                            onClick = {
+                                runWithStoragePermission {
+                                    viewModel.createLocalBackup()
+                                }
+                            },
                             enabled = !isBackupBusy,
                             variant = SiloButtonVariant.Secondary,
                             size = SiloButtonSize.Small,
@@ -3289,7 +3335,9 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         showLocalRestoreDialog = false
-                        viewModel.restoreFromLocalBackup(backup, restoreMedia)
+                        runWithStoragePermission {
+                            viewModel.restoreFromLocalBackup(backup, restoreMedia)
+                        }
                     }
                 ) {
                     Text("Restore", color = SiloColors.Accent, fontWeight = FontWeight.SemiBold)
@@ -3297,6 +3345,41 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLocalRestoreDialog = false }) {
+                    Text("Cancel", color = SiloColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showStoragePermissionDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showStoragePermissionDialog = false
+                pendingStorageAction = null
+            },
+            containerColor = SiloColors.Card,
+            titleContentColor = SiloColors.TextPrimary,
+            textContentColor = SiloColors.TextSecondary,
+            shape = SiloShapes.Hero,
+            title = { Text("Storage Permission Required") },
+            text = {
+                val targetLabel = downloadFolder.ifEmpty { defaultDownloadsPath }
+                Text(
+                    "Silo needs All Files Access to read and restore media in $targetLabel without creating duplicate folders or failing after a fresh install."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { launchAllFilesAccessSettings(context) }) {
+                    Text("Grant Permission", color = SiloColors.Accent, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showStoragePermissionDialog = false
+                        pendingStorageAction = null
+                    }
+                ) {
                     Text("Cancel", color = SiloColors.TextSecondary)
                 }
             }
@@ -3862,5 +3945,32 @@ private fun ThemeOptionRow(
                 )
             }
         }
+    }
+}
+
+private fun requiresAllFilesAccess(context: Context, downloadFolder: String): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+    if (Environment.isExternalStorageManager()) return false
+    val resolved = downloadFolder.trim()
+    if (resolved.isEmpty()) return true
+    val appInternal = context.filesDir.absolutePath
+    val appExternal = context.getExternalFilesDir(null)?.absolutePath
+    val isAppPrivate = resolved.startsWith(appInternal) ||
+        (appExternal != null && resolved.startsWith(appExternal))
+    return !isAppPrivate
+}
+
+private fun launchAllFilesAccessSettings(context: Context) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        val fallback = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(fallback)
     }
 }
