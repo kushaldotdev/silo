@@ -181,12 +181,6 @@ pointing at `sdk.dir=/home/kushal/Android/Sdk`; `build.sh` sets both and writes 
 `publish-to-github.ps1` remain at the repo root for manual Windows use only; do not use them
 for WSL dev/test loops unless explicitly asked.)*
 
-## Versioning & Changelog (`changelog/`)
+## Releasing & Changelog
 
-- **Two-part versioning (`major.minor`):** Releases use two-number versions (`2.2.0` → `2.3` → `2.4`, …, `2.9` → `2.10`). `UpdateManager.isNewerVersion` pads segments with `0`, so `2.3` compares newer than `2.2.0` and `2.10` compares newer than `2.9`.
-- **Per-version changelog files:** Store each release's notes in `changelog/v<version>.md` (e.g. [`changelog/v2.3.md`](changelog/v2.3.md)). `publish-to-github.ps1` auto-bumps `versionName` (`minor + 1`) and `versionCode`, commits & pushes the bump + tag, builds the release APK in WSL, reads `changelog/v<version>.md`, and creates a **draft** GitHub release (unless `-Publish` is passed). It aborts before bumping if `changelog/v<version>.md` is missing or empty.
-- **How to write `changelog/v<version>.md` files** (matching `v2.0.0`–`v2.2.0` releases):
-  1. Heading: `## Silo vX.Y`
-  2. One short 1–2 sentence summary paragraph describing the release theme.
-  3. Subheading: `### What's New Since \`vPREV\``
-  4. 3–6 grouped, user-facing bullets in `- **Bold Topic:** Clear explanation of what changed and why it matters.` format. Reference exact **UI labels** in bold (e.g. **Import Backup**, **Continue watching**, **Auto-download**), not raw commit hashes or internal variable names. Keep the next unreleased `changelog/vX.Y.md` file updated as features/fixes land.
+If asked to prepare a release, write release notes in `changelog/`, or run `publish-to-github.ps1`, read [`docs/RELEASING.md`](docs/RELEASING.md) first.
