@@ -226,65 +226,25 @@ fun SiloSortBottomSheet(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = SiloSpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(SiloSpacing.lg)
+                verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
             ) {
-                // Category section
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
-                ) {
-                    Text(
-                        text = "Sort by",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = SiloColors.TextSecondary
-                        )
+                Text(
+                    text = "Sort by",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = SiloColors.TextSecondary
                     )
+                )
 
-                    options.forEach { option ->
-                        val isSelected = option.id.equals(tempSortBy, ignoreCase = true)
-                        SortOptionRow(
-                            option = option,
-                            isSelected = isSelected,
-                            onClick = {
-                                tempSortBy = option.id
-                            }
-                        )
-                    }
-                }
-
-                // Direction section
-                if (showDirectionSection) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
-                    ) {
-                        Text(
-                            text = "Order",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                color = SiloColors.TextSecondary
-                            )
-                        )
-
-                        val directionOptions = listOf(
-                            SiloSortDirection.DESCENDING,
-                            SiloSortDirection.ASCENDING
-                        )
-                        val selectedDirectionIndex = if (tempIsAscending) 1 else 0
-
-                        SiloSegmentedControl(
-                            items = directionOptions,
-                            selectedIndex = selectedDirectionIndex,
-                            onItemSelected = { index ->
-                                tempIsAscending = directionOptions[index].isAscending
-                            },
-                            itemLabel = { it.label },
-                            itemPainter = {
-                                if (it.isAscending) painterResource(R.drawable.ic_mn_arrow_up) else painterResource(R.drawable.ic_mn_arrow_down)
-                            }
-                        )
-                    }
+                options.forEach { option ->
+                    val isSelected = option.id.equals(tempSortBy, ignoreCase = true)
+                    SortOptionRow(
+                        option = option,
+                        isSelected = isSelected,
+                        onClick = {
+                            tempSortBy = option.id
+                        }
+                    )
                 }
             }
 
@@ -295,6 +255,41 @@ fun SiloSortBottomSheet(
             )
 
             Spacer(modifier = Modifier.height(SiloSpacing.lg))
+
+            if (showDirectionSection) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
+                ) {
+                    Text(
+                        text = "Order",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = SiloColors.TextSecondary
+                        )
+                    )
+
+                    val directionOptions = listOf(
+                        SiloSortDirection.DESCENDING,
+                        SiloSortDirection.ASCENDING
+                    )
+                    val selectedDirectionIndex = if (tempIsAscending) 1 else 0
+
+                    SiloSegmentedControl(
+                        items = directionOptions,
+                        selectedIndex = selectedDirectionIndex,
+                        onItemSelected = { index ->
+                            tempIsAscending = directionOptions[index].isAscending
+                        },
+                        itemLabel = { it.label },
+                        itemPainter = {
+                            if (it.isAscending) painterResource(R.drawable.ic_mn_arrow_up) else painterResource(R.drawable.ic_mn_arrow_down)
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(SiloSpacing.lg))
+            }
 
             // Action buttons
             Row(
