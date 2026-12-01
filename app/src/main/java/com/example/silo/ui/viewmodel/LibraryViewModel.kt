@@ -1087,4 +1087,17 @@ class LibraryViewModel @Inject constructor(
             videoDao.deleteOrphanHistoryVideos()
         }
     }
+
+    fun removeFromContinueWatching(videoId: String, alsoRemoveFromHistory: Boolean = false) {
+        viewModelScope.launch {
+            if (alsoRemoveFromHistory) {
+                historyDao.deleteByVideoId(videoId)
+                historyDao.deleteWatchSessionsForVideo(videoId)
+                videoDao.clearLastPlayedAt(videoId)
+                videoDao.deleteOrphanHistoryVideo(videoId)
+            } else {
+                historyDao.resetPlaybackPositionForVideo(videoId)
+            }
+        }
+    }
 }

@@ -176,6 +176,7 @@ fun LibraryScreen(
         initialValue = CollectionsPreferences.DEFAULT_FULL_TITLES
     )
     var fullTitles by remember(fullTitlesListKey, globalFullTitles) { mutableStateOf(globalFullTitles) }
+    var continueWatchingToRemove by remember { mutableStateOf<VideoEntity?>(null) }
 
     // Move-to-Folder tree resolution
     val folderRepository = remember(context) {
@@ -540,6 +541,7 @@ fun LibraryScreen(
                                 allDownloads = allDownloads,
                                 playbackHistory = playbackHistory,
                                 showContinueWatching = true,
+                                onRemoveContinueWatching = { continueWatchingToRemove = it },
                                 isEndReached = currentVideos.isNotEmpty() && currentVideos.size < historyLimit,
                                 onVideoClick = onVideoClick,
                                 onVideoLongClick = { videoId ->
@@ -1219,6 +1221,23 @@ fun LibraryScreen(
                             variant = SiloButtonVariant.Ghost,
                             size = SiloButtonSize.Small
                         )
+                    }
+                )
+            }
+
+            continueWatchingToRemove?.let { target ->
+                RemoveContinueWatchingDialog(
+                    videoTitle = target.title,
+                    onDismiss = { continueWatchingToRemove = null },
+                    onConfirm = { alsoRemoveFromHistory ->
+                        viewModel.removeFromContinueWatching(target.id, alsoRemoveFromHistory)
+                        continueWatchingToRemove = null
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (alsoRemoveFromHistory) "Removed from Continue Watching & History"
+                                else "Removed from Continue Watching"
+                            )
+                        }
                     }
                 )
             }
@@ -2068,6 +2087,7 @@ private data class ContinueWatchingItem(
 private fun ContinueWatchingRow(
     items: List<ContinueWatchingItem>,
     onVideoClick: (String) -> Unit,
+    onRemoveVideo: (VideoEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -2112,6 +2132,7 @@ private fun ContinueWatchingRow(
                         positionMillis = item.positionMillis,
                         progressFraction = item.progressFraction,
                         onClick = { onVideoClick(item.video.id) },
+                        onRemove = { onRemoveVideo(item.video) },
                         modifier = Modifier.fillMaxHeight()
                     )
                 }
@@ -2120,12 +2141,14 @@ private fun ContinueWatchingRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingCard(
     video: VideoEntity,
     positionMillis: Long,
     progressFraction: Float,
     onClick: () -> Unit,
+    onRemove: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val posSeconds = positionMillis / 1000
@@ -2133,10 +2156,14 @@ private fun ContinueWatchingCard(
     val isAudio = video.mediaType.equals("AUDIO", ignoreCase = true)
 
     GlassCard(
-        onClick = onClick,
+        onClick = null,
         modifier = modifier
             .width(220.dp)
-            .clip(SiloShapes.Card),
+            .clip(SiloShapes.Card)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onRemove
+            ),
         shape = SiloShapes.Card
     ) {
         Column(
@@ -2176,6 +2203,25 @@ private fun ContinueWatchingCard(
                             contentDescription = if (isAudio) "Audio" else "Video",
                             tint = SiloColors.TextPrimary,
                             modifier = Modifier.size(12.dp)
+                        )
+                    }
+
+                    // Top-Right Remove from Continue Watching button
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(SiloSpacing.sm)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(SiloColors.PlayerSurface.copy(alpha = 0.78f))
+                            .clickable(onClick = onRemove),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_close),
+                            contentDescription = "Remove from continue watching",
+                            tint = SiloColors.TextPrimary,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
 
@@ -2309,6 +2355,7 @@ private fun VideoListLayout(
     onMarkWatched: (String) -> Unit = {},
     onCopyLink: ((String) -> Unit)? = null,
     showContinueWatching: Boolean = false,
+    onRemoveContinueWatching: (VideoEntity) -> Unit = {},
     isEndReached: Boolean = false,
     fullTitles: Boolean? = null,
     dateMode: CardDateMode = CardDateMode.PUBLISHED,
@@ -2389,7 +2436,8 @@ private fun VideoListLayout(
                     item(key = "continue_watching") {
                         ContinueWatchingRow(
                             items = continueWatchingList,
-                            onVideoClick = onVideoClick
+                            onVideoClick = onVideoClick,
+                            onRemoveVideo = onRemoveContinueWatching
                         )
                     }
                     item(key = "all_videos_header") {
@@ -2501,7 +2549,8 @@ private fun VideoListLayout(
                 item {
                     ContinueWatchingRow(
                         items = continueWatchingList,
-                        onVideoClick = onVideoClick
+                        onVideoClick = onVideoClick,
+                        onRemoveVideo = onRemoveContinueWatching
                     )
                 }
                 item {

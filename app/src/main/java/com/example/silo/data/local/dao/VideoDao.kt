@@ -62,8 +62,14 @@ interface VideoDao {
     @Query("UPDATE videos SET lastPlayedAt = :lastPlayedAt WHERE id = :videoId")
     suspend fun updateLastPlayedAt(videoId: String, lastPlayedAt: Long)
 
+    @Query("UPDATE videos SET lastPlayedAt = NULL WHERE id = :videoId")
+    suspend fun clearLastPlayedAt(videoId: String)
+
     @Query("DELETE FROM videos WHERE favorite = 0 AND (localFilePath = '' OR localFilePath IS NULL) AND id NOT IN (SELECT videoId FROM video_folder_join)")
     suspend fun deleteOrphanHistoryVideos()
+
+    @Query("DELETE FROM videos WHERE id = :videoId AND favorite = 0 AND (localFilePath = '' OR localFilePath IS NULL) AND id NOT IN (SELECT videoId FROM video_folder_join)")
+    suspend fun deleteOrphanHistoryVideo(videoId: String)
 
     @Query("SELECT COUNT(*) FROM videos")
     suspend fun getTotalVideoCount(): Int

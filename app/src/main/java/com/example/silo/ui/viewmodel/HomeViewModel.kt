@@ -603,6 +603,19 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun removeFromContinueWatching(videoId: String, alsoRemoveFromHistory: Boolean = false) {
+        viewModelScope.launch {
+            if (alsoRemoveFromHistory) {
+                historyDao.deleteByVideoId(videoId)
+                historyDao.deleteWatchSessionsForVideo(videoId)
+                videoDao.clearLastPlayedAt(videoId)
+                videoDao.deleteOrphanHistoryVideo(videoId)
+            } else {
+                historyDao.resetPlaybackPositionForVideo(videoId)
+            }
+        }
+    }
+
     fun subscribe(sourceType: String, sourceId: String, name: String, thumbnailUrl: String?) {
         viewModelScope.launch {
             subscriptionRepository.subscribe(sourceType, sourceId, name, thumbnailUrl)

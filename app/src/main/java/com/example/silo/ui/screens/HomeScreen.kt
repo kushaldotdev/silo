@@ -103,6 +103,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.silo.R
+import com.example.silo.ui.components.RemoveContinueWatchingDialog
 import com.example.silo.data.local.entity.DownloadEntity
 import com.example.silo.data.local.entity.DownloadStatus
 import com.example.silo.data.local.entity.FolderEntity
@@ -175,6 +176,7 @@ fun HomeScreen(
     val urlInput by viewModel.urlInput.collectAsStateWithLifecycle()
     var selectedFormatFilter by remember { mutableStateOf("All") } // "All", "Videos", "Audio"
     var expandedDownloadVideoId by remember { mutableStateOf<String?>(null) }
+    var continueWatchingToRemove by remember { mutableStateOf<VideoEntity?>(null) }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -469,6 +471,7 @@ fun HomeScreen(
                                                 progressFraction = progressFraction,
                                                 posSec = posSec,
                                                 onClick = { onVideoSelected(vEntity.id) },
+                                                onRemove = { continueWatchingToRemove = vEntity },
                                                 modifier = Modifier.fillMaxHeight()
                                             )
                                         }
@@ -1483,6 +1486,23 @@ fun HomeScreen(
         )
     }
 
+    continueWatchingToRemove?.let { target ->
+        RemoveContinueWatchingDialog(
+            videoTitle = target.title,
+            onDismiss = { continueWatchingToRemove = null },
+            onConfirm = { alsoRemoveFromHistory ->
+                viewModel.removeFromContinueWatching(target.id, alsoRemoveFromHistory)
+                continueWatchingToRemove = null
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (alsoRemoveFromHistory) "Removed from Continue Watching & History"
+                        else "Removed from Continue Watching"
+                    )
+                }
+            }
+        )
+    }
+
     // 5. Clear All History Dialog
     if (showClearHistoryDialog) {
         AlertDialog(
@@ -1730,6 +1750,7 @@ fun HomeTopBar(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ContinueWatchingCard(
     video: VideoEntity,
@@ -1738,6 +1759,7 @@ fun ContinueWatchingCard(
     progressFraction: Float,
     posSec: Long,
     onClick: () -> Unit,
+    onRemove: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -1746,7 +1768,11 @@ fun ContinueWatchingCard(
         border = BorderStroke(SiloSizes.Hairline, SiloColors.Border),
         modifier = modifier
             .width(220.dp)
-            .clickable { onClick() }
+            .clip(SiloShapes.Hero)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onRemove
+            )
     ) {
         Column(
             modifier = Modifier
@@ -1813,6 +1839,25 @@ fun ContinueWatchingCard(
                             contentDescription = if (isAudio) "Audio" else "Video",
                             tint = SiloColors.TextPrimary,
                             modifier = Modifier.size(SiloIconSize.Small)
+                        )
+                    }
+
+                    // Top-Right Remove from Continue Watching button
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(SiloSpacing.xs)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(SiloColors.PlayerSurface.copy(alpha = 0.78f))
+                            .clickable(onClick = onRemove),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mn_close),
+                            contentDescription = "Remove from continue watching",
+                            tint = SiloColors.TextPrimary,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
 

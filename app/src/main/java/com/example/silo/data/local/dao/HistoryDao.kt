@@ -55,4 +55,10 @@ interface HistoryDao {
 
     @Query("UPDATE playback_history SET positionMillis = 0 WHERE videoId = :videoId")
     suspend fun resetPlaybackPositionForVideo(videoId: String)
+
+    @Query("DELETE FROM playback_history WHERE videoId = :videoId")
+    suspend fun deleteByVideoId(videoId: String)
+
+    @Query("DELETE FROM watch_sessions WHERE videoId = :videoId")
+    suspend fun deleteWatchSessionsForVideo(videoId: String)
 }
