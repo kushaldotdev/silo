@@ -3,7 +3,8 @@ param(
     [string]$VersionArg = "",
     [string]$Notes = "",
     [string]$NotesFile = "",
-    [switch]$Publish
+    [switch]$Publish,
+    [switch]$LocalBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -114,6 +115,13 @@ try {
         if ($LASTEXITCODE -ne 0) { Write-Error "git tag $versionTag failed" }
         git push origin $versionTag
         if ($LASTEXITCODE -ne 0) { Write-Error "git push of tag $versionTag failed" }
+    }
+
+    if (-not $LocalBuild.IsPresent -and -not $Publish.IsPresent) {
+        Write-Step "Tag $versionTag pushed — GitHub Actions will build the universal APK and create the DRAFT release."
+        Write-Host "  Actions:  https://github.com/kushaldotdev/silo/actions" -ForegroundColor Green
+        Write-Host "  Releases: https://github.com/kushaldotdev/silo/releases" -ForegroundColor Green
+        return
     }
 
     # 3. Build Release APK (natively in WSL when running from a WSL UNC path)

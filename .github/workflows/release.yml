@@ -1,0 +1,88 @@
+name: Build Draft Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (e.g. v2.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-draft-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "value=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.value }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore release signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing repository secret SIGNING_KEYSTORE_BASE64. Upload your ~/.android/debug.keystore as base64 so release APKs keep the same signature."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+
+      - name: Build universal release APK
+        run: ./gradlew assembleRelease
+
+      - name: Prepare release asset and notes
+        id: prep
+        run: |
+          TAG="${{ steps.tag.outputs.value }}"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          OUT="silo-${TAG}.apk"
+          cp "$APK" "$OUT"
+          echo "asset=$OUT" >> "$GITHUB_OUTPUT"
+
+          NOTES_FILE="changelog/${TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release ${TAG}" > /tmp/release-notes.md
+            echo "notes_file=/tmp/release-notes.md" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update draft GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.value }}"
+          ASSET="${{ steps.prep.outputs.asset }}"
+          NOTES="${{ steps.prep.outputs.notes_file }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+            gh release edit "$TAG" --title "Silo $TAG" --notes-file "$NOTES" --draft
+          else
+            gh release create "$TAG" "$ASSET" --title "Silo $TAG" --notes-file "$NOTES" --draft
+          fi
