@@ -58,29 +58,35 @@ try {
     if ($VersionArg -ne "") {
         $newName = $VersionArg -replace '^v', ''
     } else {
-        if ($oldName -match '^(\d+)\.(\d+)\.(\d+)$') {
+        if ($oldName -match '^(\d+)\.(\d+)(?:\.(\d+))?$') {
             $major = [int]$Matches[1]
-            $minor = [int]$Matches[2]
-            $patch = [int]$Matches[3]
-
-            if ($patch -lt 9) {
-                $patch++
-            } else {
-                $patch = 0
-                if ($minor -lt 9) {
-                    $minor++
-                } else {
-                    $minor = 0
-                    $major++
-                }
-            }
-            $newName = "$major.$minor.$patch"
+            $minor = [int]$Matches[2] + 1
+            $newName = "$major.$minor"
         } else {
-            Write-Error "Invalid version format '$oldName' for auto-increment. Please provide a version argument (e.g., v2.2.0)."
+            Write-Error "Invalid version format '$oldName' for auto-increment. Please provide a version argument (e.g., v2.3)."
         }
     }
 
     $versionTag = "v$newName"
+
+    # Resolve release notes BEFORE mutating version or pushing to GitHub
+    $versionChangelogPath = Join-Path $PSScriptRoot ("changelog\{0}.md" -f $versionTag)
+    $releaseNotes = if ($NotesFile -ne "") {
+        if (-not (Test-Path $NotesFile)) { Write-Error "NotesFile not found: $NotesFile" }
+        Get-Content $NotesFile -Raw -Encoding UTF8
+    } elseif ($Notes -ne "") {
+        $Notes
+    } elseif (Test-Path $versionChangelogPath) {
+        $notesContent = (Get-Content $versionChangelogPath -Raw -Encoding UTF8).Trim()
+        if ([string]::IsNullOrWhiteSpace($notesContent)) {
+            Write-Error "Changelog file is empty: $versionChangelogPath"
+        }
+        Write-Host "Loaded release notes from $versionChangelogPath"
+        $notesContent
+    } else {
+        Write-Error "No release notes found for $versionTag. Create $versionChangelogPath (or pass -Notes / -NotesFile)."
+    }
+
     Write-Host "Updating version: $oldName (code: $oldCode) -> $newName (code: $newCode)"
 
     $content = $content -replace "versionCode\s*=\s*$oldCode", "versionCode = $newCode"
@@ -153,15 +159,6 @@ try {
     & gh auth status
     if ($LASTEXITCODE -ne 0) {
         Write-Error "GitHub CLI is not authenticated. Please run 'gh auth login' first."
-    }
-
-    $releaseNotes = if ($NotesFile -ne "") {
-        if (-not (Test-Path $NotesFile)) { Write-Error "NotesFile not found: $NotesFile" }
-        Get-Content $NotesFile -Raw -Encoding UTF8
-    } elseif ($Notes -ne "") {
-        $Notes
-    } else {
-        "Update to $versionTag"
     }
 
     # 5. Upload with visible progress: gh shows only a silent spinner when stdout
