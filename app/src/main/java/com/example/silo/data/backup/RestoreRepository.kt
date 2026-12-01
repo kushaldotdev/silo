@@ -32,6 +32,7 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FilterInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
@@ -204,6 +205,9 @@ internal suspend fun restoreBackupFromZip(
 
         val videoDir = mediaSubdir(filesDir, customFolder, "video").also { it.mkdirs() }
         val audioDir = mediaSubdir(filesDir, customFolder, "audio").also { it.mkdirs() }
+        val fallbackVideoDir = File(filesDir, "Silo/video")
+        val fallbackAudioDir = File(filesDir, "Silo/audio")
+        val restoredMediaFiles = mutableMapOf<String, File>()
 
         val countingStream = CountingInputStream(BufferedInputStream(inputStream, RESTORE_IO_BUFFER_SIZE))
         val effectiveTotal = totalZipBytes.coerceAtLeast(0L)
@@ -259,27 +263,32 @@ internal suspend fun restoreBackupFromZip(
                                 entry = zip.nextEntry
                                 continue
                             }
-                            val target = when {
-                                rawName.startsWith("audio/") -> audioDir
-                                rawName.startsWith("video/") -> videoDir
-                                isAudioFileName(name) -> audioDir
-                                else -> videoDir
+                            val isAudio = when {
+                                rawName.startsWith("audio/") -> true
+                                rawName.startsWith("video/") -> false
+                                else -> isAudioFileName(name)
                             }
-                            val file = File(target, name)
-                            if (!file.canonicalPath.startsWith(target.canonicalPath + File.separator)) {
-                                throw SecurityException("Zip Slip detected: entry path is outside destination directory")
-                            }
+                            val target = if (isAudio) audioDir else videoDir
+                            val fallbackTarget = if (isAudio) fallbackAudioDir else fallbackVideoDir
                             val stageLabel = "Extracting: $name"
                             emitZipProgress(stageLabel, force = true)
-                            BufferedOutputStream(file.outputStream(), RESTORE_IO_BUFFER_SIZE).use { fos ->
-                                var read = zip.read(buffer)
-                                while (read != -1) {
-                                    coroutineContext.ensureActive()
-                                    fos.write(buffer, 0, read)
-                                    emitZipProgress(stageLabel)
-                                    read = zip.read(buffer)
+                            val (writtenFile, fos) = openRestoreOutputStream(target, fallbackTarget, name)
+                            try {
+                                fos.use { out ->
+                                    var read = zip.read(buffer)
+                                    while (read != -1) {
+                                        coroutineContext.ensureActive()
+                                        out.write(buffer, 0, read)
+                                        emitZipProgress(stageLabel)
+                                        read = zip.read(buffer)
+                                    }
                                 }
+                            } catch (t: Throwable) {
+                                writtenFile.delete()
+                                throw t
                             }
+                            restoredMediaFiles[name] = writtenFile
+                            restoredMediaFiles[rawName] = writtenFile
                         } else {
                             // Skip reading media entry
                             emitZipProgress("Skipping media: ${entry.name.removePrefix("media/")}")
@@ -325,13 +334,14 @@ internal suspend fun restoreBackupFromZip(
                     val entity = video.toEntity(
                         filesDir = filesDir,
                         customFolder = customFolder,
-                        derivedWatchCount = sessionCountsByVideoId[video.id] ?: 0
+                        derivedWatchCount = sessionCountsByVideoId[video.id] ?: 0,
+                        restoredMediaFiles = restoredMediaFiles
                     )
                     videoDao.insert(entity)
                     restoredVideosById[entity.id] = entity
                 }
                 for (download in data.downloads) {
-                    var entity = download.toEntity(filesDir, customFolder)
+                    var entity = download.toEntity(filesDir, customFolder, restoredMediaFiles)
                     if (entity.filePath.isEmpty() && download.format != "audio_extracted") {
                         val videoPath = restoredVideosById[download.videoId]?.localFilePath.orEmpty()
                         if (videoPath.isNotEmpty() && File(videoPath).exists()) {
@@ -503,13 +513,72 @@ private fun mediaSubdir(filesDir: File, customFolder: String, subfolder: String)
     }
 }
 
+private fun splitFileName(fileName: String): Pair<String, String> {
+    val dot = fileName.lastIndexOf('.')
+    return if (dot > 0) {
+        fileName.substring(0, dot) to fileName.substring(dot)
+    } else {
+        fileName to ""
+    }
+}
+
+private fun tryOpenCandidateStream(dir: File, candidateName: String): Pair<File, BufferedOutputStream>? {
+    val file = File(dir, candidateName)
+    if (!file.canonicalPath.startsWith(dir.canonicalPath + File.separator)) {
+        throw SecurityException("Zip Slip detected: entry path is outside destination directory")
+    }
+    return try {
+        dir.mkdirs()
+        file to BufferedOutputStream(file.outputStream(), RESTORE_IO_BUFFER_SIZE)
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+}
+
+internal fun openRestoreOutputStream(
+    targetDir: File,
+    fallbackDir: File,
+    fileName: String
+): Pair<File, BufferedOutputStream> {
+    tryOpenCandidateStream(targetDir, fileName)?.let { return it }
+
+    // On Android 11+ Scoped Storage after uninstall + fresh install, existing files in
+    // shared Downloads/Silo are owned by the previous UID and throw EACCES on overwrite.
+    // Writing a non-conflicting sibling keeps media in the configured folder when possible,
+    // and falls back to app-private storage if the shared directory itself is not writable.
+    val (stem, ext) = splitFileName(fileName)
+    for (index in 1..20) {
+        tryOpenCandidateStream(targetDir, "$stem ($index)$ext")?.let { return it }
+    }
+
+    if (fallbackDir.canonicalPath != targetDir.canonicalPath) {
+        tryOpenCandidateStream(fallbackDir, fileName)?.let { return it }
+        for (index in 1..20) {
+            tryOpenCandidateStream(fallbackDir, "$stem ($index)$ext")?.let { return it }
+        }
+    }
+
+    val finalFile = File(targetDir, fileName)
+    targetDir.mkdirs()
+    return finalFile to BufferedOutputStream(finalFile.outputStream(), RESTORE_IO_BUFFER_SIZE)
+}
+
 private fun resolveMediaPath(
     filesDir: File,
     fileName: String,
     customFolder: String,
     format: String? = null,
-    videoId: String? = null
+    videoId: String? = null,
+    restoredMediaFiles: Map<String, File> = emptyMap()
 ): String {
+    if (fileName.isNotEmpty()) {
+        restoredMediaFiles[fileName]
+            ?.takeIf { it.exists() && it.canRead() }
+            ?.let { return it.absolutePath }
+    }
+
     val isAudio = (fileName.isNotEmpty() && isAudioFileName(fileName)) ||
         format == "audio" ||
         format == "audio_extracted"
@@ -517,19 +586,22 @@ private fun resolveMediaPath(
     val secondarySubfolder = if (isAudio) "video" else "audio"
     val primaryDir = mediaSubdir(filesDir, customFolder, primarySubfolder)
     val secondaryDir = mediaSubdir(filesDir, customFolder, secondarySubfolder)
+    val fallbackPrimaryDir = File(filesDir, "Silo/$primarySubfolder")
+    val fallbackSecondaryDir = File(filesDir, "Silo/$secondarySubfolder")
 
     if (fileName.isNotEmpty()) {
-        val primaryFile = File(primaryDir, fileName)
-        if (primaryFile.exists()) return primaryFile.absolutePath
-
-        val secondaryFile = File(secondaryDir, fileName)
-        if (secondaryFile.exists()) return secondaryFile.absolutePath
+        for (dir in listOf(primaryDir, secondaryDir, fallbackPrimaryDir, fallbackSecondaryDir)) {
+            val candidate = File(dir, fileName)
+            if (candidate.exists() && candidate.canRead()) return candidate.absolutePath
+        }
     }
 
     if (!videoId.isNullOrEmpty() && format != "audio_extracted") {
         val prefix = "${videoId}_"
-        val matched = primaryDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith(prefix) }
-            ?: secondaryDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith(prefix) }
+        val matched = listOf(primaryDir, secondaryDir, fallbackPrimaryDir, fallbackSecondaryDir)
+            .firstNotNullOfOrNull { dir ->
+                dir.listFiles()?.firstOrNull { it.isFile && it.canRead() && it.name.startsWith(prefix) }
+            }
         if (matched != null) return matched.absolutePath
     }
 
@@ -543,16 +615,18 @@ private fun resolveMediaPath(
 private fun BackupVideo.toEntity(
     filesDir: File,
     customFolder: String,
-    derivedWatchCount: Int = 0
+    derivedWatchCount: Int = 0,
+    restoredMediaFiles: Map<String, File> = emptyMap()
 ): VideoEntity {
     val resolvedPath = resolveMediaPath(
         filesDir = filesDir,
         fileName = extractFileName(localFilePath),
         customFolder = customFolder,
         format = if (mediaType.equals("AUDIO", ignoreCase = true)) "audio" else null,
-        videoId = id
+        videoId = id,
+        restoredMediaFiles = restoredMediaFiles
     )
-    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
+    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).let { it.exists() && it.canRead() }
     return VideoEntity(
         id = id, title = title, channelName = channelName, channelId = channelId,
         durationSeconds = durationSeconds, thumbnailUrl = thumbnailUrl,
@@ -565,15 +639,20 @@ private fun BackupVideo.toEntity(
     )
 }
 
-private fun BackupDownload.toEntity(filesDir: File, customFolder: String): DownloadEntity {
+private fun BackupDownload.toEntity(
+    filesDir: File,
+    customFolder: String,
+    restoredMediaFiles: Map<String, File> = emptyMap()
+): DownloadEntity {
     val resolvedPath = resolveMediaPath(
         filesDir = filesDir,
         fileName = extractFileName(filePath),
         customFolder = customFolder,
         format = format,
-        videoId = videoId
+        videoId = videoId,
+        restoredMediaFiles = restoredMediaFiles
     )
-    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).exists()
+    val exists = resolvedPath.isNotEmpty() && File(resolvedPath).let { it.exists() && it.canRead() }
     val originalStatus = try { DownloadStatus.valueOf(status) } catch (_: Exception) { DownloadStatus.COMPLETED }
     val finalStatus = if (originalStatus == DownloadStatus.COMPLETED && !exists) {
         DownloadStatus.FAILED

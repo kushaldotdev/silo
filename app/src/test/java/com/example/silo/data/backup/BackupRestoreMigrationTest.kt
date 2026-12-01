@@ -400,6 +400,50 @@ class BackupRestoreMigrationTest {
         }
     }
 
+    @Test
+    fun `openRestoreOutputStream writes sibling when target file is read-only`() {
+        val root = createTempDir("silo_eacces_test")
+        val targetDir = File(root, "custom/video").apply { mkdirs() }
+        val fallbackDir = File(root, "files/Silo/video")
+        val lockedFile = File(targetDir, "Hermes.mp4").apply {
+            writeBytes(byteArrayOf(9, 9))
+            setReadOnly()
+        }
+
+        val (writtenFile, stream) = openRestoreOutputStream(targetDir, fallbackDir, "Hermes.mp4")
+        stream.use { it.write(byteArrayOf(1, 2, 3, 4)) }
+
+        assertTrue(writtenFile.exists())
+        assertEquals("Hermes (1).mp4", writtenFile.name)
+        assertEquals(targetDir.canonicalPath, writtenFile.parentFile?.canonicalPath)
+        assertEquals(listOf<Byte>(9, 9), lockedFile.readBytes().toList())
+        assertEquals(listOf<Byte>(1, 2, 3, 4), writtenFile.readBytes().toList())
+
+        lockedFile.setWritable(true)
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun `openRestoreOutputStream falls back to internal dir when target dir is read-only`() {
+        val root = createTempDir("silo_eacces_dir_test")
+        val targetDir = File(root, "custom/video").apply {
+            mkdirs()
+            setReadOnly()
+        }
+        val fallbackDir = File(root, "files/Silo/video")
+
+        val (writtenFile, stream) = openRestoreOutputStream(targetDir, fallbackDir, "Hermes.mp4")
+        stream.use { it.write(byteArrayOf(5, 6, 7)) }
+
+        assertTrue(writtenFile.exists())
+        assertEquals("Hermes.mp4", writtenFile.name)
+        assertEquals(fallbackDir.canonicalPath, writtenFile.parentFile?.canonicalPath)
+        assertEquals(listOf<Byte>(5, 6, 7), writtenFile.readBytes().toList())
+
+        targetDir.setWritable(true)
+        root.deleteRecursively()
+    }
+
     private class FakeBackupDatabase {
         val videos = linkedMapOf<String, VideoEntity>()
         val downloads = linkedMapOf<Long, DownloadEntity>()
