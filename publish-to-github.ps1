@@ -95,7 +95,7 @@ try {
     # Write BOM-less UTF-8 (PS 5.1's Set-Content -Encoding UTF8 adds a BOM which can
     # break Kotlin .kts parsing; and default ANSI would corrupt non-ASCII chars).
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllText((Resolve-Path $file), $content, $utf8NoBom)
+    [System.IO.File]::WriteAllText((Resolve-Path $file).ProviderPath, $content, $utf8NoBom)
 
     # 2. Git commit and push version bump
     Write-Step "Committing version bump to Git..."
@@ -151,7 +151,7 @@ try {
     # Keep a copy in dist\publish for local reference (use absolute path for Start-Job)
     $publishDir = ".\dist\publish"
     $null = New-Item -ItemType Directory -Force -Path $publishDir -ErrorAction Stop
-    $apkDest = Join-Path (Resolve-Path $publishDir).Path "silo-$versionTag.apk"
+    $apkDest = Join-Path (Resolve-Path $publishDir).ProviderPath "silo-$versionTag.apk"
     Copy-Item $apkSource -Destination $apkDest -Force
     Write-Host "Kept local copy at $apkDest"
 
