@@ -168,7 +168,7 @@ try {
     Write-Host ""
     Write-Host ("  Uploading {0} ({1} MB) to GitHub ({2})..." -f (Split-Path $apkDest -Leaf), $apkSizeMB, ($(if ($isDraft) { "draft" } else { "published" })))
 
-    $repoRoot = (Get-Location).Path
+    $repoRoot = (Get-Location).ProviderPath
     $uploadJob = Start-Job -ScriptBlock {
         param($repoDir, $tag, $asset, $title, $notesText, $draftFlag)
         Set-Location $repoDir
