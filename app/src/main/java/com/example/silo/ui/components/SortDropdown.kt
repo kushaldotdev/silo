@@ -228,14 +228,6 @@ fun SiloSortBottomSheet(
                     .padding(vertical = SiloSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SiloSpacing.sm)
             ) {
-                Text(
-                    text = "Sort by",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = SiloColors.TextSecondary
-                    )
-                )
-
                 options.forEach { option ->
                     val isSelected = option.id.equals(tempSortBy, ignoreCase = true)
                     SortOptionRow(
